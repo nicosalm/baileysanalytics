@@ -16,7 +16,7 @@ enabled = true
 
 [vars]
 FRONTEND_URL = "http://localhost:5173"
-ADMIN_EMAILS ="admin3@example.com,demo@baileysanalytics.com,admin1@example.com,admin2@example.com"
+ADMIN_EMAILS ="admin4@example.com,admin3@example.com,admin1@example.com,admin2@example.com"
 # DCTX widget access: see apps/workers/src/routes/dctz-report.ts and apps/web/src/components/dctz/constants.ts to add tenant id
 
 [env.production]
