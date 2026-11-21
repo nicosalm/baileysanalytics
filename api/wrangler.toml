@@ -36,4 +36,4 @@ id = "7d9626e159cb4c97b4c9912ddf0523fe"
 
 [env.production.vars]
 FRONTEND_URL = "https://baileysanalytics.com"
-ADMIN_EMAILS = "admin3@example.com,demo@baileysanalytics.com,admin1@example.com,admin2@example.com"
+ADMIN_EMAILS = "admin3@example.com,admin1@example.com,admin2@example.com"

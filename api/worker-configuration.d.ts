@@ -3,7 +3,7 @@
 // Runtime types generated with workerd@1.20261118.1 2026-11-01 nodejs_compat
 interface __BaseEnv_Env {
 	CACHE?: KVNamespace;
-	ADMIN_EMAILS: "admin3@example.com,demo@baileysanalytics.com,admin1@example.com,admin2@example.com" | "admin4@example.com,admin3@example.com,admin1@example.com,admin2@example.com";
+	ADMIN_EMAILS: "admin3@example.com,admin1@example.com,admin2@example.com" | "admin4@example.com,admin3@example.com,admin1@example.com,admin2@example.com";
 	FRONTEND_URL: string;
 	SUPABASE_URL: string;
 	SUPABASE_ANON_KEY: string;
@@ -22,7 +22,7 @@ declare namespace Cloudflare {
 	}
 	interface ProductionEnv {
 		CACHE: KVNamespace;
-		ADMIN_EMAILS: "admin3@example.com,demo@baileysanalytics.com,admin1@example.com,admin2@example.com";
+		ADMIN_EMAILS: "admin3@example.com,admin1@example.com,admin2@example.com";
 		FRONTEND_URL: string;
 		SUPABASE_URL: string;
 		SUPABASE_ANON_KEY: string;
