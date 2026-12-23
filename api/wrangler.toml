@@ -6,6 +6,10 @@ compatibility_flags = ["nodejs_compat"]
 [observability]
 enabled = true
 
+# the top-level config is for local dev only; deploying it would create a second, unconfigured worker
+[build]
+command = 'if [ "$WRANGLER_COMMAND" = deploy ]; then echo "use pnpm run deploy, which targets production" >&2; exit 1; fi'
+
 [limits]
 cpu_ms = 300_000
 subrequests = 10_000
@@ -24,6 +28,9 @@ ADMIN_EMAILS = "admin4@example.com,admin3@example.com,admin1@example.com,admin2@
 
 [env.production]
 name = "baileys-analytics-api-production"
+
+[env.production.build]
+command = ""
 
 [env.production.limits]
 cpu_ms = 300_000
