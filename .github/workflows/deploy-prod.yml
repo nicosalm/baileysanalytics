@@ -53,6 +53,7 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_UPDOWN_API_KEY: ${{ vars.VITE_UPDOWN_API_KEY }}
           VITE_GLITCHTIP_DSN: ${{ vars.VITE_GLITCHTIP_DSN }}
+          SOURCEMAPS: 1
         run: |
           for v in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
             if [ -z "${!v}" ]; then
@@ -61,6 +62,32 @@ jobs:
             fi
           done
           pnpm build
+
+      # a GlitchTip outage must not block a deploy
+      - name: Upload source maps
+        continue-on-error: true
+        working-directory: web
+        env:
+          CLI_VERSION: v1.1.0
+          CLI_SHA256: 530412c57dd0c7586fdbf0d6437f75c9138d31e53d1c8421b096ea227524d798
+          SENTRY_URL: https://errors.salm.dev
+          SENTRY_ORG: ${{ vars.GLITCHTIP_ORG }}
+          SENTRY_PROJECT: ${{ vars.GLITCHTIP_PROJECT }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.GLITCHTIP_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::warning::GLITCHTIP_AUTH_TOKEN is not set, so production stack traces will be minified."
+            exit 0
+          fi
+          cli="$RUNNER_TEMP/glitchtip-cli"
+          curl -fsSL --retry 3 -o "$cli" "https://gitlab.com/glitchtip/glitchtip-cli/-/jobs/artifacts/$CLI_VERSION/raw/artifacts/glitchtip-cli-linux-x86_64?job=build-linux-x86_64"
+          echo "$CLI_SHA256  $cli" | sha256sum --check
+          chmod +x "$cli"
+          "$cli" sourcemaps inject dist
+          "$cli" sourcemaps upload dist --release "$GITHUB_SHA"
+
+      - name: Remove source maps from the site
+        run: find web/dist -name '*.map' -delete
 
       - name: Check API bundle
         if: steps.changes.outputs.api == 'true'

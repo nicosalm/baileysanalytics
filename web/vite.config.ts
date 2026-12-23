@@ -33,6 +33,8 @@ export default defineConfig({
     },
   },
   build: {
+    // SOURCEMAPS=1 is set in CI, which uploads the maps to GlitchTip and deletes them before deploying
+    sourcemap: process.env.SOURCEMAPS ? 'hidden' : false,
     rolldownOptions: {
       output: {
         codeSplitting: {
