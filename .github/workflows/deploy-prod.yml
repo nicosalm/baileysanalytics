@@ -70,7 +70,7 @@ jobs:
         env:
           CLI_VERSION: v1.1.0
           CLI_SHA256: 530412c57dd0c7586fdbf0d6437f75c9138d31e53d1c8421b096ea227524d798
-          SENTRY_URL: https://errors.salm.dev
+          SENTRY_URL: https://glitchtip.salm.dev
           SENTRY_ORG: ${{ vars.GLITCHTIP_ORG }}
           SENTRY_PROJECT: ${{ vars.GLITCHTIP_PROJECT }}
           SENTRY_AUTH_TOKEN: ${{ secrets.GLITCHTIP_AUTH_TOKEN }}
