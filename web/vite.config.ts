@@ -17,6 +17,9 @@ const commitSha = (() => {
 export default defineConfig({
   define: {
     __COMMIT_SHA__: JSON.stringify(commitSha),
+    // drops the unused debug logging and tracing code from the @sentry/browser bundle
+    __SENTRY_DEBUG__: false,
+    __SENTRY_TRACING__: false,
   },
   plugins: [
     react(),

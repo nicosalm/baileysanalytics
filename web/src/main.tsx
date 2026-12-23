@@ -1,3 +1,5 @@
+// first, so errors thrown while the app loads are reported
+import '@/lib/error-tracking'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { App } from './App'

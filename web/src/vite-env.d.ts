@@ -4,6 +4,7 @@ interface ImportMetaEnv {
   readonly VITE_SUPABASE_URL: string
   readonly VITE_SUPABASE_ANON_KEY: string
   readonly VITE_UPDOWN_API_KEY?: string
+  readonly VITE_GLITCHTIP_DSN?: string
 }
 
 declare const __COMMIT_SHA__: string

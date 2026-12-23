@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { reportCaughtError } from '@/lib/error-tracking'
 
 interface Props {
   children: ReactNode
@@ -45,6 +46,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     const { onError } = this.props
+
+    reportCaughtError(error, errorInfo)
 
     if (import.meta.env.DEV) {
       console.error('Error caught by ErrorBoundary:', error, errorInfo)
