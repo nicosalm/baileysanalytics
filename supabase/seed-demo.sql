@@ -6,6 +6,9 @@
 
 BEGIN;
 
+-- a fixed seed keeps the demo the same shape on every run
+SELECT setseed(0.35);
+
 -- clear the time-dependent data; the tenant, properties, guests, tags, and any settings
 -- the demo has accumulated (expense templates, seasons, goals) are kept
 DO $$
@@ -44,7 +47,11 @@ DECLARE
   v_guest_emails text[];
   v_guest_phones text[];
   v_guest_ownerrez_ids bigint[];
-  v_guest_count int := 60;
+  v_guest_count int := 600;
+  -- the first guests are the regulars; everyone after them books once
+  v_regular_count int := 40;
+  v_regular_chance numeric := 0.18;
+  v_next_guest int := v_regular_count;
 
   -- booking generation
   v_booking_id uuid;
@@ -62,7 +69,19 @@ DECLARE
   v_total numeric;
   v_rent_amount numeric;
   v_cleaning numeric;
-  v_tax numeric;
+  v_linen numeric;
+  v_pet_fee numeric;
+  v_pets int;
+  v_state_tax numeric;
+  v_tourism_tax numeric;
+  v_card_fee numeric;
+  v_discount numeric;
+  v_state_tax_rate numeric := 0.055;
+  v_tourism_tax_rate numeric := 0.08;
+  v_card_fee_rate numeric := 0.03;
+  v_pet_nightly numeric := 40;
+  v_linen_per_bedroom numeric := 30;
+  v_yearly_growth numeric := 0.05;
   v_platform text;
   v_platform_num text;
   v_status text;
@@ -228,10 +247,13 @@ BEGIN
         v_occupancy_chance := 0.55;
       ELSIF v_month IN (4) THEN
         v_occupancy_chance := 0.40;
-      ELSIF v_month IN (11, 3) THEN
-        v_occupancy_chance := 0.25;
-      ELSE -- dec, jan, feb
-        v_occupancy_chance := 0.15;
+      ELSE -- nov through mar
+        v_occupancy_chance := 0.40;
+      END IF;
+
+      -- Cherry Lane and Harbor Light close for the winter; see the blocks below
+      IF (v_prop_idx = 2 AND v_month IN (12, 1, 2, 3)) OR (v_prop_idx = 4 AND v_month IN (12, 1, 2)) THEN
+        v_occupancy_chance := 0;
       END IF;
 
       v_rand := random();
@@ -264,34 +286,34 @@ BEGIN
           v_nightly_rate := (100 + floor(random() * 60) + v_prop_bedrooms[v_prop_idx] * 25)::numeric;
         END IF;
 
-        v_cleaning := v_cleaning_fees[v_prop_idx];
-        v_rent_amount := v_nightly_rate * v_stay_nights;
-        v_tax := round((v_rent_amount + v_cleaning) * 0.11, 2);
-        v_total := v_rent_amount + v_cleaning + v_tax;
+        v_nightly_rate := round(v_nightly_rate * (1 + v_yearly_growth * (extract(year FROM v_arrival) - extract(year FROM v_start))));
 
-        -- platform selection
         v_rand := random();
         IF v_rand < 0.40 THEN
           v_platform := 'Airbnb';
-          v_host_fee := round(v_total * 0.03, 2);
-          v_guest_fee := round(v_total * 0.15, 2);
         ELSIF v_rand < 0.65 THEN
           v_platform := 'VRBO';
-          v_host_fee := 0;
-          v_guest_fee := round(v_total * 0.12, 2);
         ELSIF v_rand < 0.85 THEN
           v_platform := 'Direct';
-          v_host_fee := 0;
-          v_guest_fee := 0;
         ELSIF v_rand < 0.95 THEN
           v_platform := 'Booking.com';
-          v_host_fee := round(v_total * 0.03, 2);
-          v_guest_fee := 0;
         ELSE
           v_platform := 'TripAdvisor';
-          v_host_fee := round(v_total * 0.03, 2);
-          v_guest_fee := 0;
         END IF;
+
+        v_pets := CASE WHEN random() < 0.25 THEN 1 ELSE 0 END;
+        v_rent_amount := v_nightly_rate * v_stay_nights;
+        v_cleaning := v_cleaning_fees[v_prop_idx];
+        v_linen := CASE WHEN random() < 0.80 THEN v_linen_per_bedroom * v_prop_bedrooms[v_prop_idx] ELSE 0 END;
+        v_pet_fee := v_pets * v_pet_nightly * v_stay_nights;
+        v_state_tax := round(v_rent_amount * v_state_tax_rate, 2);
+        v_tourism_tax := round(v_rent_amount * v_tourism_tax_rate, 2);
+        v_card_fee := CASE WHEN v_platform = 'Direct' THEN 0 ELSE round(v_rent_amount * v_card_fee_rate, 2) END;
+        v_discount := CASE WHEN v_stay_nights >= 7 OR (v_platform = 'Direct' AND random() < 0.3) THEN round(v_rent_amount * 0.10, 2) ELSE 0 END;
+        v_total := v_rent_amount + v_cleaning + v_linen + v_pet_fee + v_state_tax + v_tourism_tax + v_card_fee - v_discount;
+
+        v_host_fee := CASE WHEN v_platform IN ('Airbnb', 'Booking.com', 'TripAdvisor') THEN round(v_total * 0.03, 2) ELSE 0 END;
+        v_guest_fee := CASE v_platform WHEN 'Airbnb' THEN round(v_total * 0.15, 2) WHEN 'VRBO' THEN round(v_total * 0.12, 2) ELSE 0 END;
 
         -- platform reservation number
         v_platform_num := NULL;
@@ -311,20 +333,13 @@ BEGIN
           v_canceled_utc := (v_arrival - (floor(random() * 14) + 1)::int)::date::timestamptz;
         END IF;
 
-        -- guest selection: 20% repeat guests (pick from first 12), rest from full pool
-        IF random() < 0.20 THEN
-          v_guest_idx := 1 + floor(random() * 12)::int;
-        ELSE
-          v_guest_idx := 1 + floor(random() * v_guest_count)::int;
-        END IF;
-
         -- lead time by season: summer books furthest out
         IF v_month IN (6, 7, 8) THEN
           v_lead_days := 21 + floor(random() * 220)::int;
         ELSIF v_month IN (5, 9, 10) THEN
           v_lead_days := 14 + floor(random() * 140)::int;
         ELSE
-          v_lead_days := 7 + floor(random() * 60)::int;
+          v_lead_days := 14 + floor(random() * 90)::int;
         END IF;
         v_booked_utc := (v_arrival - v_lead_days)::timestamptz + (floor(random() * 86400) || ' seconds')::interval;
 
@@ -336,6 +351,13 @@ BEGIN
         IF v_canceled_utc IS NOT NULL AND v_canceled_utc > now() THEN
           v_status := 'active';
           v_canceled_utc := NULL;
+        END IF;
+
+        IF random() < v_regular_chance THEN
+          v_guest_idx := 1 + floor(random() * v_regular_count)::int;
+        ELSE
+          v_next_guest := least(v_next_guest + 1, v_guest_count);
+          v_guest_idx := v_next_guest;
         END IF;
 
         v_ownerrez_booking_id := (1000000 + v_booking_count * 3 + floor(random() * 3))::text;
@@ -357,7 +379,7 @@ BEGIN
           gen_random_uuid(), v_tenant_id, v_prop_ids[v_prop_idx], v_ownerrez_booking_id,
           v_arrival, v_departure, v_adults, v_children,
           CASE WHEN random() < 0.05 THEN 1 ELSE 0 END,
-          CASE WHEN random() < 0.15 THEN 1 ELSE 0 END,
+          v_pets,
           v_guest_names[v_guest_idx], v_guest_emails[v_guest_idx], v_guest_phones[v_guest_idx],
           v_total, v_status, v_platform, v_platform_num,
           v_booked_utc, v_canceled_utc, v_host_fee, v_guest_ownerrez_ids[v_guest_idx]::text,
@@ -370,19 +392,18 @@ BEGIN
           INSERT INTO booking_charges (id, booking_id, type, description, amount, is_taxable, position, created_at) VALUES
             (gen_random_uuid(), v_booking_id, 'rent', 'Nightly rate x ' || v_stay_nights || ' nights', v_rent_amount, true, 1, now()),
             (gen_random_uuid(), v_booking_id, 'surcharge', 'Cleaning fee', v_cleaning, true, 2, now()),
-            (gen_random_uuid(), v_booking_id, 'tax', 'WI state + Door County tourism tax (11%)', v_tax, false, 3, now());
+            (gen_random_uuid(), v_booking_id, 'tax', 'WI State Tax', v_state_tax, false, 3, now()),
+            (gen_random_uuid(), v_booking_id, 'tax', 'Local Tourism Zone Tax', v_tourism_tax, false, 4, now());
 
-          -- credit card processing fee (~3%) for non-direct bookings
-          IF v_platform != 'Direct' THEN
-            INSERT INTO booking_charges (id, booking_id, type, description, amount, is_taxable, position, created_at)
-            VALUES (gen_random_uuid(), v_booking_id, 'surcharge', 'Credit Card Fee (3%)', round(v_total * 0.03, 2), false, 4, now());
-          END IF;
-
-          -- occasional discount for long stays or direct bookings
-          IF v_stay_nights >= 7 OR (v_platform = 'Direct' AND random() < 0.3) THEN
-            INSERT INTO booking_charges (id, booking_id, type, description, amount, is_taxable, position, created_at)
-            VALUES (gen_random_uuid(), v_booking_id, 'discount', 'Extended stay / loyalty discount', -round(v_rent_amount * 0.10, 2), false, 5, now());
-          END IF;
+          INSERT INTO booking_charges (id, booking_id, type, description, amount, is_taxable, position, created_at)
+          SELECT gen_random_uuid(), v_booking_id, c.type, c.description, c.amount, c.is_taxable, c.position, now()
+          FROM (VALUES
+            ('surcharge', 'Linen fee', v_linen, true, 5),
+            ('surcharge', 'Pet fee ($' || v_pet_nightly || '/night)', v_pet_fee, true, 6),
+            ('surcharge', 'Credit Card Fee based on 3% per stay', v_card_fee, false, 7),
+            ('discount', 'Extended stay / loyalty discount', -v_discount, false, 8)
+          ) AS c(type, description, amount, is_taxable, position)
+          WHERE c.amount <> 0;
         END IF;
 
         -- booking tags
@@ -399,8 +420,7 @@ BEGIN
           IF v_arrival - v_booked_utc::date > 60 THEN
             INSERT INTO booking_tags (booking_id, tag_id) VALUES (v_booking_id, v_tag_earlybird) ON CONFLICT DO NOTHING;
           END IF;
-          -- repeat guest tag (first 12 guests are our "repeats")
-          IF v_guest_idx <= 12 THEN
+          IF v_guest_idx <= v_regular_count THEN
             INSERT INTO booking_tags (booking_id, tag_id) VALUES (v_booking_id, v_tag_repeat) ON CONFLICT DO NOTHING;
           END IF;
           -- VIP tag (large bookings on big properties)
