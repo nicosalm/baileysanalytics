@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { TIERS, getTierBySlug, getTierMonthlyDollars, getTierYearlyDollars } from '@baileys/constants'
 import { api } from '@/lib/api'
-import { billingClient, BillingError, type PlanQuote } from '@/lib/stripe'
+import { BILLING_CYCLES, billingClient, BillingError, DEFAULT_BILLING_CYCLE, type BillingCycle, type PlanQuote } from '@/lib/stripe'
 import { useAuth } from '@/contexts/auth'
 import { useToast } from '@/contexts/toast'
 import { Button } from '@/components/ui/button'
@@ -13,17 +13,12 @@ import { useConnectOwnerRez } from './use-connect-ownerrez'
 
 type QuoteState = { status: 'loading' } | { status: 'ready'; quote: PlanQuote } | { status: 'not_connected' } | { status: 'error' }
 
-const CYCLES = [
-  { value: 'yearly', label: 'Yearly' },
-  { value: 'monthly', label: 'Monthly' },
-] as const
-
 const cardClass = 'rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8'
 
 // prices the plan from the owner's active OwnerRez properties; the only choice left is the billing cycle
 export const PlanStep = ({ className }: { className?: string }) => {
   const [state, setState] = useState<QuoteState>({ status: 'loading' })
-  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('yearly')
+  const [cycle, setCycle] = useState<BillingCycle>(DEFAULT_BILLING_CYCLE)
   const [submitting, setSubmitting] = useState(false)
   const { refreshUser } = useAuth()
   const { addToast } = useToast()
@@ -152,7 +147,7 @@ export const PlanStep = ({ className }: { className?: string }) => {
             {yearly ? `$${getTierYearlyDollars(tier)} billed yearly` : 'Billed monthly'}
           </p>
         </div>
-        <SegmentedControl value={cycle} onChange={setCycle} options={CYCLES} label="Billing cycle" />
+        <SegmentedControl value={cycle} onChange={setCycle} options={BILLING_CYCLES} label="Billing cycle" />
       </div>
 
       <Button onClick={handleSubscribe} loading={submitting} loadingText="Opening checkout..." className="mt-6 w-full">

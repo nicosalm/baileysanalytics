@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { CalendarClock, ExternalLink, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react'
 import { LoadingState } from '@/components/LoadingState'
-import { billingClient, type BillingCycle, type SubscriptionInfo, type TierStatus } from '@/lib/stripe'
+import { BILLING_CYCLES, billingClient, type BillingCycle, type SubscriptionInfo, type TierStatus } from '@/lib/stripe'
 import { describeUpcomingChange, type UpcomingChange } from '@/lib/billing-copy'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { PlanStep } from '@/components/onboarding/PlanStep'
@@ -33,11 +33,6 @@ const UPCOMING_ICON: Record<UpcomingChange['kind'], LucideIcon> = {
   cycle: CalendarClock,
   contact: TrendingUp,
 }
-
-const CYCLES = [
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'yearly', label: 'Yearly' },
-] as const
 
 interface BillingHistoryEntry {
   id: string
@@ -217,7 +212,12 @@ export const BillingTab = () => {
         )}
         {tierStatus && (
           <SettingsRow label="Billing">
-            <SegmentedControl value={tierStatus.targetBillingCycle} onChange={handleCycleChange} options={CYCLES} label="Billing cycle" />
+            <SegmentedControl
+              value={tierStatus.targetBillingCycle}
+              onChange={handleCycleChange}
+              options={BILLING_CYCLES}
+              label="Billing cycle"
+            />
             {tierStatus.targetBillingCycle !== tierStatus.billingCycle && (
               <span className="text-xs text-muted-foreground font-normal">Switches at renewal</span>
             )}

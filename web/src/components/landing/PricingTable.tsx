@@ -3,14 +3,10 @@ import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { TIERS, getTierMonthlyDollars, getTierYearlyDollars } from '@baileys/constants'
 import { cn } from '@/lib/utils'
-
-const CYCLES = [
-  { key: 'monthly', label: 'Monthly' },
-  { key: 'yearly', label: 'Yearly' },
-] as const
+import { BILLING_CYCLES, DEFAULT_BILLING_CYCLE, type BillingCycle } from '@/lib/stripe'
 
 export function PricingTable() {
-  const [cycle, setCycle] = useState<'monthly' | 'yearly'>('yearly')
+  const [cycle, setCycle] = useState<BillingCycle>(DEFAULT_BILLING_CYCLE)
   const yearly = cycle === 'yearly'
   const tiers = TIERS.filter((t) => !t.contactSales)
 
@@ -35,16 +31,16 @@ export function PricingTable() {
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-landing-fg/10">
           <span className="text-sm text-landing-caption">Billing</span>
           <div className="flex rounded-lg bg-landing-fg/5 p-0.5" role="radiogroup" aria-label="Billing cycle">
-            {CYCLES.map(({ key, label }) => (
+            {BILLING_CYCLES.map(({ value, label }) => (
               <button
-                key={key}
+                key={value}
                 type="button"
                 role="radio"
-                aria-checked={cycle === key}
-                onClick={() => setCycle(key)}
+                aria-checked={cycle === value}
+                onClick={() => setCycle(value)}
                 className={cn(
                   'px-3.5 py-1 text-sm rounded-md transition-colors cursor-pointer',
-                  cycle === key ? 'bg-landing-fg/15 text-landing-fg' : 'text-landing-caption hover:text-landing-fg/80',
+                  cycle === value ? 'bg-landing-fg/15 text-landing-fg' : 'text-landing-caption hover:text-landing-fg/80',
                 )}
               >
                 {label}

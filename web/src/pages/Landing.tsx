@@ -10,6 +10,7 @@ import { useTheme } from '@/contexts/theme'
 import { useState, useEffect, useCallback } from 'react'
 import { Sheet, SheetTrigger, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { TIERS, getTierMonthlyDollars } from '@baileys/constants'
 import { BRAND } from '@/constants'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { Logo } from '@/components/Logo'
@@ -267,7 +268,7 @@ export const Landing = () => {
             )}
 
             <p className="text-sm text-landing-caption hero-stagger" style={{ '--hero-index': 4 } as React.CSSProperties}>
-              From $17/month, billed yearly. Cancel anytime.
+              From ${getTierMonthlyDollars(TIERS[0], false)}/month. Cancel anytime.
             </p>
 
             <div

@@ -12,6 +12,13 @@ export interface SubscriptionInfo {
 
 export type BillingCycle = 'monthly' | 'yearly'
 
+export const DEFAULT_BILLING_CYCLE: BillingCycle = 'monthly'
+
+export const BILLING_CYCLES = [
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'yearly', label: 'Yearly' },
+] as const
+
 // the change the next renewal bills; mirrors api/src/services/tier-reconciliation.ts
 export interface PendingTier {
   tier: TierSlug
