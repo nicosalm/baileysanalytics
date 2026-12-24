@@ -4,13 +4,14 @@ import { useAuth } from '@/contexts/auth'
 import { useState, useEffect, lazy, Suspense, useCallback } from 'react'
 import { useToast } from '@/contexts/toast'
 import { LoadingState } from '@/components/LoadingState'
-import { MessageSquare, ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { MessageSquare, ArrowLeft } from 'lucide-react'
 import { Footer } from '@/components/Footer'
 import { AppHeader } from '@/components/AppHeader'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PasswordInput } from '@/components/PasswordInput'
 
 const SeasonManagementPanel = lazy(() =>
   import('@/components/settings/SeasonManagementPanel').then((m) => ({ default: m.SeasonManagementPanel })),
@@ -82,8 +83,6 @@ export const Settings = () => {
   const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [isChangingEmail, setIsChangingEmail] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
-  const [showNewPassword, setShowNewPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   // follow ?tab= when it changes after load, such as from the command palette
   const tabParam = searchParams.get('tab')
@@ -103,8 +102,6 @@ export const Settings = () => {
     setChangePasswordModalOpen(true)
     setNewPassword('')
     setConfirmNewPassword('')
-    setShowNewPassword(false)
-    setShowConfirmPassword(false)
   }, [])
 
   const handleConfirmChangePassword = async () => {
@@ -195,8 +192,8 @@ export const Settings = () => {
       <AppHeader>
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
           <Link to="/dashboard/overview">
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Dashboard</span>
+            <ArrowLeft className="w-4 h-4" aria-hidden />
+            <span className="sr-only sm:not-sr-only">Dashboard</span>
           </Link>
         </Button>
       </AppHeader>
@@ -325,63 +322,25 @@ export const Settings = () => {
             <DialogDescription>At least 8 characters, with an uppercase letter, a lowercase letter and a number.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label htmlFor="new-password" className="mb-2">
-                New Password
-              </Label>
-              <div className="relative">
-                <Input
-                  id="new-password"
-                  type={showNewPassword ? 'text' : 'password'}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && !isChangingPassword && handleConfirmChangePassword()}
-                  placeholder="Enter new password"
-                  className="pr-10"
-                  autoFocus
-                  disabled={isChangingPassword}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  disabled={isChangingPassword}
-                  tabIndex={-1}
-                >
-                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </Button>
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="confirm-password" className="mb-2">
-                Confirm New Password
-              </Label>
-              <div className="relative">
-                <Input
-                  id="confirm-password"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && !isChangingPassword && handleConfirmChangePassword()}
-                  placeholder="Confirm new password"
-                  className="pr-10"
-                  disabled={isChangingPassword}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  disabled={isChangingPassword}
-                  tabIndex={-1}
-                >
-                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </Button>
-              </div>
-            </div>
+            <PasswordInput
+              id="new-password"
+              label="New Password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && !isChangingPassword && handleConfirmChangePassword()}
+              autoFocus
+              disabled={isChangingPassword}
+            />
+            <PasswordInput
+              id="confirm-password"
+              label="Confirm New Password"
+              autoComplete="new-password"
+              value={confirmNewPassword}
+              onChange={(e) => setConfirmNewPassword(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && !isChangingPassword && handleConfirmChangePassword()}
+              disabled={isChangingPassword}
+            />
           </div>
           <DialogFooter className="flex gap-3 sm:flex-row">
             <Button variant="outline" onClick={() => setChangePasswordModalOpen(false)} disabled={isChangingPassword} className="flex-1">

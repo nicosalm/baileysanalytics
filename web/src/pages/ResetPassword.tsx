@@ -1,23 +1,23 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabaseAuth } from '@/lib/supabase'
-import { Lock, ArrowLeft, CheckCircle, Eye, EyeOff } from 'lucide-react'
+import { CheckCircle, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { LoadingState } from '@/components/LoadingState'
+import { PasswordInput } from '@/components/PasswordInput'
 import { PasswordRequirements } from '@/components/PasswordRequirements'
-import { BRAND } from '@/constants'
-import { Logo } from '@/components/Logo'
+import { AuthLayout, AuthNotice, FormError } from '@/components/auth/AuthLayout'
+import { usePageTitle } from '@/hooks/use-page-title'
 import { validatePassword } from '@/utils/password'
 
 export const ResetPassword = () => {
+  usePageTitle('Reset Password')
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
-  const [showPassword, setShowPassword] = useState(false)
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [tokenValid, setTokenValid] = useState<boolean | null>(null)
   const [checkingToken, setCheckingToken] = useState(true)
 
@@ -76,11 +76,6 @@ export const ResetPassword = () => {
       return
     }
 
-    // show warnings but don't block submission
-    if (validation.warnings.length > 0) {
-      console.warn('Password warnings:', validation.warnings)
-    }
-
     setLoading(true)
 
     try {
@@ -114,158 +109,60 @@ export const ResetPassword = () => {
 
   if (success) {
     return (
-      <div className="min-h-screen bg-background flex">
-        <div className="w-full flex flex-col justify-center px-8 py-8 lg:px-16 xl:px-24">
-          <div className="max-w-md w-full mx-auto">
-            <div className="bg-card rounded-xl shadow-sm border border-border p-8">
-              <div className="text-center">
-                <CheckCircle className="mx-auto mb-4 size-6 text-success" aria-hidden />
-                <h2 className="text-xl font-semibold text-foreground mb-2">Password reset</h2>
-                <p className="text-muted-foreground">Redirecting to login...</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <AuthNotice icon={CheckCircle} iconClassName="text-success" title="Password reset">
+        <p className="text-muted-foreground">Taking you to login...</p>
+      </AuthNotice>
     )
   }
 
-  // show loading state while checking token
-  if (checkingToken) {
-    return (
-      <div className="min-h-screen bg-background flex">
-        <div className="w-full flex flex-col justify-center px-8 py-8 lg:px-16 xl:px-24">
-          <div className="max-w-md w-full mx-auto">
-            <div className="bg-card rounded-xl shadow-sm border p-8">
-              <div className="flex flex-col items-center text-center">
-                <Logo className="w-10 h-10 mb-4" />
-                <Button loading loadingText="Verifying reset link..." variant="ghost" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  if (checkingToken) return <LoadingState fullScreen message="Checking your reset link" />
 
-  // show error if token is invalid
   if (tokenValid === false) {
     return (
-      <div className="min-h-screen bg-background flex">
-        <div className="w-full flex flex-col justify-center px-8 py-8 lg:px-16 xl:px-24">
-          <div className="max-w-md w-full mx-auto">
-            <div className="bg-card rounded-xl shadow-sm border p-8">
-              <div className="text-center">
-                <Lock className="mx-auto mb-4 size-6 text-danger" aria-hidden />
-                <h2 className="text-xl font-semibold text-foreground mb-2">This reset link no longer works</h2>
-                <p className="text-muted-foreground mb-6">{error}</p>
-                <Button asChild>
-                  <Link to="/forgot-password">Request New Link</Link>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <AuthNotice icon={Lock} iconClassName="text-danger" title="This reset link no longer works">
+        <p className="text-muted-foreground mb-6">{error}</p>
+        <Button asChild>
+          <Link to="/forgot-password">Request a new link</Link>
+        </Button>
+      </AuthNotice>
     )
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
-      <div className="w-full flex flex-col justify-center px-8 py-8 lg:px-16 xl:px-24">
-        <div className="max-w-md w-full mx-auto">
-          {/* Back to login link */}
-          <Link to="/login" className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-all mb-8">
-            <ArrowLeft className="w-4 h-4 mr-1" />
-            Back to login
-          </Link>
-
-          {/* Logo */}
-          <div className="flex items-center mb-8">
-            <Logo />
-            <h1 className="text-xl font-semibold text-foreground ml-3">{BRAND.name}</h1>
-          </div>
-
-          {/* Welcome text */}
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold text-foreground mb-2">Create new password</h2>
-            <p className="text-muted-foreground">Choose a strong password to secure your account.</p>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="pl-10 pr-12 h-11"
-                  placeholder="New password"
-                  required
-                  disabled={loading}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  tabIndex={-1}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </Button>
-              </div>
-              {password && (
-                <div className="mt-3 p-3 bg-muted/40 rounded-lg border border-border">
-                  <PasswordRequirements password={password} />
-                </div>
-              )}
+    <AuthLayout title="Choose a new password" back={{ to: '/login', label: 'Back to login' }}>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div>
+          <PasswordInput
+            id="password"
+            label="New password"
+            autoComplete="new-password"
+            className="h-11"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            disabled={loading}
+          />
+          {password && (
+            <div className="mt-3 p-3 bg-muted/40 rounded-lg border border-border">
+              <PasswordRequirements password={password} />
             </div>
-
-            <div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="confirmPassword"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pl-10 pr-12 h-11"
-                  placeholder="Confirm new password"
-                  required
-                  disabled={loading}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  tabIndex={-1}
-                >
-                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </Button>
-              </div>
-            </div>
-
-            {error && <div className="bg-danger-subtle border border-danger/30 text-danger-fg px-4 py-3 rounded-lg text-sm">{error}</div>}
-
-            <Button
-              type="submit"
-              loading={loading}
-              loadingText="Resetting..."
-              className="w-full py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:opacity-90 transition-opacity"
-            >
-              Reset password
-            </Button>
-          </form>
+          )}
         </div>
-      </div>
-
-      {/* Right side - Decorative */}
-    </div>
+        <PasswordInput
+          id="confirmPassword"
+          label="Confirm new password"
+          autoComplete="new-password"
+          className="h-11"
+          value={confirmPassword}
+          onChange={(e) => setConfirmPassword(e.target.value)}
+          required
+          disabled={loading}
+        />
+        {error && <FormError>{error}</FormError>}
+        <Button type="submit" loading={loading} loadingText="Resetting..." className="w-full h-11">
+          Reset password
+        </Button>
+      </form>
+    </AuthLayout>
   )
 }

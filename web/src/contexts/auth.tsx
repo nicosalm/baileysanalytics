@@ -11,9 +11,12 @@ const clearDataCache = () => mutate(() => true, undefined, { revalidate: false }
 
 export type AuthState = { status: 'loading' } | { status: 'unauthenticated' } | { status: 'authenticated'; user: AppUser; session: Session }
 
+type LoginResult = { success: true } | { success: false; reason: 'invalid' | 'unconfirmed' }
+
 type AuthContextValue = {
   state: AuthState
-  login: (email: string, password: string) => Promise<boolean>
+  login: (email: string, password: string) => Promise<LoginResult>
+  resendConfirmation: (email: string) => Promise<boolean>
   signup: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
   signInWithGoogle: () => Promise<boolean>
   signInWithMicrosoft: () => Promise<boolean>
@@ -126,23 +129,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return true
   }, []) // keep deps empty to avoid recreation, internal functions are stable
 
-  const login = async (email: string, password: string): Promise<boolean> => {
+  const login = async (email: string, password: string): Promise<LoginResult> => {
     try {
-      const { data, error } = await supabaseAuth.signInWithPassword({
+      const { data, error } = await supabaseAuth.signInWithPassword({ email, password })
+      if (error?.code === 'email_not_confirmed') return { success: false, reason: 'unconfirmed' }
+      if (!error && data.session && (await processSession(data.session))) return { success: true }
+      return { success: false, reason: 'invalid' }
+    } catch {
+      return { success: false, reason: 'invalid' }
+    }
+  }
+
+  const resendConfirmation = async (email: string): Promise<boolean> => {
+    try {
+      const { error } = await supabaseAuth.resend({
+        type: 'signup',
         email,
-        password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback?type=signup` },
       })
-
-      if (error) {
-        return false
-      }
-
-      if (data.user && data.session) {
-        // process session and return its result to properly handle edge cases
-        return await processSession(data.session)
-      }
-      return false
-    } catch (error) {
+      return !error
+    } catch {
       return false
     }
   }
@@ -471,6 +477,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       value={{
         state,
         login,
+        resendConfirmation,
         signup,
         signInWithGoogle,
         signInWithMicrosoft,
