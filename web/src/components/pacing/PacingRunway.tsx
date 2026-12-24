@@ -201,7 +201,7 @@ export const PacingRunway = () => {
 
                   {detail.byProperty.length > 0 && (
                     <div>
-                      <h4 className="text-sm font-semibold mb-1">{selected.label} by property</h4>
+                      <h2 className="text-sm font-semibold mb-1">{selected.label} by property</h2>
                       <PropertyPacingTable key={selected.month} properties={detail.byProperty} />
                     </div>
                   )}
