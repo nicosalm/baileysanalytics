@@ -36,6 +36,7 @@ import { oauth } from './routes/oauth';
 import { webhooks } from './routes/webhooks';
 import { sync } from './routes/sync';
 import { health, ping } from './routes/health';
+import { publicRoutes } from './routes/public';
 import { search } from './routes/search';
 import { scheduled } from './scheduled';
 import { billing } from './routes/billing';
@@ -88,6 +89,7 @@ app.get('/api', ping);
 app.route('/api/health', health);
 // kept for the uptime monitor and deploy smoke test that already call it
 app.route('/health', health);
+app.route('/api/public', publicRoutes);
 
 app.get('/api/auth/me', authMiddleware, async (c) => {
 	const user = c.get('user');

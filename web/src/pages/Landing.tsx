@@ -6,6 +6,7 @@ import { Footer } from '@/components/Footer'
 import { ProductTour } from '@/components/landing/ProductTour'
 import { PricingTable } from '@/components/landing/PricingTable'
 import { LandingLines } from '@/components/landing/LandingLines'
+import { LandingStats } from '@/components/landing/LandingStats'
 import { ArrowRight, Menu, Moon, Sun } from 'lucide-react'
 import { useTheme } from '@/contexts/theme'
 import { useState, useEffect, useCallback } from 'react'
@@ -16,13 +17,6 @@ import { BRAND } from '@/constants'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { Logo } from '@/components/Logo'
 import { OwnerRezLogo } from '@/components/OwnerRezLogo'
-
-const STATS = [
-  { value: '$17M+', label: 'booking revenue analyzed' },
-  { value: '26K+', label: 'reservations' },
-  { value: '53K+', label: 'nights' },
-  { value: '85', label: 'properties' },
-]
 
 const STEPS = [
   { title: 'Connect OwnerRez', body: 'Authorize Baileys from OwnerRez. Your OwnerRez password is never shared with us.' },
@@ -288,17 +282,7 @@ export const Landing = () => {
           </div>
         </section>
 
-        <section className="landing-section-primary border-y border-landing-fg/5">
-          <dl className="max-w-5xl mx-auto px-4 md:px-6 py-10 grid grid-cols-2 md:grid-cols-4 gap-y-8 md:divide-x md:divide-landing-fg/10">
-            {STATS.map(({ value, label }) => (
-              <div key={label} className="text-center px-4">
-                <dt className="sr-only">{label}</dt>
-                <dd className="landing-serif text-3xl md:text-4xl font-semibold text-landing-fg tabular-nums">{value}</dd>
-                <dd className="mt-1 text-sm text-landing-caption">{label}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <LandingStats />
 
         <section id="how-it-works" className="landing-section-primary py-20 md:py-24">
           <div className="max-w-5xl mx-auto px-4 md:px-6 grid gap-10 md:grid-cols-[1fr_1.4fr] md:gap-16">
