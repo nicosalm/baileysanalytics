@@ -142,11 +142,7 @@ export const ResetPassword = () => {
             required
             disabled={loading}
           />
-          {password && (
-            <div className="mt-3 p-3 bg-muted/40 rounded-lg border border-border">
-              <PasswordRequirements password={password} />
-            </div>
-          )}
+          <PasswordRequirements password={password} />
         </div>
         <PasswordInput
           id="confirmPassword"
@@ -159,7 +155,7 @@ export const ResetPassword = () => {
           disabled={loading}
         />
         {error && <FormError>{error}</FormError>}
-        <Button type="submit" loading={loading} loadingText="Resetting..." className="w-full h-11">
+        <Button type="submit" loading={loading} loadingText="Resetting" size="lg" className="w-full">
           Reset password
         </Button>
       </form>

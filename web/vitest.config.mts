@@ -10,5 +10,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts'],
+    // vitest empties stylesheets by default, and the palette test reads this one
+    css: { include: [/index\.css/] },
   },
 })

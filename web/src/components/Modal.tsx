@@ -1,39 +1,35 @@
 import type { ReactNode } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { dialogStyles } from '@/components/ui/dialog-styles'
+import { focusDialog } from '@/lib/focus-dialog'
 import { cn } from '@/lib/utils'
+
+const SIZES = {
+  md: 'sm:max-w-3xl',
+  lg: 'sm:max-w-4xl',
+}
 
 interface ModalProps {
   isOpen: boolean
   onClose: () => void
   title: string
   subtitle?: string
+  // buttons that stay in view under the scrolling content
+  footer: ReactNode
   children: ReactNode
-  size?: 'sm' | 'md' | 'lg' | 'xl' | 'full'
+  size?: keyof typeof SIZES
 }
 
-const sizeClasses = {
-  sm: 'sm:max-w-md',
-  md: 'sm:max-w-2xl',
-  lg: 'sm:max-w-4xl',
-  xl: 'sm:max-w-6xl',
-  full: 'sm:max-w-[95vw]',
-}
-
-export const Modal = ({ isOpen, onClose, title, subtitle, children, size = 'lg' }: ModalProps) => {
-  return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <DialogContent className={cn('max-h-[90vh] flex flex-col', sizeClasses[size])}>
-        <DialogHeader>
-          <DialogTitle className="text-2xl font-bold">{title}</DialogTitle>
-          {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
-        </DialogHeader>
-        <div className="flex-1 overflow-y-auto pr-2">{children}</div>
-      </DialogContent>
-    </Dialog>
-  )
-}
+// a dialog that asks for something. one that shows a record uses RecordDialog
+export const Modal = ({ isOpen, onClose, title, subtitle, footer, children, size = 'lg' }: ModalProps) => (
+  <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <DialogContent className={cn('flex max-h-[90dvh] flex-col', dialogStyles.sheet, SIZES[size])} onOpenAutoFocus={focusDialog}>
+      <DialogHeader>
+        <DialogTitle className="pr-10">{title}</DialogTitle>
+        {subtitle && <DialogDescription>{subtitle}</DialogDescription>}
+      </DialogHeader>
+      <div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-1 sm:-mx-6 sm:px-6">{children}</div>
+      <DialogFooter className="max-sm:rounded-b-none">{footer}</DialogFooter>
+    </DialogContent>
+  </Dialog>
+)

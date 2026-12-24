@@ -1,4 +1,4 @@
-import { parseDate, formatDateISO, subDays, subYears, getMonth, differenceInDays, eachDayOfInterval } from '@baileys/utils'
+import { parseDate, formatDateISO, subDays, subYears, getMonth, getYear, differenceInDays, eachDayOfInterval } from '@baileys/utils'
 import type { DateRange } from '@/types/dashboard'
 import type { Season } from '@/types/season'
 
@@ -139,4 +139,19 @@ export function getComparisonLabel(
   }
 
   return 'No comparison'
+}
+
+// what the compared period is called beside a figure, such as "Peak Season 2025"
+export const labelComparison = (type: ComparisonType, from: string, season?: Season, yearOffset: number = 1): string => {
+  if (type === 'none') return ''
+  if (type === 'lastPeriod') return season ? 'Previous period' : 'Last period'
+  const year = getYear(parseDate(from)) - yearOffset
+  return season ? `${season.name} ${year}` : `${year}`
+}
+
+// the comparison a dashboard opens with: a year earlier, once there are bookings from then
+export const openingComparison = (range: DateRange, season: Season | undefined, earliestBooking: string | null | undefined) => {
+  const { range: comparison } = calculateComparisonRange(range, 'lastYear', season)
+  if (!comparison || !earliestBooking || earliestBooking > comparison.to) return null
+  return { range: comparison, label: labelComparison('lastYear', range.from, season) }
 }

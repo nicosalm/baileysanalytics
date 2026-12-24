@@ -1,39 +1,46 @@
-import '@/styles/newsreader.css'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, type LucideIcon } from 'lucide-react'
-import { BRAND } from '@/constants'
-import { Logo } from '@/components/Logo'
+import { Wordmark } from '@/components/Wordmark'
+import { CARD_FLAT, NOTICE_INSET } from '@/lib/layout'
 import { cn } from '@/lib/utils'
 
-const AuthPage = ({ children }: { children: ReactNode }) => (
-  <main className="min-h-screen bg-background flex flex-col justify-center px-6 py-8 sm:px-8">
-    <div className="max-w-md w-full mx-auto">{children}</div>
-  </main>
-)
-
-interface AuthLayoutProps {
-  title: string
-  description?: string
-  back: { to: string; label: string }
+interface AuthPageProps {
+  back?: { to: string; label: string }
   children: ReactNode
 }
 
-export const AuthLayout = ({ title, description, back, children }: AuthLayoutProps) => (
-  <AuthPage>
-    <Link to={back.to} className="inline-flex items-center text-sm text-muted-foreground hover:text-foreground transition-colors mb-8">
-      <ArrowLeft className="w-4 h-4 mr-1" aria-hidden />
-      {back.label}
-    </Link>
-    <div className="flex items-center mb-8">
-      <Logo />
-      <p className="text-xl font-semibold text-foreground ml-3">{BRAND.name}</p>
+// the card hangs from a fixed point below the top, so a message appearing in it only pushes down
+const AuthPage = ({ back, children }: AuthPageProps) => (
+  <main className="min-h-dvh bg-tint px-4 pb-12 pt-10 sm:pt-[12vh]">
+    <div className="mx-auto w-full max-w-md">
+      <Link to="/" className="mx-auto mb-8 block w-fit" aria-label="Baileys Analytics home">
+        <Wordmark className="w-54" />
+      </Link>
+      <div className={cn(CARD_FLAT, NOTICE_INSET, 'shadow-float')}>{children}</div>
+      {back && (
+        <Link
+          to={back.to}
+          className="mx-auto mt-6 flex w-fit items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden />
+          {back.label}
+        </Link>
+      )}
     </div>
-    <div className="mb-8">
-      <h1 className="landing-serif text-3xl font-semibold text-foreground">{title}</h1>
-      {description && <p className="mt-2 text-muted-foreground">{description}</p>}
-    </div>
-    {children}
+  </main>
+)
+
+interface AuthLayoutProps extends AuthPageProps {
+  title: string
+  description?: string
+}
+
+export const AuthLayout = ({ title, description, children, ...page }: AuthLayoutProps) => (
+  <AuthPage {...page}>
+    <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+    {description && <p className="mt-2 text-muted-foreground">{description}</p>}
+    <div className="mt-6">{children}</div>
   </AuthPage>
 )
 
@@ -47,16 +54,14 @@ interface AuthNoticeProps {
 // a finished or blocked step: check your email, password reset, expired link
 export const AuthNotice = ({ icon: Icon, iconClassName, title, children }: AuthNoticeProps) => (
   <AuthPage>
-    <div className="bg-card rounded-xl shadow-sm border border-border p-8 text-center">
-      <Icon className={cn('mx-auto mb-4 size-6 text-muted-foreground', iconClassName)} aria-hidden />
-      <h1 className="text-xl font-semibold text-foreground mb-2">{title}</h1>
-      {children}
-    </div>
+    <Icon className={cn('mb-4 size-6 text-muted-foreground', iconClassName)} aria-hidden />
+    <h1 className="mb-2 text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+    {children}
   </AuthPage>
 )
 
 export const FormError = ({ children }: { children: ReactNode }) => (
-  <div role="alert" className="bg-danger-subtle border border-danger/30 text-danger-fg px-4 py-3 rounded-lg text-sm">
+  <div role="alert" className="rounded-lg border border-danger/30 bg-danger-subtle px-4 py-3 text-sm text-danger-fg">
     {children}
   </div>
 )

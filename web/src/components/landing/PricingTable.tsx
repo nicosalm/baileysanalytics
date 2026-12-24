@@ -1,8 +1,12 @@
+import { CARD_HEADER, CARD_INSET } from '@/lib/layout'
+import { cn } from '@/lib/utils'
+import { SITE_HEADING, SITE_PANEL, SITE_SPLIT, SUPPORT_EMAIL, TEXT_LINK } from '@/lib/site'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { TIERS, getTierMonthlyDollars, getTierYearlyDollars } from '@baileys/constants'
-import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { BILLING_CYCLES, DEFAULT_BILLING_CYCLE, type BillingCycle } from '@/lib/stripe'
 
 export function PricingTable() {
@@ -11,81 +15,63 @@ export function PricingTable() {
   const tiers = TIERS.filter((t) => !t.contactSales)
 
   return (
-    <div className="max-w-5xl mx-auto px-4 md:px-6 grid gap-10 md:grid-cols-[1fr_1.15fr] md:gap-16 items-start">
+    <div className={cn('items-start', SITE_SPLIT)}>
       <div>
-        <h2 className="landing-serif text-3xl md:text-4xl font-semibold text-landing-fg">Pricing</h2>
-        <p className="mt-3 text-landing-caption leading-relaxed">
+        <h2 id="pricing-heading" className={SITE_HEADING}>
+          Pricing
+        </h2>
+        <p className="mt-3 text-muted-foreground leading-relaxed">
           Every feature on every plan. Connect OwnerRez first and we'll match you to the plan for your active properties.
         </p>
         <ul className="mt-8 space-y-3">
           {TIERS[0].features.map((feature) => (
-            <li key={feature} className="flex items-start gap-2.5 text-sm text-landing-body">
-              <Check className="mt-0.5 w-4 h-4 shrink-0 text-landing-caption" aria-hidden />
+            <li key={feature} className="flex items-start gap-2.5 text-sm text-muted-foreground">
+              <Check className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               {feature}
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="rounded-2xl border border-landing-fg/10 bg-landing-card overflow-hidden">
-        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-landing-fg/10">
-          <span className="text-sm text-landing-caption">Billing</span>
-          <div className="flex rounded-lg bg-landing-fg/5 p-0.5" role="radiogroup" aria-label="Billing cycle">
-            {BILLING_CYCLES.map(({ value, label }) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={cycle === value}
-                onClick={() => setCycle(value)}
-                className={cn(
-                  'px-3.5 py-1 text-sm rounded-md transition-colors cursor-pointer',
-                  cycle === value ? 'bg-landing-fg/15 text-landing-fg' : 'text-landing-caption hover:text-landing-fg/80',
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      <div className={cn(SITE_PANEL, 'overflow-hidden')}>
+        <div className={cn('flex items-center justify-between gap-4 border-b border-border', CARD_HEADER)}>
+          <span className="text-sm text-muted-foreground">Billing</span>
+          <SegmentedControl label="Billing cycle" size="default" value={cycle} onChange={setCycle} options={BILLING_CYCLES} />
         </div>
 
         <ul>
           {tiers.map((tier) => (
-            <li key={tier.slug} className="flex items-center justify-between gap-4 px-5 py-4 border-b border-landing-fg/5">
+            <li key={tier.slug} className={cn('flex items-center justify-between gap-4 border-b border-border/60', CARD_HEADER)}>
               <div>
-                <p className="font-medium text-landing-fg">{tier.name}</p>
-                <p className="text-sm text-landing-caption">{tier.tagline}</p>
+                <p className="font-medium text-foreground">{tier.name}</p>
+                <p className="text-sm text-muted-foreground">{tier.tagline}</p>
               </div>
               <div className="text-right">
-                <p className="text-landing-fg">
-                  <span className="landing-serif text-2xl font-semibold tabular-nums">${getTierMonthlyDollars(tier, yearly)}</span>
-                  <span className="text-sm text-landing-caption"> /mo</span>
+                <p className="text-foreground">
+                  <span className="text-2xl font-semibold tabular-nums">${getTierMonthlyDollars(tier, yearly)}</span>
+                  <span className="text-sm text-muted-foreground"> a month</span>
                 </p>
-                <p className="text-xs text-landing-caption">{yearly ? `$${getTierYearlyDollars(tier)} billed yearly` : 'Billed monthly'}</p>
+                <p className="text-xs text-muted-foreground">
+                  {yearly ? `$${getTierYearlyDollars(tier)} billed yearly` : 'Billed monthly'}
+                </p>
               </div>
             </li>
           ))}
-          <li className="flex items-center justify-between gap-4 px-5 py-4">
+          <li className={cn('flex items-center justify-between gap-4', CARD_HEADER)}>
             <div>
-              <p className="font-medium text-landing-fg">20 or more properties</p>
-              <p className="text-sm text-landing-caption">Custom pricing and onboarding</p>
+              <p className="font-medium text-foreground">20 or more properties</p>
+              <p className="text-sm text-muted-foreground">Custom pricing and onboarding</p>
             </div>
-            <a
-              href="mailto:support@baileysanalytics.com?subject=Pricing%20for%2020%2B%20properties"
-              className="text-sm font-medium text-landing-fg/80 hover:text-landing-fg underline underline-offset-4 decoration-landing-fg/30"
-            >
+            <a href={`mailto:${SUPPORT_EMAIL}?subject=Pricing%20for%2020%2B%20properties`} className={cn(TEXT_LINK, 'text-sm')}>
               Contact us
             </a>
           </li>
         </ul>
 
-        <div className="p-5 border-t border-landing-fg/10">
-          <Link
-            to="/signup"
-            className="block h-11 leading-[2.75rem] text-center rounded-md bg-primary text-primary-foreground font-medium hover:opacity-90 transition-opacity"
-          >
-            Get started
-          </Link>
+        <div className={cn('border-t border-border', CARD_INSET)}>
+          <Button asChild size="lg" className="w-full">
+            <Link to="/signup">Get started</Link>
+          </Button>
         </div>
       </div>
     </div>

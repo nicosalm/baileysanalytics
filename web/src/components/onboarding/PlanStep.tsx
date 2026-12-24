@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { TIERS, getTierBySlug, getTierMonthlyDollars, getTierYearlyDollars } from '@baileys/constants'
+import { SUPPORT_EMAIL } from '@/lib/site'
+import { CARD, NOTICE_INSET } from '@/lib/layout'
 import { api } from '@/lib/api'
 import { BILLING_CYCLES, billingClient, BillingError, DEFAULT_BILLING_CYCLE, type BillingCycle, type PlanQuote } from '@/lib/stripe'
 import { useAuth } from '@/contexts/auth'
@@ -13,7 +15,7 @@ import { useConnectOwnerRez } from './use-connect-ownerrez'
 
 type QuoteState = { status: 'loading' } | { status: 'ready'; quote: PlanQuote } | { status: 'not_connected' } | { status: 'error' }
 
-const cardClass = 'rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8'
+const cardClass = cn(CARD, NOTICE_INSET)
 
 // prices the plan from the owner's active OwnerRez properties; the only choice left is the billing cycle
 export const PlanStep = ({ className }: { className?: string }) => {
@@ -75,7 +77,7 @@ export const PlanStep = ({ className }: { className?: string }) => {
         <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
           Your plan is priced by how many active properties you have, so Baileys needs to read your OwnerRez account first.
         </p>
-        <Button onClick={connect} loading={connecting} loadingText="Connecting..." className="mt-6 w-full">
+        <Button onClick={connect} loading={connecting} loadingText="Connecting" className="mt-6 w-full">
           Connect OwnerRez
         </Button>
       </div>
@@ -120,9 +122,7 @@ export const PlanStep = ({ className }: { className?: string }) => {
           We found {propertyLabel} in OwnerRez. Portfolios of 20 or more properties get custom pricing and help with onboarding.
         </p>
         <Button asChild className="mt-6 w-full">
-          <a href={`mailto:support@baileysanalytics.com?subject=${encodeURIComponent(`Pricing for ${quote.propertyCount} properties`)}`}>
-            Contact us
-          </a>
+          <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Pricing for ${quote.propertyCount} properties`)}`}>Contact us</a>
         </Button>
       </div>
     )
@@ -150,7 +150,7 @@ export const PlanStep = ({ className }: { className?: string }) => {
         <SegmentedControl value={cycle} onChange={setCycle} options={BILLING_CYCLES} label="Billing cycle" />
       </div>
 
-      <Button onClick={handleSubscribe} loading={submitting} loadingText="Opening checkout..." className="mt-6 w-full">
+      <Button onClick={handleSubscribe} loading={submitting} loadingText="Opening checkout" className="mt-6 w-full">
         Continue to payment
       </Button>
       <p className="mt-3 text-center text-xs text-muted-foreground">
@@ -160,7 +160,7 @@ export const PlanStep = ({ className }: { className?: string }) => {
       <ul className="mt-6 space-y-2 border-t border-border pt-6">
         {TIERS[0].features.map((feature) => (
           <li key={feature} className="flex items-start gap-2 text-sm text-muted-foreground">
-            <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <Check className="mt-0.5 size-4 shrink-0" aria-hidden />
             {feature}
           </li>
         ))}

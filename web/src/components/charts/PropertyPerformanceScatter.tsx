@@ -96,7 +96,7 @@ const makeQuadrantLabel =
     }
 
     return (
-      <text x={labelX} y={labelY} textAnchor={anchor} fill={CHART_INFRA.axis} fontSize={11}>
+      <text x={labelX} y={labelY} textAnchor={anchor} fill={CHART_INFRA.axis} fontSize={11} className="hidden sm:block">
         {text}
       </text>
     )
@@ -107,6 +107,10 @@ const labelTopRight = makeQuadrantLabel('High revenue, high occupancy', 'top-rig
 const labelTopLeft = makeQuadrantLabel('High revenue, low occupancy', 'top-left')
 const labelBottomRight = makeQuadrantLabel('Low revenue, high occupancy', 'bottom-right')
 const labelBottomLeft = makeQuadrantLabel('Low revenue, low occupancy', 'bottom-left')
+
+const LABEL_GAP = 8
+// two dots closer than this share of the plot would print one label over the other
+const LABEL_CROWDING = { x: 0.15, y: 0.05 }
 
 const formatOccupancyTick = (value: number) => `${Math.round(value)}%`
 const formatRevenueTick = (value: number) => {
@@ -224,6 +228,17 @@ export const PropertyPerformanceScatter: React.FC<PropertyPerformanceScatterProp
 
   const { avgOccupancy, avgRevenue, xDomain, yDomain, xTicks, yTicks, unbooked } = scatterData
 
+  const labelsOnLeft = useMemo(() => {
+    const { data, xDomain, yDomain } = scatterData
+    const reachX = (xDomain[1] - xDomain[0]) * LABEL_CROWDING.x
+    const reachY = (yDomain[1] - yDomain[0]) * LABEL_CROWDING.y
+    return new Set(
+      data
+        .filter((point) => data.some((other) => other.x > point.x && other.x - point.x < reachX && Math.abs(other.y - point.y) < reachY))
+        .map((point) => point.propertyId),
+    )
+  }, [scatterData])
+
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1">
@@ -327,7 +342,27 @@ export const PropertyPerformanceScatter: React.FC<PropertyPerformanceScatterProp
               {scatterData.data.map((entry) => (
                 <Cell key={entry.propertyId} fill={METRIC_COLORS.revenue} stroke={surface} strokeWidth={2} />
               ))}
-              <LabelList dataKey="name" position="right" offset={8} fill={CHART_INFRA.axis} fontSize={11} />
+              <LabelList
+                dataKey="name"
+                content={({ x, y, width, height, value, index }) => {
+                  const onLeft = labelsOnLeft.has(scatterData.data[index ?? -1]?.propertyId)
+                  return (
+                    <text
+                      x={onLeft ? Number(x) - LABEL_GAP : Number(x) + Number(width) + LABEL_GAP}
+                      y={Number(y) + Number(height) / 2}
+                      textAnchor={onLeft ? 'end' : 'start'}
+                      dominantBaseline="central"
+                      fill={CHART_INFRA.axis}
+                      fontSize={11}
+                      stroke={surface}
+                      strokeWidth={3}
+                      paintOrder="stroke"
+                    >
+                      {value}
+                    </text>
+                  )
+                }}
+              />
             </Scatter>
           </ScatterChart>
         </ResponsiveContainer>

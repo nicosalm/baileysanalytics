@@ -1,20 +1,30 @@
 import { useMemo, useState, Fragment } from 'react'
-import { useGuestDetail } from '@/hooks/use-api'
-import { formatCurrency, formatDateDisplay, format, parseDate } from '@baileys/utils'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Label } from 'recharts'
-import { Calendar, DollarSign, TrendingUp, Home, Mail, ExternalLink, ChevronDown, Sparkles, Phone } from 'lucide-react'
+import { formatCurrency, formatDateDisplay, format, parseDate, sumBy } from '@baileys/utils'
+import { ChevronDown, Mail, Phone } from 'lucide-react'
+import type { TooltipContentProps } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { FigureTooltip } from '@/components/charts/FigureTooltip'
+import { RankedBars } from '@/components/charts/RankedBars'
+import { AmountRow } from '@/components/AmountRow'
 import { CollapsibleTags } from '@/components/CollapsibleTags'
+import { StatStrip } from '@/components/lead/StatStrip'
+import { RecordDialog } from '@/components/RecordDialog'
+import { OwnerRezLink } from '@/components/OwnerRezLink'
+import { Pagination } from '@/components/Pagination'
 import { StateWrapper } from '@/components/StateWrapper'
 import { StatusBadge } from '@/components/StatusBadge'
-import { Modal } from '@/components/Modal'
+import { tableStyles } from '@/components/tables/table-styles'
+import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { useModal } from '@/contexts/modal'
-import { METRIC_COLORS, CHART_INFRA, getChargeColor, resolveToken } from '@/lib/theme'
-import { Pagination } from '@/components/Pagination'
-import type { TooltipContentProps } from 'recharts'
-import { Badge } from '@/components/ui/badge'
+import { useGuestDetail } from '@/hooks/use-api'
+import { CARD_FLAT, CARD_FOOTER, CARD_INSET, CARD_X } from '@/lib/layout'
+import { BAR_SPEC, CHART_INFRA, getChargeColor, METRIC_COLORS } from '@/lib/theme'
+import { cn } from '@/lib/utils'
+import { chartFormatters } from '@/utils/chart-helpers'
+import { formatStay } from '@/utils/formatters'
 
-const MODAL_PAGE_SIZE = 10
+const MODAL_PAGE_SIZE = 8
 
 interface BookingCharge {
   type: string
@@ -27,39 +37,23 @@ interface FeeAnalysis {
   surcharges: number
   taxes: number
   ccFees: number
-  platformFees: number
-  directSavings: number
+  // charged to the guest on top of the booking
+  guestFees: number
+  // taken from the host's payout, so it is not part of what the guest paid
+  hostFees: number
 }
 
 const GuestSpendingTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
   if (!active || !payload?.length) return null
-  const data = payload![0].payload as { amount: number; bookings: number }
-
+  const { amount, bookings } = payload[0].payload as { amount: number; bookings: number }
   return (
-    <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-      <p className="font-semibold text-sm mb-2">{label}</p>
-      <div className="space-y-1 text-xs">
-        <div className="flex justify-between gap-4">
-          <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.revenue }} />
-            <span className="text-muted-foreground">Spent:</span>
-          </div>
-          <span className="font-medium">{formatCurrency(data.amount)}</span>
-        </div>
-        <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">Bookings:</span>
-          <span className="font-medium">{data.bookings}</span>
-        </div>
-        {data.bookings > 0 && (
-          <div className="pt-1 mt-1 border-t border-border">
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Average booking value:</span>
-              <span className="font-medium">{formatCurrency(data.amount / data.bookings)}</span>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+    <FigureTooltip
+      label={String(label)}
+      figures={[
+        { name: 'Spent', value: formatCurrency(amount) },
+        { name: 'Bookings', value: bookings.toLocaleString() },
+      ]}
+    />
   )
 }
 
@@ -80,98 +74,38 @@ function sumCharges(charges: BookingCharge[]) {
 type GuestDetailBooking = NonNullable<ReturnType<typeof useGuestDetail>['data']>['bookings'][number]
 
 const BookingFeeBreakdown = ({ booking }: { booking: GuestDetailBooking }) => {
-  const charges: BookingCharge[] = booking.charges || []
-  const { rent, surcharges, taxes, ccFees, discounts } = categorizeCharges(charges)
+  const { rent, surcharges, taxes, ccFees, discounts } = categorizeCharges(booking.charges || [])
   const guestFee = booking.guestListingSiteFee || 0
   const hostFee = booking.hostServiceFee || 0
-  const ccFeeTotal = sumCharges(ccFees)
-  const platformFees = guestFee + hostFee
-  const directSavings = platformFees + ccFeeTotal
-  const totalGuestPaid = (booking.totalAmount || 0) + guestFee
+  const lines = [
+    ...rent.map(({ amount }) => ({ label: 'Rent', amount })),
+    ...surcharges.map(({ description, amount }) => ({ label: description || 'Surcharge', amount })),
+    ...discounts.map(({ description, amount }) => ({ label: description || 'Discount', amount: -Math.abs(amount) })),
+    ...taxes.map(({ description, amount }) => ({ label: description || 'Tax', amount })),
+    ...ccFees.map(({ description, amount }) => ({ label: description || 'Credit card fee', amount })),
+  ]
 
   return (
-    <div className="space-y-3">
-      {/* host-side charges */}
-      <div className="space-y-1">
-        {rent.map((c, i) => (
-          <div key={i} className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Rent</span>
-            <span className="font-medium">{formatCurrency(c.amount)}</span>
-          </div>
-        ))}
-        {surcharges.map((c, i) => (
-          <div key={i} className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{c.description || 'Surcharge'}</span>
-            <span className="font-medium">{formatCurrency(c.amount)}</span>
-          </div>
-        ))}
-        {discounts.map((c, i) => (
-          <div key={i} className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{c.description || 'Discount'}</span>
-            <span className="font-medium text-foreground">-{formatCurrency(Math.abs(c.amount))}</span>
-          </div>
-        ))}
-        {taxes.map((c, i) => (
-          <div key={i} className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{c.description || 'Tax'}</span>
-            <span className="font-medium">{formatCurrency(c.amount)}</span>
-          </div>
-        ))}
-        {ccFees.map((c, i) => (
-          <div key={i} className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{c.description || 'Credit card fee'}</span>
-            <span className="font-medium">{formatCurrency(c.amount)}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* booking total */}
-      <div className="flex justify-between text-sm font-semibold border-t pt-2">
-        <span>Booking total</span>
-        <span>{formatCurrency(booking.totalAmount)}</span>
-      </div>
-
-      {/* guest-facing fee (only for platforms that charge guests on top, e.g. Airbnb/Vrbo) */}
+    <dl className="space-y-2">
+      {lines.map(({ label, amount }, i) => (
+        <AmountRow key={i} label={label}>
+          {formatCurrency(amount)}
+        </AmountRow>
+      ))}
+      <AmountRow label="Booking total" isTotal>
+        {formatCurrency(booking.totalAmount)}
+      </AmountRow>
+      {/* some platforms charge the guest on top of the booking */}
       {guestFee > 0 && (
         <>
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">
-              {booking.platform} guest fee <span className="text-xs">(estimate)</span>
-            </span>
-            <span className="font-medium text-warning-fg">{formatCurrency(guestFee)}</span>
-          </div>
-          <div className="flex justify-between text-sm font-semibold border-t pt-2">
-            <span>Total paid by guest</span>
-            <span>{formatCurrency(totalGuestPaid)}</span>
-          </div>
+          <AmountRow label={`${booking.platform} guest fee (estimate)`}>{formatCurrency(guestFee)}</AmountRow>
+          <AmountRow label="Total paid by guest" isTotal>
+            {formatCurrency((booking.totalAmount || 0) + guestFee)}
+          </AmountRow>
         </>
       )}
-
-      {/* host-side platform fee (deducted from payout, not visible in booking charges) */}
-      {hostFee > 0 && (
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">
-            {booking.platform} host fee <span className="text-xs">(estimate)</span>
-          </span>
-          <span className="font-medium text-warning-fg">{formatCurrency(hostFee)}</span>
-        </div>
-      )}
-
-      {/* direct booking savings callout */}
-      {directSavings > 0 && (
-        <div className="bg-success-subtle border border-success/30 rounded-md px-3 py-2 flex items-start gap-2 mt-1">
-          <Sparkles className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
-          <div className="text-xs text-success-fg">
-            <span className="font-semibold">A direct booking would save {formatCurrency(directSavings)}</span>
-            {platformFees > 0 && ccFeeTotal > 0
-              ? `: ${formatCurrency(platformFees)} in platform fees and ${formatCurrency(ccFeeTotal)} in credit card fees.`
-              : platformFees > 0
-                ? ` in ${booking.platform} fees.`
-                : ` in credit card fees.`}
-          </div>
-        </div>
-      )}
-    </div>
+      {hostFee > 0 && <AmountRow label={`${booking.platform} fee (estimate), taken from your payout`}>{formatCurrency(hostFee)}</AmountRow>}
+    </dl>
   )
 }
 
@@ -183,17 +117,18 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
   const paginatedBookings = bookingHistory.slice((currentPage - 1) * MODAL_PAGE_SIZE, currentPage * MODAL_PAGE_SIZE)
 
   return (
-    <div className="bg-card rounded-lg border overflow-hidden">
+    <div className={cn(CARD_FLAT, 'overflow-hidden')}>
       <div>
-        <table className="w-full">
-          <thead className="bg-muted/50">
-            <tr>
-              <th className="text-left p-4 text-sm font-medium text-foreground">Property</th>
-              <th className="text-left p-4 text-sm font-medium text-foreground">Check-in</th>
-              <th className="text-left p-4 text-sm font-medium text-foreground">Check-out</th>
-              <th className="text-left p-4 text-sm font-medium text-foreground">Amount</th>
-              <th className="text-left p-4 text-sm font-medium text-foreground">Status</th>
-              <th className="p-4"></th>
+        <table className={tableStyles.table}>
+          <thead>
+            <tr className={tableStyles.headRow}>
+              <th className={tableStyles.th}>Property</th>
+              <th className={cn(tableStyles.th, 'hidden sm:table-cell')}>Dates</th>
+              <th className={cn(tableStyles.th, 'hidden sm:table-cell')}>Status</th>
+              <th className={cn(tableStyles.th, 'text-right')}>Amount</th>
+              <th className={cn(tableStyles.th, 'w-10')}>
+                <span className="sr-only">OwnerRez</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -206,55 +141,54 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
                 <Fragment key={bookingKey}>
                   <tr
                     key={bookingKey}
-                    className={`border-t ${hasCharges ? 'cursor-pointer hover:bg-muted/40' : ''}`}
+                    className={cn(tableStyles.row, hasCharges && tableStyles.rowInteractive)}
                     onClick={() => hasCharges && setExpandedBooking(isExpanded ? null : (booking.id ?? null))}
                   >
-                    <td className="p-4">
-                      <div className="flex items-center gap-1.5">
+                    <td className={tableStyles.td}>
+                      <div className="flex items-center gap-2">
                         {hasCharges && (
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 text-muted-foreground flex-shrink-0 transition-transform duration-200 ${isExpanded ? '' : '-rotate-90'}`}
-                          />
+                          // the click carries on to the row, which does the work
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-label={`Charges for ${booking.propertyName}`}
+                            className="-m-1 cursor-pointer rounded-md p-1 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <ChevronDown className={cn('size-4 shrink-0 transition-transform', !isExpanded && '-rotate-90')} aria-hidden />
+                          </button>
                         )}
                         <div>
-                          <div className="font-medium text-foreground">{booking.propertyName}</div>
-                          <div className="text-sm text-muted-foreground">
-                            {booking.nights} nights, {booking.platform}
+                          <div className="font-medium">{booking.propertyName}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {booking.nights} {booking.nights === 1 ? 'night' : 'nights'}, {booking.platform}
+                          </div>
+                          <div className="whitespace-nowrap text-xs text-muted-foreground sm:hidden">
+                            {formatStay(booking.arrival, booking.departure)}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="p-4 text-sm">{formatDateDisplay(booking.arrival)}</td>
-                    <td className="p-4 text-sm">{formatDateDisplay(booking.departure)}</td>
-                    <td className="p-4 text-sm font-medium">
+                    <td className={cn(tableStyles.td, 'hidden whitespace-nowrap sm:table-cell')}>
+                      {formatStay(booking.arrival, booking.departure)}
+                    </td>
+                    <td className={cn(tableStyles.td, 'hidden sm:table-cell')}>
+                      <StatusBadge status={booking.status || 'unknown'} />
+                    </td>
+                    <td className={cn(tableStyles.td, 'text-right font-medium tabular-nums')}>
                       {formatCurrency(booking.totalAmount)}
                       {(booking.guestListingSiteFee ?? 0) > 0 && (
-                        <div className="text-xs text-muted-foreground font-normal">
-                          +{formatCurrency(booking.guestListingSiteFee!)} guest fee (estimate)
+                        <div className="whitespace-nowrap text-xs font-normal text-muted-foreground">
+                          +{formatCurrency(booking.guestListingSiteFee!)} guest fee<span className="hidden sm:inline"> (estimate)</span>
                         </div>
                       )}
                     </td>
-                    <td className="p-4">
-                      <StatusBadge status={booking.status || 'unknown'} />
-                    </td>
-                    <td className="p-4">
-                      {booking.ownerrezBookingId && (
-                        <a
-                          href={`https://app.ownerrez.com/bookings/${booking.ownerrezBookingId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-muted-foreground hover:text-primary transition-colors"
-                          title="Open in OwnerRez"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
+                    <td className={tableStyles.td}>
+                      {booking.ownerrezBookingId && <OwnerRezLink record="bookings" id={booking.ownerrezBookingId} />}
                     </td>
                   </tr>
                   {isExpanded && hasCharges && (
                     <tr className="bg-muted/40">
-                      <td colSpan={6} className="px-8 py-4">
+                      <td colSpan={5} className={cn(CARD_X, 'py-4')}>
                         <BookingFeeBreakdown booking={booking} />
                       </td>
                     </tr>
@@ -264,136 +198,65 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
             })}
           </tbody>
         </table>
-        <div className="px-4 pb-3">
-          <Pagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            totalItems={bookingHistory.length}
-            pageSize={MODAL_PAGE_SIZE}
-            onPageChange={setCurrentPage}
-          />
-        </div>
+        {totalPages > 1 && (
+          <div className={CARD_FOOTER}>
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={bookingHistory.length}
+              pageSize={MODAL_PAGE_SIZE}
+              onPageChange={setCurrentPage}
+            />
+          </div>
+        )}
       </div>
-    </div>
-  )
-}
-
-const FeeTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
-  if (!active || !payload?.length) return null
-  const data = payload[0]
-  return (
-    <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-      <p className="font-semibold text-sm mb-1">{data.name}</p>
-      <p className="text-xs">
-        <span className="text-muted-foreground">Amount: </span>
-        <span className="font-medium">{formatCurrency(Number(data.value ?? 0))}</span>
-      </p>
     </div>
   )
 }
 
 const FeeAnalysisTab = ({ feeAnalysis, guestName }: { feeAnalysis: FeeAnalysis; guestName: string }) => {
-  const { rent, surcharges, taxes, ccFees, platformFees, directSavings } = feeAnalysis
-  const total = rent + surcharges + taxes + ccFees + platformFees
-  const [activeIndex, setActiveIndex] = useState<number | null>(null)
-
-  const pieData = [
+  const { rent, surcharges, taxes, ccFees, guestFees, hostFees } = feeAnalysis
+  const total = rent + surcharges + taxes + ccFees + guestFees
+  const rows = [
     { name: 'Rent', value: rent, color: getChargeColor('rent') },
-    { name: 'Surcharges', value: surcharges, color: getChargeColor('cleaning') },
+    { name: 'Cleaning and other charges', value: surcharges, color: getChargeColor('cleaning') },
     { name: 'Taxes', value: taxes, color: getChargeColor('tax') },
-    { name: 'Credit card fee', value: ccFees, color: getChargeColor('credit_card') },
-    { name: 'Platform fees', value: platformFees, color: getChargeColor('host_fee') },
-  ].filter((d) => d.value > 0)
+    { name: 'Credit card fees', value: ccFees, color: getChargeColor('credit_card') },
+    { name: 'Guest fees (estimate)', value: guestFees, color: getChargeColor('guest_fee') },
+  ].filter(({ value }) => value > 0)
+
+  const fees = [
+    { name: 'Guest fees (estimate)', payer: `Paid by ${guestName}`, value: guestFees },
+    { name: 'Platform fees (estimate)', payer: 'Taken from your payout', value: hostFees },
+    { name: 'Credit card fees', payer: `Paid by ${guestName}`, value: ccFees },
+  ].filter(({ value }) => value > 0)
 
   if (total === 0) {
-    return <div className="bg-card p-6 rounded-lg border text-center text-muted-foreground">No charges to show for this guest.</div>
+    return <div className={cn(CARD_FLAT, CARD_INSET, 'text-sm text-muted-foreground')}>No charges to show for this guest</div>
   }
 
   return (
-    <div className="space-y-4">
-      <div className="bg-card p-6 rounded-lg border">
-        <h3 className="text-lg font-bold mb-4">What {guestName} paid for</h3>
-        <div className="flex gap-8 items-center">
-          <div className="h-56 flex-shrink-0" style={{ width: 220 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={pieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={55}
-                  outerRadius={88}
-                  dataKey="value"
-                  stroke={resolveToken('--card')}
-                  strokeWidth={2}
-                  animationBegin={0}
-                  animationDuration={500}
-                  animationEasing="ease-out"
-                  onMouseEnter={(_: unknown, index: number) => setActiveIndex(index)}
-                  onMouseLeave={() => setActiveIndex(null)}
-                >
-                  {pieData.map((entry, i) => (
-                    <Cell
-                      key={i}
-                      fill={entry.color}
-                      opacity={activeIndex === null || activeIndex === i ? 1 : 0.3}
-                      style={{ transition: 'opacity 0.2s ease' }}
-                    />
-                  ))}
-                  <Label
-                    content={({ viewBox }) => {
-                      const { cx, cy } = viewBox as { cx: number; cy: number }
-                      return (
-                        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
-                          <tspan x={cx} y={cy - 7} className="fill-foreground text-base font-bold">
-                            {formatCurrency(total)}
-                          </tspan>
-                          <tspan x={cx} y={cy + 11} className="fill-muted-foreground text-[10px]">
-                            Spent
-                          </tspan>
-                        </text>
-                      )
-                    }}
-                  />
-                </Pie>
-                <Tooltip content={<FeeTooltip />} isAnimationActive={false} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex-1 space-y-2">
-            {pieData.map((item, i) => (
-              <div key={i} className="flex items-center justify-between text-sm">
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-2.5 rounded-sm flex-shrink-0" style={{ backgroundColor: item.color }} />
-                  <span className="text-muted-foreground">{item.name}</span>
-                </div>
-                <div className="text-right">
-                  <span className="font-medium">{formatCurrency(item.value)}</span>
-                  <span className="text-muted-foreground text-xs ml-1">({((item.value / total) * 100).toFixed(0)}%)</span>
-                </div>
-              </div>
-            ))}
-            <div className="border-t pt-2 flex justify-between text-sm font-semibold">
-              <span>Total</span>
-              <span>{formatCurrency(total)}</span>
-            </div>
-          </div>
-        </div>
+    <div className={cn('grid gap-4', fees.length > 0 && 'md:grid-cols-2')}>
+      <div className={cn(CARD_FLAT, CARD_INSET, 'self-start')}>
+        <h3 className="mb-4 flex items-baseline justify-between gap-4 font-semibold">
+          What {guestName} paid for
+          <span className="tabular-nums">{formatCurrency(total)}</span>
+        </h3>
+        <RankedBars rows={rows} format={formatCurrency} />
       </div>
-
-      {directSavings > 0 && (
-        <div className="bg-success-subtle border border-success/30 rounded-lg p-4">
-          <div className="flex items-start gap-2">
-            <Sparkles className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="font-semibold text-foreground">Booking direct would have saved {formatCurrency(directSavings)}</p>
-              <p className="text-sm text-success-fg/80 mt-1">
-                {guestName} paid{platformFees > 0 && ` ${formatCurrency(platformFees)} in platform fees`}
-                {platformFees > 0 && ccFees > 0 && ' and'}
-                {ccFees > 0 && ` ${formatCurrency(ccFees)} in credit card fees`}.
-              </p>
-            </div>
-          </div>
+      {fees.length > 0 && (
+        <div className={cn(CARD_FLAT, CARD_INSET, 'self-start')}>
+          <h3 className="mb-4 font-semibold">Platform and card fees</h3>
+          <dl className="space-y-3">
+            {fees.map(({ name, payer, value }) => (
+              <AmountRow key={name} label={name} note={payer}>
+                {formatCurrency(value)}
+              </AmountRow>
+            ))}
+            <AmountRow label="Total" isTotal>
+              {formatCurrency(sumBy(fees, ({ value }) => value))}
+            </AmountRow>
+          </dl>
         </div>
       )}
     </div>
@@ -415,7 +278,6 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
 
   const { data, isLoading, error } = useGuestDetail(guestId)
 
-  const subtitle = undefined
   const segmentLabel = performanceData?.isTopSpender
     ? 'Top spender'
     : performanceData?.isFrequent
@@ -461,97 +323,72 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
       hostFees = 0
     for (const b of bookingHistory) {
       const cats = categorizeCharges(b.charges || [])
-      rent += sumCharges(cats.rent)
+      rent += sumCharges(cats.rent) - cats.discounts.reduce((sum, { amount }) => sum + Math.abs(amount || 0), 0)
       surcharges += sumCharges(cats.surcharges)
       taxes += sumCharges(cats.taxes)
       ccFees += sumCharges(cats.ccFees)
       guestFees += b.guestListingSiteFee || 0
       hostFees += b.hostServiceFee || 0
     }
-    const platformFees = guestFees + hostFees
-    const directSavings = platformFees + ccFees
-    return { rent, surcharges, taxes, ccFees, platformFees, directSavings }
+    return { rent, surcharges, taxes, ccFees, guestFees, hostFees }
   }, [bookingHistory])
 
-  if (!isLoading && !error && !data) {
-    return (
-      <Modal isOpen={true} onClose={closeModal} title={guestName} subtitle="Unable to load guest details" size="lg">
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">Something went wrong. Please try again.</p>
-        </div>
-      </Modal>
-    )
-  }
   return (
-    <Modal isOpen={true} onClose={closeModal} title={guestName} subtitle={subtitle} size="lg">
-      <StateWrapper
-        loading={isLoading}
-        error={error}
-        empty={!data && !isLoading && !error}
-        loadingMessage="Loading guest information..."
-        errorMessage="Failed to load guest details"
-        emptyMessage="No guest data available"
-        minHeight={400}
-      >
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              {guest?.email && (
-                <a href={`mailto:${guest.email}`} className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors">
-                  <Mail className="w-3.5 h-3.5" aria-hidden />
-                  {guest.email}
-                </a>
-              )}
-              {guest?.phone && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5" aria-hidden />
-                  {guest.phone}
-                </span>
-              )}
-              {guest?.firstVisit && <span>First stay {formatDateDisplay(guest.firstVisit)}</span>}
-              {guest?.lastVisit && <span>Last stay {formatDateDisplay(guest.lastVisit)}</span>}
-            </div>
+    <RecordDialog
+      onClose={closeModal}
+      title={guestName}
+      lead={
+        data && (
+          <>
             {(segmentLabel || (guest?.tags && guest.tags.length > 0)) && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className={cn(CARD_X, 'flex flex-wrap items-center gap-1.5 pb-3')}>
                 {segmentLabel && <Badge variant="neutral">{segmentLabel}</Badge>}
                 {guest?.tags && guest.tags.length > 0 && <CollapsibleTags tags={guest.tags} maxVisible={5} size="sm" />}
               </div>
             )}
-          </div>
-
-          {/* Key Metrics */}
-          <div className="grid grid-cols-4 gap-4">
-            <div className="bg-card p-4 rounded-lg border">
-              <div className="flex items-center text-sm text-muted-foreground mb-1">
-                <Calendar className="w-4 h-4 mr-1" />
-                Stays
-              </div>
-              <div className="text-2xl font-bold">{bookingHistory.length}</div>
-            </div>
-            <div className="bg-card p-4 rounded-lg border">
-              <div className="flex items-center text-sm text-muted-foreground mb-1">
-                <DollarSign className="w-4 h-4 mr-1" />
-                Total spent
-              </div>
-              <div className="text-2xl font-bold">{formatCurrency(totalSpent)}</div>
-            </div>
-            <div className="bg-card p-4 rounded-lg border">
-              <div className="flex items-center text-sm text-muted-foreground mb-1">
-                <Home className="w-4 h-4 mr-1" />
-                Average stay
-              </div>
-              <div className="text-2xl font-bold">{avgStayLength.toFixed(1)} nights</div>
-            </div>
-            <div className="bg-card p-4 rounded-lg border">
-              <div className="flex items-center text-sm text-muted-foreground mb-1">
-                <TrendingUp className="w-4 h-4 mr-1" />
-                Average per stay
-              </div>
-              <div className="text-2xl font-bold">{formatCurrency(bookingHistory.length > 0 ? totalSpent / bookingHistory.length : 0)}</div>
-            </div>
-          </div>
-
-          {/* Tabs */}
+            <StatStrip
+              isBare
+              stats={[
+                { label: 'Stays', value: bookingHistory.length.toLocaleString() },
+                { label: 'Total spent', value: formatCurrency(totalSpent) },
+                { label: 'Average stay', value: `${avgStayLength.toFixed(1)} nights` },
+                { label: 'Average per stay', value: formatCurrency(bookingHistory.length > 0 ? totalSpent / bookingHistory.length : 0) },
+              ]}
+            />
+          </>
+        )
+      }
+      isTabbed
+      subtitle={
+        guest && (
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {guest?.email && (
+              <a href={`mailto:${guest.email}`} className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors">
+                <Mail className="size-3.5" aria-hidden />
+                {guest.email}
+              </a>
+            )}
+            {guest?.phone && (
+              <span className="inline-flex items-center gap-1.5">
+                <Phone className="size-3.5" aria-hidden />
+                {guest.phone}
+              </span>
+            )}
+            {guest?.firstVisit && <span>First stay {formatDateDisplay(guest.firstVisit)}</span>}
+            {guest?.lastVisit && <span>Last stay {formatDateDisplay(guest.lastVisit)}</span>}
+          </span>
+        )
+      }
+    >
+      <StateWrapper
+        loading={isLoading}
+        error={error}
+        empty={!data && !isLoading && !error}
+        errorMessage="Failed to load guest details"
+        emptyMessage="No guest data available"
+        minHeight={400}
+      >
+        <div className="space-y-4">
           <Tabs defaultValue="bookings">
             <TabsList>
               <TabsTrigger value="bookings">Stays ({bookingHistory.length})</TabsTrigger>
@@ -564,32 +401,34 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
             </TabsContent>
 
             <TabsContent value="overview">
-              {chartData.length > 0 && (
-                <div className="bg-card p-6 rounded-lg border">
-                  <h3 className="text-lg font-bold mb-4">Spending by month</h3>
+              <div className={cn(CARD_FLAT, CARD_INSET)}>
+                <h3 className="mb-4 font-semibold">Spending by month</h3>
+                {chartData.length > 0 ? (
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={chartData}>
-                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_INFRA.grid} />
-                        <XAxis dataKey="month" stroke={CHART_INFRA.axis} tick={{ fill: CHART_INFRA.axis }} />
+                      <BarChart data={chartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                        <CartesianGrid vertical={false} stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
+                        <XAxis dataKey="month" tick={{ fill: CHART_INFRA.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                         <YAxis
-                          tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
-                          stroke={CHART_INFRA.axis}
-                          tick={{ fill: CHART_INFRA.axis }}
+                          width={52}
+                          tickFormatter={chartFormatters.currency}
+                          tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
+                          axisLine={false}
+                          tickLine={false}
                         />
-                        <Tooltip content={<GuestSpendingTooltip />} isAnimationActive={false} />
-                        <Line
-                          type="monotone"
-                          dataKey="amount"
-                          stroke={METRIC_COLORS.revenue}
-                          strokeWidth={2}
-                          dot={{ fill: METRIC_COLORS.revenue, r: 4 }}
+                        <Tooltip
+                          content={<GuestSpendingTooltip />}
+                          cursor={{ fill: 'var(--muted)', opacity: 0.3 }}
+                          isAnimationActive={false}
                         />
-                      </LineChart>
+                        <Bar dataKey="amount" fill={METRIC_COLORS.revenue} radius={BAR_SPEC.radiusUp} maxBarSize={BAR_SPEC.maxBarSize} />
+                      </BarChart>
                     </ResponsiveContainer>
                   </div>
-                </div>
-              )}
+                ) : (
+                  <p className="text-sm text-muted-foreground">No spending to show</p>
+                )}
+              </div>
             </TabsContent>
 
             <TabsContent value="fees">
@@ -598,6 +437,6 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
           </Tabs>
         </div>
       </StateWrapper>
-    </Modal>
+    </RecordDialog>
   )
 }

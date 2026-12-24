@@ -87,7 +87,7 @@ export const Login = () => {
   }
 
   return (
-    <AuthLayout title="Welcome back" back={{ to: '/', label: 'Back to home' }}>
+    <AuthLayout title="Welcome back">
       <form onSubmit={handleSubmit} className="space-y-5">
         <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
         <PasswordInput
@@ -111,8 +111,8 @@ export const Login = () => {
             <ResendConfirmation email={email} />
           </FormError>
         )}
-        <Button type="submit" loading={loading} loadingText="Signing in..." className="w-full h-11">
-          Sign in
+        <Button type="submit" loading={loading} loadingText="Logging in" size="lg" className="w-full">
+          Log in
         </Button>
       </form>
 
@@ -125,11 +125,11 @@ export const Login = () => {
           disabled={demoLoading}
           className="text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer"
         >
-          {demoLoading ? 'Opening demo...' : 'Or explore the demo with sample data'}
+          {demoLoading ? 'Opening the demo' : 'Or try the demo'}
         </button>
       </div>
 
-      <p className="mt-4 text-center text-muted-foreground">
+      <p className="mt-2 text-center text-sm text-muted-foreground">
         Don't have an account?{' '}
         <Link to="/signup" className="font-medium text-primary underline-offset-4 hover:underline">
           Sign up

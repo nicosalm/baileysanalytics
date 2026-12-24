@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Command } from 'cmdk'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
+import { SUPPORT_EMAIL } from '@/lib/site'
 import { useAuth } from '@/contexts/auth'
 import { useTheme } from '@/contexts/theme'
 import useSWR from 'swr'
@@ -102,7 +103,7 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 // row metrics match the dropdown menus; cmdk marks the keyboard selection, so hover is not styled separately
 const itemClass =
-  'flex cursor-pointer select-none items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-sm text-foreground outline-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground'
+  'flex cursor-pointer select-none items-center justify-between gap-3 rounded-md px-2.5 py-2 text-sm text-foreground outline-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground'
 
 export const CommandPalette = () => {
   const [open, setOpen] = useState(false)
@@ -283,7 +284,7 @@ export const CommandPalette = () => {
           label: 'Send feedback',
           keywords: ['support', 'contact', 'email'],
           run: () => {
-            window.location.href = 'mailto:support@baileysanalytics.com'
+            window.location.href = `mailto:${SUPPORT_EMAIL}`
           },
         },
         ...(isDemo
@@ -328,7 +329,7 @@ export const CommandPalette = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-9 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors cursor-pointer hover:bg-muted hover:text-foreground lg:w-44 lg:border lg:border-border lg:px-3"
+        className="flex h-9 items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground transition-colors cursor-pointer hover:bg-muted hover:text-foreground lg:w-44 lg:border lg:border-input lg:bg-card lg:px-3 lg:shadow-raised-quiet dark:lg:bg-input/30"
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="sr-only lg:not-sr-only">Search</span>
@@ -341,33 +342,33 @@ export const CommandPalette = () => {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg" showCloseButton={false}>
+        <DialogContent className="top-[15%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg sm:p-0" showCloseButton={false}>
           <DialogTitle className="sr-only">Search</DialogTitle>
           <Command label="Search" loop filter={matchScore}>
-            <div className="flex items-center gap-2 border-b border-border px-3">
+            <div className="flex items-center gap-2 border-b border-border px-4">
               <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               <Command.Input
                 autoFocus
                 value={query}
                 onValueChange={setQuery}
                 placeholder={modal ? 'Search guests, bookings, properties, pages' : 'Search pages and settings'}
-                className="h-12 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                className="h-14 w-full bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
               />
             </div>
-            <Command.List className="max-h-[min(60vh,360px)] overflow-y-auto p-1">
+            <Command.List className="max-h-[min(60vh,360px)] overflow-y-auto p-1.5">
               {searching && !remote && (
                 <Command.Loading>
-                  <p className="px-2 py-1.5 text-sm text-muted-foreground">Searching...</p>
+                  <p className="px-2 py-1.5 text-sm text-muted-foreground">Searching</p>
                 </Command.Loading>
               )}
               <Command.Empty className="py-8 text-center text-sm text-muted-foreground">
-                {searching ? 'Searching...' : 'No results'}
+                {searching ? 'Searching' : 'No results'}
               </Command.Empty>
               {groups.map((group) => (
                 <Command.Group
                   key={group.heading}
                   heading={group.heading}
-                  className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
+                  className="[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground"
                 >
                   {group.items.map((item) => (
                     <Command.Item

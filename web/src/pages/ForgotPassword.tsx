@@ -71,7 +71,7 @@ export const ForgotPassword = () => {
       <form onSubmit={handleSubmit} className="space-y-5">
         <EmailField value={email} onChange={(e) => setEmail(e.target.value)} disabled={loading} />
         {error && <FormError>{error}</FormError>}
-        <Button type="submit" loading={loading} loadingText="Sending..." className="w-full h-11">
+        <Button type="submit" loading={loading} loadingText="Sending" size="lg" className="w-full">
           Send reset link
         </Button>
       </form>

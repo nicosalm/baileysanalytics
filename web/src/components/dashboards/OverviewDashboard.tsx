@@ -1,5 +1,9 @@
+import { Dot } from '@/components/Dot'
 import { useMemo, useCallback, useState } from 'react'
-import { useDashboardBatch, useGoalProgress, useSeasons } from '@/hooks/use-api'
+import { formatStay } from '@/utils/formatters'
+import { OwnerRezLink } from '@/components/OwnerRezLink'
+import { CARD, CARD_INSET, CARD_SPLIT } from '@/lib/layout'
+import { useDashboardBatch, useGoalProgress, usePacing, useSeasons } from '@/hooks/use-api'
 import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import {
   formatCurrency,
@@ -12,50 +16,27 @@ import {
   endOfYear,
   subYears,
 } from '@baileys/utils'
-import {
-  TrendingUp,
-  DollarSign,
-  Users,
-  Calendar,
-  Clock,
-  Percent,
-  Settings,
-  AlertCircle,
-  ExternalLink,
-  LogIn,
-  LogOut,
-  BedDouble,
-} from 'lucide-react'
+import { TrendingUp, DollarSign, Users, Calendar, Clock, Percent, Settings, AlertCircle, LogIn, LogOut, BedDouble } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { MetricCard } from '@/components/MetricCard'
-import { HeadlineMetric } from '@/components/HeadlineMetric'
 import { PacingSummary } from '@/components/pacing/PacingSummary'
 import { ChartWrapper } from '@/components/ChartWrapper'
 import { StateWrapper } from '@/components/StateWrapper'
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Label,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  AreaChart,
-  Area,
-  ReferenceLine,
-  ResponsiveContainer,
-} from 'recharts'
+import { XAxis, YAxis, CartesianGrid, Tooltip, AreaChart, Area, ReferenceLine, ResponsiveContainer } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
 import { useDashboard } from '@/contexts/dashboard'
 import { useModal } from '@/contexts/modal'
 import { useTheme } from '@/contexts/theme'
-import { getPlatformColor, getChartColor, CHART_INFRA, resolveToken } from '@/lib/theme'
+import { getPlatformColor, getChartColor, CHART_INFRA } from '@/lib/theme'
 import { getMonthlyGoalValue } from '@/utils/goals'
-import { detectGranularity } from '@/utils/chart-helpers'
+import { cn } from '@/lib/utils'
+import { chartFormatters, detectGranularity } from '@/utils/chart-helpers'
 import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/Pagination'
 import { useNavigate, Link } from 'react-router-dom'
+import { RankedBars } from '@/components/charts/RankedBars'
+import { ResultPanel } from '@/components/lead/ResultPanel'
+import { StatStrip } from '@/components/lead/StatStrip'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Badge } from '@/components/ui/badge'
@@ -79,10 +60,6 @@ interface BookingSourceItem {
   source: string
   count: number
   revenue?: number
-}
-
-interface BookingSourceChartItem extends BookingSourceItem {
-  totalBookings: number
 }
 
 interface TopProperty {
@@ -149,47 +126,6 @@ const formatGoalValue = (value: number, format: string) => {
   }
 }
 
-// stay dates drop the repeated year: "Sep 17 – Sep 20, 2026"
-const formatStay = (arrival: string, departure: string) => {
-  const from = new Date(`${arrival.slice(0, 10)}T00:00:00`)
-  const to = new Date(`${departure.slice(0, 10)}T00:00:00`)
-  const short = { month: 'short', day: 'numeric' } as const
-  const full = { ...short, year: 'numeric' } as const
-  const start = from.toLocaleDateString('en-US', from.getFullYear() === to.getFullYear() ? short : full)
-  return `${start} – ${to.toLocaleDateString('en-US', full)}`
-}
-
-// extracted tooltip component to module scope
-const BookingSourceTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
-  if (active && payload?.length) {
-    const data = payload[0].payload
-    const total = payload[0].payload?.totalBookings || 0
-    const percent = total > 0 ? ((data.count / total) * 100).toFixed(1) : '0.0'
-    return (
-      <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-        <p className="font-semibold text-sm mb-2">{data.source}</p>
-        <div className="space-y-1 text-xs">
-          <div className="flex justify-between gap-4">
-            <span className="text-muted-foreground">Bookings:</span>
-            <span className="font-medium">{data.count}</span>
-          </div>
-          {data.revenue !== undefined && (
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Revenue:</span>
-              <span className="font-medium text-foreground">{formatCurrency(data.revenue)}</span>
-            </div>
-          )}
-          <div className="pt-1 mt-1 border-t border-border flex justify-between gap-4">
-            <span className="text-muted-foreground">Share:</span>
-            <span className="font-medium">{percent}%</span>
-          </div>
-        </div>
-      </div>
-    )
-  }
-  return null
-}
-
 const RevenueChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
   if (active && payload?.length) {
     const total = payload.reduce((sum, entry) => sum + Number(entry.value ?? 0), 0)
@@ -203,7 +139,7 @@ const RevenueChartTooltip = ({ active, payload, label }: Partial<TooltipContentP
             .map((entry, index) => (
               <div key={index} className="flex justify-between gap-4">
                 <div className="flex items-center gap-1">
-                  <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: entry.color }} />
+                  <Dot color={entry.color} />
                   <span className="text-muted-foreground">{entry.name}:</span>
                 </div>
                 <span className="font-medium">{formatCompactCurrency(Number(entry.value ?? 0))}</span>
@@ -254,7 +190,7 @@ export const OverviewDashboard = () => {
     [openModal],
   )
 
-  const { data: goalProgressData } = useGoalProgress()
+  const { data: goalProgressData, isLoading: goalsLoading } = useGoalProgress()
   const revenueGoal = getMonthlyGoalValue(goalProgressData, 'revenue')
   const propertyIds = usePropertyIds()
 
@@ -267,6 +203,10 @@ export const OverviewDashboard = () => {
     comparisonRange?.to,
     propertyIds,
   )
+
+  // everything on the page is drawn at once, so nothing arrives late and pushes the rest down
+  const pacing = usePacing(tagIds, propertyIds)
+  const isSettling = isLoading || (goalsLoading && !goalProgressData) || (pacing.isLoading && !pacing.data)
 
   useErrorToast(error, 'Failed to load overview data')
 
@@ -291,24 +231,6 @@ export const OverviewDashboard = () => {
       to: formatDateISO(today),
     })
   }, [updateDateRange])
-
-  const [bookingSourceActiveIndex, setBookingSourceActiveIndex] = useState<number | null>(null)
-  const handleSourceMouseEnter = useCallback((_: unknown, index: number) => setBookingSourceActiveIndex(index), [])
-  const handleSourceMouseLeave = useCallback(() => setBookingSourceActiveIndex(null), [])
-
-  const bookingSourceChartData = useMemo(() => {
-    const sources: BookingSourceItem[] = charts?.bookingsBySource || []
-    const totalBookings = sources.reduce((sum: number, item: BookingSourceItem) => sum + Number(item.count), 0)
-    return sources
-      .map(
-        (item: BookingSourceItem): BookingSourceChartItem => ({
-          ...item,
-          count: Number(item.count),
-          totalBookings,
-        }),
-      )
-      .sort((a: BookingSourceChartItem, b: BookingSourceChartItem) => b.count - a.count)
-  }, [charts?.bookingsBySource])
 
   const revenueChartData = useMemo(() => {
     if (!charts?.topProperties || !charts?.revenueLastWeek) return []
@@ -495,7 +417,7 @@ export const OverviewDashboard = () => {
             stackId="1"
             stroke={colors[i]}
             fill={colors[i]}
-            fillOpacity={0.6}
+            fillOpacity={AREA_OPACITY}
             name={topProps[i].code || topProps[i].name || `Property ${i + 1}`}
           />,
         )
@@ -512,7 +434,7 @@ export const OverviewDashboard = () => {
           stackId="1"
           stroke={otherColor}
           fill={otherColor}
-          fillOpacity={0.6}
+          fillOpacity={AREA_OPACITY}
           name={`Other (${otherCount})`}
         />,
       )
@@ -575,13 +497,12 @@ export const OverviewDashboard = () => {
     }>
   }, [goalProgressData])
 
-  if (isLoading || error || !data) {
+  if (isSettling || error || !data) {
     return (
       <StateWrapper
-        loading={isLoading}
+        loading={isSettling}
         error={error}
-        empty={!data && !isLoading && !error}
-        loadingMessage="Loading dashboard data..."
+        empty={!data && !isSettling && !error}
         emptyMessage="No data for the selected dates"
         onRetry={() => window.location.reload()}
         minHeight={400}
@@ -601,7 +522,7 @@ export const OverviewDashboard = () => {
       {showEmptyNudge && (
         <div className="bg-warning-subtle border border-warning/30 rounded-lg p-4">
           <div className="flex items-start">
-            <AlertCircle className="w-5 h-5 text-warning mr-2 mt-0.5 flex-shrink-0" />
+            <AlertCircle className="size-5 text-warning mr-2 mt-0.5 flex-shrink-0" />
             <div className="flex-1">
               <p className="text-sm text-warning-fg">There are no bookings in the selected dates. Try different dates.</p>
               <div className="flex flex-wrap gap-2 mt-3">
@@ -611,7 +532,7 @@ export const OverviewDashboard = () => {
                   onClick={handleViewLastYear}
                   className="bg-warning-subtle text-warning-fg hover:bg-warning/20 border-warning/40 text-xs"
                 >
-                  <Calendar className="w-3.5 h-3.5" />
+                  <Calendar className="size-3.5" />
                   View last year
                 </Button>
                 <Button
@@ -620,7 +541,7 @@ export const OverviewDashboard = () => {
                   onClick={handleLast12Months}
                   className="bg-warning-subtle text-warning-fg hover:bg-warning/20 border-warning/40 text-xs"
                 >
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="size-3.5" />
                   Last 12 months
                 </Button>
                 {!hasActiveSeasons && (
@@ -631,7 +552,7 @@ export const OverviewDashboard = () => {
                     className="bg-warning-subtle text-warning-fg hover:bg-warning/20 border-warning/40 text-xs"
                   >
                     <Link to="/settings?tab=seasons">
-                      <Settings className="w-3.5 h-3.5" />
+                      <Settings className="size-3.5" />
                       Set up seasons
                     </Link>
                   </Button>
@@ -642,174 +563,154 @@ export const OverviewDashboard = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 cursor-pointer gap-3 md:gap-4">
-        <HeadlineMetric
-          label="Revenue"
-          value={Number(metrics.revenue.current) || 0}
-          format="currency"
-          tooltip={METRIC_DEFINITIONS.revenue}
-          staggerIndex={0}
-          subValue={
-            comparisonMode !== 'none' && metrics.revenue.previous !== undefined ? (
-              <>
-                {comparisonLabel}: {formatCurrency(metrics.revenue.previous)}
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && Number(metrics.revenue.previous) > 0 && metrics.revenue.growth !== undefined
-              ? {
-                  value: metrics.revenue.growth,
-                  isPositive: metrics.revenue.growth > 0,
-                }
+      <div className={CARD_SPLIT}>
+        <ResultPanel
+          result={{
+            revenue: Number(metrics.revenue.current) || 0,
+            platformFees: metrics.revenue.platformFees,
+            taxes: metrics.revenue.taxes,
+            operatingExpenses: metrics.revenue.operatingExpenses,
+            netRevenue: metrics.revenue.net,
+            operatingProfit: metrics.revenue.operatingProfit,
+          }}
+          previous={
+            comparisonMode !== 'none' && metrics.revenue.operatingExpenses > 0 && metrics.revenue.previousOperatingProfit > 0
+              ? { value: metrics.revenue.previousOperatingProfit, label: comparisonLabel }
               : undefined
           }
-          onClick={() => handleMetricCardClick('financial')}
+          onOpen={() => handleMetricCardClick('financial')}
         />
-        <HeadlineMetric
-          label="Bookings"
-          value={metrics.bookings.current}
-          format="number"
-          tooltip={METRIC_DEFINITIONS.bookings}
-          staggerIndex={1}
-          subValue={
-            comparisonMode !== 'none' && metrics.bookings.previous !== undefined ? (
-              <>
-                {comparisonLabel}: {metrics.bookings.previous}
-              </>
-            ) : actualUpcoming > 0 ? (
-              `${actualUpcoming} upcoming`
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && Number(metrics.bookings.previous) > 0
-              ? {
-                  value: ((metrics.bookings.current - metrics.bookings.previous) / metrics.bookings.previous) * 100,
-                  isPositive: metrics.bookings.current > metrics.bookings.previous,
-                }
-              : undefined
-          }
-          onClick={() => handleMetricCardClick('properties')}
-        />
-        <HeadlineMetric
-          label="Occupancy"
-          value={Number(metrics.occupancy.current || 0)}
-          format="percent"
-          progress={{ previous: comparisonMode !== 'none' ? Number(metrics.occupancy.previous ?? 0) : undefined }}
-          tooltip={METRIC_DEFINITIONS.occupancy}
-          staggerIndex={2}
-          subValue={
-            comparisonMode !== 'none' && metrics.occupancy.previous !== undefined ? (
-              <>
-                {comparisonLabel}: {formatPercentage(Number(metrics.occupancy.previous), 1)}
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && Number(metrics.occupancy.previous) > 0 && metrics.occupancy.growth !== undefined
-              ? {
-                  value: metrics.occupancy.growth,
-                  isPositive: metrics.occupancy.growth > 0,
-                }
-              : undefined
-          }
-          onClick={() => handleMetricCardClick('occupancy')}
-        />
-        <HeadlineMetric
-          label="Guests"
-          value={metrics.guests.total}
-          format="number"
-          tooltip={METRIC_DEFINITIONS.guests}
-          staggerIndex={3}
-          subValue={
-            comparisonMode !== 'none' && metrics.guests.previous !== undefined ? (
-              <>
-                {comparisonLabel}: {metrics.guests.previous}
-              </>
-            ) : (
-              `${metrics.guests.newThisMonth} ${metrics.guests.newThisMonth === 1 ? 'new guest' : 'new guests'}`
-            )
-          }
-          trend={
-            comparisonMode !== 'none' && Number(metrics.guests.previous) > 0 && metrics.guests.growth !== undefined
-              ? {
-                  value: metrics.guests.growth,
-                  isPositive: metrics.guests.growth > 0,
-                }
-              : undefined
-          }
-          onClick={() => handleMetricCardClick('guests')}
-        />
-      </div>
-
-      <div className={`grid grid-cols-2 ${metrics.revenue.operatingExpenses > 0 ? 'md:grid-cols-5' : 'md:grid-cols-4'} gap-3 md:gap-4`}>
-        {metrics.revenue.operatingExpenses > 0 && (
+        <div className="grid grid-cols-2 gap-3 md:gap-4">
           <MetricCard
-            label="Operating profit"
-            value={metrics.revenue.operatingProfit}
+            label="Revenue"
+            value={Number(metrics.revenue.current) || 0}
             format="currency"
+            tooltip={METRIC_DEFINITIONS.revenue}
             subValue={
-              comparisonMode !== 'none' && metrics.revenue.previousOperatingProfit > 0
-                ? `${comparisonLabel}: ${formatCompactCurrency(metrics.revenue.previousOperatingProfit)}`
-                : `${metrics.revenue.current > 0 ? formatPercentage((metrics.revenue.operatingProfit / metrics.revenue.current) * 100, 1) : '0%'} margin`
+              comparisonMode !== 'none' && Number(metrics.revenue.previous) > 0 ? (
+                <>
+                  {comparisonLabel}: {formatCurrency(metrics.revenue.previous)}
+                </>
+              ) : undefined
             }
             trend={
-              comparisonMode !== 'none' && metrics.revenue.previousOperatingProfit > 0
+              comparisonMode !== 'none' && Number(metrics.revenue.previous) > 0 && metrics.revenue.growth !== undefined
                 ? {
-                    value:
-                      ((metrics.revenue.operatingProfit - metrics.revenue.previousOperatingProfit) /
-                        metrics.revenue.previousOperatingProfit) *
-                      100,
-                    isPositive: metrics.revenue.operatingProfit > metrics.revenue.previousOperatingProfit,
+                    value: metrics.revenue.growth,
+                    isPositive: metrics.revenue.growth > 0,
                   }
                 : undefined
             }
-            size="sm"
-            tone={metrics.revenue.operatingProfit < 0 ? 'negative' : undefined}
-            tooltip={METRIC_DEFINITIONS.operatingProfit}
-            staggerIndex={4}
+            onClick={() => handleMetricCardClick('financial')}
           />
-        )}
-        <MetricCard
-          label="Average booking value"
-          value={Number(metrics.revenue.avgBookingValue) || 0}
-          format="currency"
-          size="sm"
-          tooltip={METRIC_DEFINITIONS.avgBookingValue}
-          staggerIndex={metrics.revenue.operatingExpenses > 0 ? 5 : 4}
-        />
-        <MetricCard
-          label="Average stay"
-          value={`${Number(metrics.bookings.avgNights || 0).toFixed(1)} nights`}
-          format="custom"
-          size="sm"
-          tooltip={METRIC_DEFINITIONS.avgStay}
-          staggerIndex={metrics.revenue.operatingExpenses > 0 ? 6 : 5}
-        />
-        <MetricCard
-          label="Repeat guests"
-          value={Number(metrics.guests.repeatRate || 0) * 100}
-          format="percent"
-          size="sm"
-          tooltip={METRIC_DEFINITIONS.repeatGuests}
-          staggerIndex={metrics.revenue.operatingExpenses > 0 ? 7 : 6}
-        />
-        <MetricCard
-          label="Cancellation rate"
-          value={Number(metrics.bookings.cancellationRate || 0)}
-          tooltip={METRIC_DEFINITIONS.cancellationRate}
-          format="percent"
-          size="sm"
-          staggerIndex={metrics.revenue.operatingExpenses > 0 ? 8 : 7}
-        />
+          <MetricCard
+            label="Bookings"
+            value={metrics.bookings.current}
+            format="number"
+            tooltip={METRIC_DEFINITIONS.bookings}
+            subValue={
+              comparisonMode !== 'none' && Number(metrics.bookings.previous) > 0 ? (
+                <>
+                  {comparisonLabel}: {metrics.bookings.previous}
+                </>
+              ) : actualUpcoming > 0 ? (
+                `${actualUpcoming} upcoming`
+              ) : undefined
+            }
+            trend={
+              comparisonMode !== 'none' && Number(metrics.bookings.previous) > 0
+                ? {
+                    value: ((metrics.bookings.current - metrics.bookings.previous) / metrics.bookings.previous) * 100,
+                    isPositive: metrics.bookings.current > metrics.bookings.previous,
+                  }
+                : undefined
+            }
+            onClick={() => handleMetricCardClick('properties')}
+          />
+          <MetricCard
+            label="Occupancy"
+            value={Number(metrics.occupancy.current || 0)}
+            format="percent"
+            progress={{
+              previous:
+                comparisonMode !== 'none' && Number(metrics.occupancy.previous) > 0 ? Number(metrics.occupancy.previous) : undefined,
+            }}
+            tooltip={METRIC_DEFINITIONS.occupancy}
+            subValue={
+              comparisonMode !== 'none' && Number(metrics.occupancy.previous) > 0 ? (
+                <>
+                  {comparisonLabel}: {formatPercentage(Number(metrics.occupancy.previous), 1)}
+                </>
+              ) : undefined
+            }
+            trend={
+              comparisonMode !== 'none' && Number(metrics.occupancy.previous) > 0 && metrics.occupancy.growth !== undefined
+                ? {
+                    value: metrics.occupancy.growth,
+                    isPositive: metrics.occupancy.growth > 0,
+                  }
+                : undefined
+            }
+            onClick={() => handleMetricCardClick('occupancy')}
+          />
+          <MetricCard
+            label="Guests"
+            value={metrics.guests.total}
+            format="number"
+            tooltip={METRIC_DEFINITIONS.guests}
+            subValue={
+              comparisonMode !== 'none' && Number(metrics.guests.previous) > 0 ? (
+                <>
+                  {comparisonLabel}: {metrics.guests.previous}
+                </>
+              ) : (
+                `${metrics.guests.newThisMonth} ${metrics.guests.newThisMonth === 1 ? 'new guest' : 'new guests'}`
+              )
+            }
+            trend={
+              comparisonMode !== 'none' && Number(metrics.guests.previous) > 0 && metrics.guests.growth !== undefined
+                ? {
+                    value: metrics.guests.growth,
+                    isPositive: metrics.guests.growth > 0,
+                  }
+                : undefined
+            }
+            onClick={() => handleMetricCardClick('guests')}
+          />
+        </div>
       </div>
+
+      <StatStrip
+        stats={[
+          {
+            label: 'Average booking value',
+            value: formatCurrency(Number(metrics.revenue.avgBookingValue) || 0),
+            tooltip: METRIC_DEFINITIONS.avgBookingValue,
+          },
+          {
+            label: 'Average stay',
+            value: `${Number(metrics.bookings.avgNights || 0).toFixed(1)} nights`,
+            tooltip: METRIC_DEFINITIONS.avgStay,
+          },
+          {
+            label: 'Repeat guests',
+            value: formatPercentage(Number(metrics.guests.repeatRate || 0) * 100, 1),
+            tooltip: METRIC_DEFINITIONS.repeatGuests,
+          },
+          {
+            label: 'Cancellation rate',
+            value: formatPercentage(Number(metrics.bookings.cancellationRate || 0), 1),
+            tooltip: METRIC_DEFINITIONS.cancellationRate,
+          },
+        ]}
+      />
 
       <PacingSummary tagIds={tagIds} propertyIds={propertyIds} onOpen={() => handleMetricCardClick('occupancy')} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={CARD_SPLIT}>
         <ChartWrapper
           title="Revenue by property"
-          height={340}
+          height={384}
           responsive={false}
           noData={revenueChartData.length === 0}
           noDataMessage="No revenue in the selected dates"
@@ -818,12 +719,14 @@ export const OverviewDashboard = () => {
             <div className="flex-1">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={revenueChartData} onClick={handleRevenueChartClick} style={{ cursor: 'pointer' }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={CHART_INFRA.grid} />
-                  <XAxis dataKey="week" stroke={CHART_INFRA.axis} tick={{ fontSize: 11 }} />
+                  <CartesianGrid vertical={false} stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
+                  <XAxis dataKey="week" tick={{ fill: CHART_INFRA.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                   <YAxis
-                    tickFormatter={(value: number) => `$${(value / 1000).toFixed(0)}k`}
-                    stroke={CHART_INFRA.axis}
-                    tick={{ fontSize: 11 }}
+                    tickFormatter={chartFormatters.currency}
+                    tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={52}
                   />
                   <Tooltip content={<RevenueChartTooltip />} isAnimationActive={false} />
                   {revenueChartAreas}
@@ -849,7 +752,7 @@ export const OverviewDashboard = () => {
             <div className="flex flex-wrap gap-3 justify-center text-xs mt-3 px-4">
               {revenueChartLegendItems.map((item: RevenueChartLegendItem) => (
                 <div key={item.name} className="flex items-center gap-1.5">
-                  <div className="w-3 h-2.5 rounded-sm" style={{ backgroundColor: item.color }} />
+                  <Dot color={item.color} />
                   <span className="text-muted-foreground">{item.name}</span>
                 </div>
               ))}
@@ -858,199 +761,163 @@ export const OverviewDashboard = () => {
         </ChartWrapper>
 
         <ChartWrapper title="Bookings by platform" height="auto" noData={charts.bookingsBySource.length === 0} responsive={false}>
-          <div style={{ height: 300 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={bookingSourceChartData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius="55%"
-                  outerRadius="80%"
-                  dataKey="count"
-                  stroke={resolveToken('--card')}
-                  strokeWidth={2}
-                  animationBegin={0}
-                  animationDuration={500}
-                  animationEasing="ease-out"
-                  onMouseEnter={handleSourceMouseEnter}
-                  onMouseLeave={handleSourceMouseLeave}
-                >
-                  {bookingSourceChartData.map((entry: BookingSourceChartItem, index: number) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={getPlatformColor(entry.source, index)}
-                      opacity={bookingSourceActiveIndex === null || bookingSourceActiveIndex === index ? 1 : 0.3}
-                      style={{ transition: 'opacity 0.2s ease' }}
-                    />
-                  ))}
-                  <Label
-                    content={({ viewBox }) => {
-                      const { cx, cy } = viewBox as { cx: number; cy: number }
-                      const total = bookingSourceChartData.reduce((sum: number, s: BookingSourceChartItem) => sum + s.count, 0)
-                      return (
-                        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
-                          <tspan x={cx} y={cy - 8} className="fill-foreground text-lg font-bold">
-                            {total}
-                          </tspan>
-                          <tspan x={cx} y={cy + 12} className="fill-muted-foreground text-xs">
-                            Bookings
-                          </tspan>
-                        </text>
-                      )
-                    }}
-                  />
-                </Pie>
-                <Tooltip content={<BookingSourceTooltip />} isAnimationActive={false} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex flex-wrap gap-3 justify-center text-xs px-4">
-            {bookingSourceChartData.map((entry: BookingSourceChartItem, index: number) => (
-              <div key={entry.source} className="flex items-center gap-1.5">
-                <div className="w-3 h-2.5 rounded-sm" style={{ backgroundColor: getPlatformColor(entry.source, index) }} />
-                <span className="text-muted-foreground">{entry.source}</span>
-              </div>
-            ))}
-          </div>
+          <RankedBars
+            format={(count) => `${count.toLocaleString()} ${count === 1 ? 'booking' : 'bookings'}`}
+            rows={charts.bookingsBySource.map((item: BookingSourceItem, index: number) => ({
+              name: item.source,
+              value: Number(item.count),
+              color: getPlatformColor(item.source, index),
+              detail: item.revenue ? `${formatCurrency(item.revenue)} in revenue` : undefined,
+            }))}
+          />
         </ChartWrapper>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-card p-6 rounded-lg shadow-sm border border-border">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold">Goals</h2>
-            </div>
-            {enabledGoals.length > 0 && (
-              <Button asChild variant="ghost" size="sm" className="-my-1 text-muted-foreground">
-                <Link to="/settings?tab=goals">Edit</Link>
-              </Button>
-            )}
-          </div>
-          {enabledGoals.length > 0 ? (
-            <ul className="space-y-4 max-h-80 overflow-y-auto">
-              {enabledGoals.map((goal) => (
-                <li key={goal.metricKey}>
-                  <div className="flex items-baseline justify-between gap-4">
-                    <span className="min-w-0 truncate text-sm">
-                      <span className="font-medium text-foreground">{goal.config.label}</span>
-                      <span className="text-muted-foreground">, {goal.periodLabel}</span>
-                    </span>
-                    <span className="shrink-0 text-sm tabular-nums">
-                      {formatGoalValue(goal.current, goal.config.format)}
-                      <span className="text-muted-foreground"> of {formatGoalValue(goal.target, goal.config.format)}</span>
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center gap-3">
-                    <div className="h-1.5 flex-1 rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-primary transition-[width] duration-500"
-                        style={{ width: `${Math.min(goal.pct, 100)}%` }}
-                      />
-                    </div>
-                    <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{Math.round(goal.pct)}%</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="py-8 text-center text-sm text-muted-foreground">
-              <p>No goals</p>
-              <Link to="/settings?tab=goals" className="mt-1 inline-block text-primary underline-offset-2 hover:underline">
-                Set goals
-              </Link>
-            </div>
-          )}
-        </div>
-
-        <div className="bg-card p-6 rounded-lg shadow-sm border border-border">
+      <div className={CARD_SPLIT}>
+        <div className={cn(CARD, CARD_INSET, 'flex flex-col')}>
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-semibold">Recent activity</h2>
             </div>
           </div>
-          <div className="max-h-80 overflow-y-auto overflow-x-hidden pr-2 divide-y divide-border">
-            {recentActivity && recentActivity.length > 0 ? (
-              recentActivity.map((activity: RecentActivity) => {
-                const isCancelled = activity.status === 'canceled'
-                const isInquiry = activity.type === 'inquiry'
-                const isClickable = activity.type === 'booking' && (activity.ownerrezGuestId || activity.guestName)
-                const ownerrezUrl = activity.ownerrezBookingId
-                  ? `https://app.ownerrez.com/bookings/${activity.ownerrezBookingId}`
-                  : activity.ownerrezInquiryId
-                    ? `https://app.ownerrez.com/inquiries/${activity.ownerrezInquiryId}`
-                    : null
-                return (
-                  <div
-                    key={activity.id}
-                    className={`flex items-center justify-between py-3 px-2 -mx-2 rounded ${
-                      isClickable ? 'hover:bg-muted/50 transition-colors cursor-pointer' : ''
-                    }`}
-                    onClick={() => handleActivityClick(activity)}
-                  >
-                    <div className="flex-1 min-w-0 mr-2">
-                      <div className="flex items-center gap-2">
-                        <p className={`text-sm font-medium truncate ${isCancelled ? 'text-muted-foreground' : ''}`}>
-                          {activity.description}
-                        </p>
-                        {isInquiry && <Badge variant="neutral">Inquiry</Badge>}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-xs text-muted-foreground">
-                        <span>{formatDateDisplay(activity.timestamp)}</span>
-                        {activity.metadata?.arrival && activity.metadata?.departure && (
-                          <>
-                            <span>Stay {formatStay(activity.metadata.arrival, activity.metadata.departure)}</span>
-                          </>
-                        )}
-                        {activity.platform && (
-                          <span className="inline-flex items-center gap-1">
-                            <span
-                              className="w-2 h-2 rounded-full flex-shrink-0"
-                              style={{ backgroundColor: getPlatformColor(activity.platform) }}
-                            />
-                            {activity.platform}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      {activity.value != null && activity.value > 0 && (
-                        <div className={`text-sm font-medium tabular-nums ${isCancelled ? 'text-muted-foreground line-through' : ''}`}>
-                          {formatCurrency(activity.value)}
+          <div className="relative min-h-80 flex-1">
+            <div className="max-h-96 divide-y divide-border overflow-y-auto overflow-x-hidden px-2 -mx-2 lg:absolute lg:inset-0 lg:max-h-none">
+              {recentActivity && recentActivity.length > 0 ? (
+                recentActivity.map((activity: RecentActivity) => {
+                  const isCancelled = activity.status === 'canceled'
+                  const isInquiry = activity.type === 'inquiry'
+                  const isClickable = activity.type === 'booking' && (activity.ownerrezGuestId || activity.guestName)
+                  return (
+                    <div
+                      key={activity.id}
+                      className={cn('relative flex items-center justify-between py-3 px-2 -mx-2', isClickable && ROW_HOVER)}
+                    >
+                      <div className="flex-1 min-w-0 mr-2">
+                        <div className="flex items-center gap-2">
+                          <RowTitle
+                            onClick={isClickable ? () => handleActivityClick(activity) : undefined}
+                            className={isCancelled ? 'text-muted-foreground' : undefined}
+                          >
+                            {activity.description}
+                          </RowTitle>
+                          {isInquiry && <Badge variant="neutral">Inquiry</Badge>}
                         </div>
-                      )}
-                      {ownerrezUrl && (
-                        <a
-                          href={ownerrezUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1 text-muted-foreground hover:text-foreground transition-colors"
-                          title="Open in OwnerRez"
-                          aria-label="Open in OwnerRez"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
+                        <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-xs text-muted-foreground">
+                          <span>{formatDateDisplay(activity.timestamp)}</span>
+                          {activity.metadata?.arrival && activity.metadata?.departure && (
+                            <>
+                              <span>Stay {formatStay(activity.metadata.arrival, activity.metadata.departure)}</span>
+                            </>
+                          )}
+                          {activity.platform && (
+                            <span className="inline-flex items-center gap-1">
+                              <Dot color={getPlatformColor(activity.platform)} />
+                              {activity.platform}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        {activity.value != null && activity.value > 0 && (
+                          <div className={`text-sm font-medium tabular-nums ${isCancelled ? 'text-muted-foreground line-through' : ''}`}>
+                            {formatCurrency(activity.value)}
+                          </div>
+                        )}
+                        {activity.ownerrezBookingId ? (
+                          <OwnerRezLink record="bookings" id={activity.ownerrezBookingId} />
+                        ) : activity.ownerrezInquiryId ? (
+                          <OwnerRezLink record="inquiries" id={activity.ownerrezInquiryId} />
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                )
-              })
-            ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">No bookings or inquiries in the selected dates</p>
-            )}
+                  )
+                })
+              ) : (
+                <p className="py-8 text-center text-sm text-muted-foreground">No bookings or inquiries in the selected dates</p>
+              )}
+            </div>
           </div>
         </div>
+        <div className="flex flex-col gap-6">
+          <div className={cn(CARD, CARD_INSET)}>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-semibold">Goals</h2>
+              </div>
+              {enabledGoals.length > 0 && (
+                <Button asChild variant="ghost" size="sm" className="-my-1 text-muted-foreground">
+                  <Link to="/settings?tab=goals">Edit</Link>
+                </Button>
+              )}
+            </div>
+            {enabledGoals.length > 0 ? (
+              <ul className="space-y-4 max-h-80 overflow-y-auto">
+                {enabledGoals.map((goal) => (
+                  <li key={goal.metricKey}>
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="min-w-0 truncate text-sm">
+                        <span className="font-medium text-foreground">{goal.config.label}</span>
+                        <span className="text-muted-foreground">, {goal.periodLabel}</span>
+                      </span>
+                      <span className="shrink-0 text-sm tabular-nums">
+                        {formatGoalValue(goal.current, goal.config.format)}
+                        <span className="text-muted-foreground"> of {formatGoalValue(goal.target, goal.config.format)}</span>
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-3">
+                      <div className="h-1.5 flex-1 rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary transition-[width] duration-500"
+                          style={{ width: `${Math.min(goal.pct, 100)}%` }}
+                        />
+                      </div>
+                      <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{Math.round(goal.pct)}%</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                <p>No goals</p>
+                <Link to="/settings?tab=goals" className="mt-1 inline-block text-primary underline-offset-2 hover:underline">
+                  Set goals
+                </Link>
+              </div>
+            )}
+          </div>
+          {data.upcoming && data.upcoming.length > 0 && <UpcomingSection upcoming={data.upcoming} />}
+        </div>
       </div>
-
-      {/* Upcoming Section */}
-      {data.upcoming && data.upcoming.length > 0 && <UpcomingSection upcoming={data.upcoming} />}
     </div>
   )
 }
 
-const UPCOMING_PAGE_SIZE = 8
+// solid enough that each band still matches its legend swatch
+const AREA_OPACITY = 0.8
+
+const ROW_HOVER = 'hover:bg-muted/50 transition-colors'
+
+// the title's button covers its whole row, so a click anywhere opens it and the keyboard reaches it
+const RowTitle = ({ onClick, className, children }: { onClick?: () => void; className?: string; children: React.ReactNode }) => {
+  const text = cn('block max-w-full truncate text-left text-sm font-medium', className)
+  if (!onClick) return <p className={text}>{children}</p>
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        text,
+        'cursor-pointer outline-none after:absolute after:inset-0 focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+const UPCOMING_PAGE_SIZE = 5
+// the list keeps room for a full page, so changing the dates doesn't resize the card
+const UPCOMING_ROW_HEIGHT = 61
 
 // the icon shape and label tell the three states apart, so they share one neutral treatment
 const UPCOMING_TYPE_STYLES: Record<UpcomingBooking['type'], { icon: LucideIcon; label: string }> = {
@@ -1086,42 +953,36 @@ const UpcomingSection = ({ upcoming }: { upcoming: UpcomingBooking[] }) => {
   const paginated = filtered.slice((page - 1) * UPCOMING_PAGE_SIZE, page * UPCOMING_PAGE_SIZE)
 
   return (
-    <div className="bg-card p-6 rounded-lg shadow-sm border border-border">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold">Arrivals and departures</h2>
-          <span className="text-sm text-muted-foreground tabular-nums">{filtered.length}</span>
-        </div>
+    <div className={cn(CARD, CARD_INSET)}>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:max-xl:flex-col lg:max-xl:items-start">
+        <h2 className="text-lg font-semibold">Arrivals and departures</h2>
         <SegmentedControl
           label="Arrival window"
           value={filter}
           onChange={handleFilterChange}
           options={[
             { value: 'today', label: 'Today' },
-            { value: 'week', label: 'This week' },
-            { value: 'month', label: 'This month' },
+            { value: 'week', label: 'Week' },
+            { value: 'month', label: 'Month' },
           ]}
         />
       </div>
-      <div className="space-y-2">
+      <div className="divide-y divide-border" style={{ minHeight: UPCOMING_PAGE_SIZE * UPCOMING_ROW_HEIGHT }}>
         {paginated.length > 0 ? (
           paginated.map((booking: UpcomingBooking) => {
             const style = UPCOMING_TYPE_STYLES[booking.type]
             const Icon = style.icon
             const dateLabel = booking.type === 'check-in' ? booking.arrival : booking.departure
-            const ownerrezUrl = booking.ownerrezBookingId ? `https://app.ownerrez.com/bookings/${booking.ownerrezBookingId}` : null
             return (
-              <div
-                key={booking.id}
-                className="flex items-center justify-between py-2 px-2 -mx-2 border-b last:border-0 rounded hover:bg-muted/50 transition-colors cursor-pointer"
-                onClick={() => openModal({ type: 'booking', bookingId: booking.id, guestName: booking.guestName })}
-              >
-                <div className="flex items-center gap-3 min-w-0">
+              <div key={booking.id} className={cn('relative flex items-center justify-between py-3 px-2 -mx-2', ROW_HOVER)}>
+                <div className="mr-3 flex min-w-0 items-center gap-3">
                   <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-muted">
-                    <Icon className="w-4 h-4 text-muted-foreground" aria-hidden />
+                    <Icon className="size-4 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">{booking.guestName}</div>
+                    <RowTitle onClick={() => openModal({ type: 'booking', bookingId: booking.id, guestName: booking.guestName })}>
+                      {booking.guestName}
+                    </RowTitle>
                     <div className="text-xs text-muted-foreground truncate">
                       {style.label} {formatDateDisplay(dateLabel)} at {booking.propertyName}
                     </div>
@@ -1131,19 +992,7 @@ const UpcomingSection = ({ upcoming }: { upcoming: UpcomingBooking[] }) => {
                   {booking.amount > 0 && (
                     <span className="text-sm font-medium tabular-nums text-foreground">{formatCurrency(booking.amount)}</span>
                   )}
-                  {ownerrezUrl && (
-                    <a
-                      href={ownerrezUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-1 text-muted-foreground hover:text-foreground transition-colors"
-                      title="Open in OwnerRez"
-                      aria-label="Open in OwnerRez"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
+                  {booking.ownerrezBookingId && <OwnerRezLink record="bookings" id={booking.ownerrezBookingId} />}
                 </div>
               </div>
             )
@@ -1160,13 +1009,15 @@ const UpcomingSection = ({ upcoming }: { upcoming: UpcomingBooking[] }) => {
           </div>
         )}
       </div>
-      <Pagination
-        currentPage={page}
-        totalPages={Math.ceil(filtered.length / UPCOMING_PAGE_SIZE)}
-        totalItems={filtered.length}
-        pageSize={UPCOMING_PAGE_SIZE}
-        onPageChange={setPage}
-      />
+      <div className="min-h-12">
+        <Pagination
+          currentPage={page}
+          totalPages={Math.ceil(filtered.length / UPCOMING_PAGE_SIZE)}
+          totalItems={filtered.length}
+          pageSize={UPCOMING_PAGE_SIZE}
+          onPageChange={setPage}
+        />
+      </div>
     </div>
   )
 }

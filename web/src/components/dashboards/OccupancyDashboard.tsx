@@ -1,17 +1,23 @@
+import { Dot } from '@/components/Dot'
 import { useMemo, useState, useCallback } from 'react'
+import { LeadChange } from '@/components/lead/LeadPanel'
+import { compareStat } from '@/components/lead/compare'
+import { StatStrip } from '@/components/lead/StatStrip'
+import { CARD, CARD_HEADER, CARD_INSET, CARD_SPLIT, CARD_X } from '@/lib/layout'
+import { cn } from '@/lib/utils'
 import { OccupancyHeatmap } from '@/components/OccupancyHeatmap'
 import { OccupancyListView } from '@/components/OccupancyListView'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, ResponsiveContainer } from 'recharts'
 import { Calendar, List } from 'lucide-react'
 import { useDashboard } from '@/contexts/dashboard'
-import { useDashboardBatch, useGoalProgress } from '@/hooks/use-api'
+import { useDashboardBatch, usePacing, useGoalProgress } from '@/hooks/use-api'
 import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
-import { MetricCard } from '@/components/MetricCard'
 import { OpenNightsCalculator } from '@/components/OpenNightsCalculator'
 import { PacingRunway } from '@/components/pacing/PacingRunway'
 import { ChartWrapper } from '@/components/ChartWrapper'
 import { ChartLegend } from '@/components/charts/ChartLegend'
 import { detectGranularity } from '@/utils/chart-helpers'
+import { isWholeMonth } from '@/utils/whole-months'
 import { StateWrapper } from '@/components/StateWrapper'
 import { formatPercentage, minBy } from '@baileys/utils'
 import { METRIC_COLORS, CHART_INFRA } from '@/lib/theme'
@@ -32,7 +38,7 @@ const OccupancyChartTooltip = ({ active, payload, label }: Partial<TooltipConten
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
           <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.occupancy }} />
+            <Dot color={METRIC_COLORS.occupancy} />
             <span className="text-muted-foreground">Occupancy:</span>
           </div>
           <span className="font-medium">{data.rate.toFixed(1)}%</span>
@@ -40,7 +46,7 @@ const OccupancyChartTooltip = ({ active, payload, label }: Partial<TooltipConten
         {data.previousRate !== undefined && (
           <div className="flex justify-between gap-4">
             <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-sm bg-chart-comparison" />
+              <Dot className="bg-chart-comparison" />
               <span className="text-muted-foreground">Previous:</span>
             </div>
             <span className="font-medium">{data.previousRate.toFixed(1)}%</span>
@@ -68,6 +74,8 @@ const OccupancyChartTooltip = ({ active, payload, label }: Partial<TooltipConten
   )
 }
 
+const formatCount = (count: number) => count.toLocaleString()
+
 export const OccupancyDashboard = () => {
   const { filters, comparisonRange, comparisonMode, comparisonLabel } = useDashboard()
   const { openModal } = useModal()
@@ -89,6 +97,9 @@ export const OccupancyDashboard = () => {
     comparisonRange?.to,
     propertyIds,
   )
+  // the pace card is drawn with the rest, so it doesn't arrive late and push the lists down
+  const pacing = usePacing(tagIds, propertyIds)
+  const isSettling = isLoading || (pacing.isLoading && !pacing.data)
 
   const currentData = data?.current || data
   const previousData = data?.previous || null
@@ -239,13 +250,12 @@ export const OccupancyDashboard = () => {
     }
   }, [dataGranularity, chartData.length])
 
-  if (isLoading || error || !currentData) {
+  if (isSettling || error || !currentData) {
     return (
       <StateWrapper
-        loading={isLoading}
+        loading={isSettling}
         error={error}
-        empty={!currentData && !isLoading && !error}
-        loadingMessage="Loading occupancy data..."
+        empty={!currentData && !isSettling && !error}
         emptyMessage="No occupancy data for the selected dates"
         emptySubMessage="Numbers will appear after your bookings sync from OwnerRez."
         onRetry={() => window.location.reload()}
@@ -271,152 +281,47 @@ export const OccupancyDashboard = () => {
   // `lowestPeriod` is the day/week/month with the lowest occupancy *rate* —
   // the period with the most room to fill relative to its available inventory.
   // Null when there's no trend data at all; the card then hides.
-  const lowestPeriod = timeSeriesData.length > 0 ? (minBy(timeSeriesData, (d: OccupancyTrendData) => d.rate) ?? null) : null
+  // A month the range only touches is left out, unless that is all there is.
+  const wholePeriods =
+    dataGranularity === 'Monthly'
+      ? timeSeriesData.filter((d: OccupancyTrendData) => isWholeMonth(d.month, filters.dateRange))
+      : timeSeriesData
+  const lowestPeriod = minBy(wholePeriods.length > 0 ? wholePeriods : timeSeriesData, (d: OccupancyTrendData) => d.rate) ?? null
+  const busiestPeriod = minBy(wholePeriods.length > 0 ? wholePeriods : timeSeriesData, (d: OccupancyTrendData) => -d.rate) ?? null
   const periodWord = dataGranularity === 'Daily' ? 'Day' : dataGranularity === 'Weekly' ? 'Week' : 'Month'
+  const periodStat = (label: string, period: OccupancyTrendData | null) => ({
+    label,
+    value: period ? formatPeriodDisplay(period.month) : 'None',
+    note: period ? `${formatPercentage(period.rate * 100, 1)} booked` : undefined,
+  })
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-        <MetricCard
-          label="Occupancy"
-          value={currentData.overall * 100}
-          format="percent"
-          tooltip={METRIC_DEFINITIONS.occupancy}
-          subValue={
-            comparisonMode !== 'none' && previousData?.overall !== undefined ? (
-              <>
-                {comparisonLabel}: {formatPercentage(previousData.overall * 100, 1)}
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousData?.overall !== undefined
-              ? {
-                  value:
-                    previousData.overall > 0
-                      ? ((currentData.overall - previousData.overall) / previousData.overall) * 100
-                      : currentData.overall > 0
-                        ? 100
-                        : 0,
-                  isPositive: currentData.overall > previousData.overall,
-                }
-              : undefined
-          }
-          staggerIndex={0}
-        />
-        <MetricCard
-          label="Booked nights"
-          value={currentData.bookedNights}
-          format="number"
-          tooltip={METRIC_DEFINITIONS.bookedNights}
-          subValue={
-            comparisonMode !== 'none' && previousData?.bookedNights !== undefined ? (
-              <>
-                {comparisonLabel}: {previousData.bookedNights.toLocaleString()} nights
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousData?.bookedNights !== undefined
-              ? {
-                  value:
-                    previousData.bookedNights > 0
-                      ? ((currentData.bookedNights - previousData.bookedNights) / previousData.bookedNights) * 100
-                      : currentData.bookedNights > 0
-                        ? 100
-                        : 0,
-                  isPositive: currentData.bookedNights > previousData.bookedNights,
-                }
-              : undefined
-          }
-          staggerIndex={1}
-        />
-        <MetricCard
-          label="Available nights"
-          value={currentData.availableNights}
-          format="number"
-          tooltip={METRIC_DEFINITIONS.sellableNights}
-          subValue={
-            comparisonMode !== 'none' && previousData?.availableNights !== undefined ? (
-              <>
-                {comparisonLabel}: {previousData.availableNights.toLocaleString()}
-              </>
-            ) : currentData.blockedNights ? (
-              `${currentData.blockedNights.toLocaleString()} nights blocked by you`
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousData?.availableNights !== undefined
-              ? {
-                  value:
-                    previousData.availableNights > 0
-                      ? ((currentData.availableNights - previousData.availableNights) / previousData.availableNights) * 100
-                      : currentData.availableNights > 0
-                        ? 100
-                        : 0,
-                  isPositive: currentData.availableNights > previousData.availableNights,
-                }
-              : undefined
-          }
-          staggerIndex={2}
-        />
-        <MetricCard
-          label={`Slowest ${periodWord.toLowerCase()}`}
-          value={lowestPeriod ? formatPeriodDisplay(lowestPeriod.month) : '—'}
-          format="custom"
-          subValue={
-            lowestPeriod
-              ? `${formatPercentage(lowestPeriod.rate * 100, 1)} booked, ${lowestPeriod.availableNights - lowestPeriod.bookedNights} nights open`
-              : undefined
-          }
-          tooltip={`The ${periodWord.toLowerCase()} with the lowest occupancy.${occupancyGoal !== null ? ` Your occupancy goal is ${occupancyGoal}%.` : ''}`}
-          staggerIndex={3}
-        />
-      </div>
-
-      <PacingRunway />
-
-      <section className="bg-card rounded-lg shadow-sm border border-border overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <h2 className="text-lg font-semibold flex items-center">
-            {calendarView === 'calendar' ? 'Occupancy calendar' : 'Upcoming bookings'}
-          </h2>
-          <SegmentedControl
-            label="Booking view"
-            value={calendarView}
-            onChange={setCalendarView}
-            options={[
-              { value: 'list', label: 'List', icon: List },
-              { value: 'calendar', label: 'Calendar', icon: Calendar },
-            ]}
-          />
-        </div>
-        {calendarView === 'calendar' ? (
-          <div className="px-4 pb-6 sm:px-6">
-            <OccupancyHeatmap dateRange={filters.dateRange} tagIds={filters.selectedTags.map((t) => t.id)} />
-          </div>
-        ) : (
-          <OccupancyListView
-            properties={(currentData.byProperty || []).map((p: OccupancyByProperty) => ({
-              propertyId: p.propertyId,
-              propertyName: p.propertyName,
-            }))}
-          />
-        )}
-      </section>
-
-      <OpenNightsCalculator byProperty={currentData.byProperty} dateRange={filters.dateRange} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
+      <div className={CARD_SPLIT}>
+        <div>
           <ChartWrapper
             title={getChartTitle()}
-            height={360}
+            height={420}
             responsive={false}
             noData={chartData.length === 0}
             noDataMessage="No occupancy data for the selected dates"
           >
             <div className="h-full flex flex-col">
+              <div className="mb-4">
+                <p className="text-4xl font-semibold tracking-tight tabular-nums">{formatPercentage(currentData.overall * 100, 1)}</p>
+                <p className="mt-1 min-h-5 text-sm text-muted-foreground">
+                  {comparisonMode !== 'none' && previousData?.overall > 0 ? (
+                    <LeadChange
+                      isShare
+                      value={currentData.overall}
+                      previous={{ value: previousData.overall, label: comparisonLabel }}
+                      format={(rate) => formatPercentage(rate * 100, 1)}
+                    />
+                  ) : (
+                    'of available nights booked'
+                  )}
+                </p>
+              </div>
               <div className="flex-1 min-h-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
@@ -499,10 +404,10 @@ export const OccupancyDashboard = () => {
           </ChartWrapper>
         </div>
 
-        <div className="bg-card p-6 rounded-lg shadow-sm border border-border flex flex-col min-h-0">
+        <div className={cn(CARD, CARD_INSET, 'flex min-h-0 flex-col')}>
           <h2 className="text-lg font-semibold flex items-center gap-2 mb-4">Occupancy by property</h2>
           {sortedProperties.length > 0 ? (
-            <ul className="-mx-2 flex-1 overflow-y-auto lg:max-h-[372px]">
+            <ul className="-mx-2 flex-1 overflow-y-auto lg:max-h-[432px]">
               {sortedProperties.map((property: OccupancyByProperty) => {
                 const occupancyPercent = property.rate * 100
                 const prevProperty = prevByPropertyMap.get(property.propertyId)
@@ -547,6 +452,63 @@ export const OccupancyDashboard = () => {
           )}
         </div>
       </div>
+
+      <StatStrip
+        stats={[
+          {
+            label: 'Booked nights',
+            value: currentData.bookedNights.toLocaleString(),
+            tooltip: METRIC_DEFINITIONS.bookedNights,
+            ...compareStat({
+              value: currentData.bookedNights,
+              previous: previousData?.bookedNights,
+              label: comparisonLabel,
+              format: formatCount,
+            }),
+          },
+          {
+            label: 'Available nights',
+            value: currentData.availableNights.toLocaleString(),
+            tooltip: METRIC_DEFINITIONS.sellableNights,
+            note: currentData.blockedNights ? `${currentData.blockedNights.toLocaleString()} blocked by you` : undefined,
+          },
+          periodStat(`Busiest ${periodWord.toLowerCase()}`, busiestPeriod),
+          periodStat(`Slowest ${periodWord.toLowerCase()}`, lowestPeriod),
+        ]}
+      />
+
+      <PacingRunway />
+
+      <section className={cn(CARD, 'overflow-hidden')}>
+        <div className={cn('flex flex-wrap items-center justify-between gap-3', CARD_HEADER)}>
+          <h2 className="text-lg font-semibold flex items-center">
+            {calendarView === 'calendar' ? 'Occupancy calendar' : 'Upcoming bookings'}
+          </h2>
+          <SegmentedControl
+            label="Booking view"
+            value={calendarView}
+            onChange={setCalendarView}
+            options={[
+              { value: 'list', label: 'List', icon: List },
+              { value: 'calendar', label: 'Calendar', icon: Calendar },
+            ]}
+          />
+        </div>
+        {calendarView === 'calendar' ? (
+          <div className={cn(CARD_X, 'pb-4 sm:pb-6')}>
+            <OccupancyHeatmap dateRange={filters.dateRange} tagIds={filters.selectedTags.map((t) => t.id)} />
+          </div>
+        ) : (
+          <OccupancyListView
+            properties={(currentData.byProperty || []).map((p: OccupancyByProperty) => ({
+              propertyId: p.propertyId,
+              propertyName: p.propertyName,
+            }))}
+          />
+        )}
+      </section>
+
+      <OpenNightsCalculator byProperty={currentData.byProperty} dateRange={filters.dateRange} />
     </div>
   )
 }

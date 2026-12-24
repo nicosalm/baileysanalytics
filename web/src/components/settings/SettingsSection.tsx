@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { CARD, CARD_HEADER } from '@/lib/layout'
 import { cn } from '@/lib/utils'
 
 interface SettingsSectionProps {
@@ -21,14 +22,8 @@ export const SettingsSection = ({
   className,
   children,
 }: SettingsSectionProps) => (
-  <section
-    className={cn(
-      'bg-card rounded-lg shadow-sm border overflow-hidden',
-      tone === 'danger' ? 'border-danger/30' : 'border-border',
-      className,
-    )}
-  >
-    <div className="flex flex-wrap items-start justify-between gap-3 px-4 py-4 sm:px-6">
+  <section className={cn(CARD, 'overflow-hidden', tone === 'danger' && 'border-danger/30', className)}>
+    <div className={cn('flex flex-wrap items-start justify-between gap-3', CARD_HEADER)}>
       <div className="min-w-0">
         <h2 className={cn('text-lg font-semibold', tone === 'danger' ? 'text-danger-fg' : 'text-foreground')}>{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}

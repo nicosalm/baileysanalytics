@@ -1,130 +1,122 @@
-import { useEffect, useRef, useState } from 'react'
-import { cn } from '@/lib/utils'
+import { SITE_PANEL, SITE_SPLIT } from '@/lib/site'
+import { useState, type KeyboardEvent } from 'react'
 import { useTheme } from '@/contexts/theme'
+import { cn } from '@/lib/utils'
 
-const SLIDES = [
-  {
-    id: 'overview',
-    label: 'Overview',
-    caption: 'See revenue, bookings, occupancy, and guests for any dates, and compare them with your goals.',
-  },
+const FEATURES = [
   {
     id: 'financials',
     label: 'Financials',
-    caption: 'See your profit after platform fees, taxes, and expenses.',
+    heading: 'See what you keep.',
+    text: 'Baileys subtracts platform fees, taxes, and your operating expenses from every booking, and shows the profit for each month and property.',
+    alt: 'Revenue from each platform flowing into operating profit, taxes, fees, and expenses.',
   },
-  { id: 'properties', label: 'Properties', caption: 'Compare your properties by revenue, profit, and occupancy.' },
-  { id: 'occupancy', label: 'Occupancy', caption: 'See which nights are booked and whether you are ahead of last year.' },
-  { id: 'guests', label: 'Guests', caption: 'Find any guest, their contact details, and every stay they have booked.' },
+  {
+    id: 'properties',
+    label: 'Properties',
+    heading: 'Compare your properties.',
+    text: 'Put every property side by side by revenue, profit margin, and occupancy. Open one to see its months, bookings, and platforms.',
+    alt: 'Six properties compared by what they earn.',
+  },
+  {
+    id: 'occupancy',
+    label: 'Occupancy',
+    heading: 'Know if next season is on track.',
+    text: 'Compare the nights booked so far with the same day last year, month by month. You can see which nights are still open and act while there is time.',
+    alt: 'Booking pace for next season, by month, compared with last year.',
+  },
+  {
+    id: 'guests',
+    label: 'Guests',
+    heading: 'Find the guests who come back.',
+    text: 'Search every guest, see each stay and what they spent, and export the list with email addresses and phone numbers.',
+    alt: 'A list of guests with their bookings, revenue, and tags.',
+  },
 ] as const
 
-const INTERVAL_MS = 7000
+const STEPS: Record<string, (index: number) => number> = {
+  ArrowDown: (i) => (i + 1) % FEATURES.length,
+  ArrowRight: (i) => (i + 1) % FEATURES.length,
+  ArrowUp: (i) => (i + FEATURES.length - 1) % FEATURES.length,
+  ArrowLeft: (i) => (i + FEATURES.length - 1) % FEATURES.length,
+  Home: () => 0,
+  End: () => FEATURES.length - 1,
+}
 
 export function ProductTour() {
   const [active, setActive] = useState(0)
-  // only slides that have been shown, plus the next one, load their screenshot
-  const [loaded, setLoaded] = useState(() => new Set([0, 1]))
+  // a picture loads the first time it is shown, and stays
+  const [loaded, setLoaded] = useState(() => new Set([0]))
   const { resolvedTheme } = useTheme()
-  const [paused, setPaused] = useState(false)
-  const reducedMotion = useRef(typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const autoplay = !paused && !reducedMotion.current
 
-  useEffect(() => {
-    const next = (active + 1) % SLIDES.length
-    setLoaded((prev) => (prev.has(active) && prev.has(next) ? prev : new Set([...prev, active, next])))
-  }, [active])
+  const show = (index: number) => {
+    setActive(index)
+    setLoaded((prev) => (prev.has(index) ? prev : new Set([...prev, index])))
+  }
 
-  useEffect(() => {
-    if (!autoplay) return
-    const timer = setTimeout(() => setActive((i) => (i + 1) % SLIDES.length), INTERVAL_MS)
-    return () => clearTimeout(timer)
-  }, [active, autoplay])
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+  const onKeyDown = (e: KeyboardEvent) => {
+    const step = STEPS[e.key]
+    if (!step) return
     e.preventDefault()
-    const next = (active + (e.key === 'ArrowRight' ? 1 : SLIDES.length - 1)) % SLIDES.length
-    setActive(next)
-    document.getElementById(`tour-tab-${SLIDES[next].id}`)?.focus()
+    const next = step(active)
+    show(next)
+    document.getElementById(`tour-tab-${FEATURES[next].id}`)?.focus()
   }
 
   return (
-    <div
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
-    >
-      <div className="overflow-x-auto pb-4 -mx-4 px-4">
-        <div role="tablist" aria-label="Dashboards" onKeyDown={onKeyDown} className="flex w-max mx-auto gap-1">
-          {SLIDES.map((slide, i) => (
+    <div className={SITE_SPLIT}>
+      <div className="flex flex-col gap-6 lg:justify-between">
+        <div role="tablist" aria-label="Features" onKeyDown={onKeyDown} className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
+          {FEATURES.map(({ id, label }, i) => (
             <button
-              key={slide.id}
-              id={`tour-tab-${slide.id}`}
+              key={id}
+              id={`tour-tab-${id}`}
               type="button"
               role="tab"
               aria-selected={i === active}
-              aria-controls={`tour-panel-${slide.id}`}
+              aria-controls={`tour-panel-${id}`}
               tabIndex={i === active ? 0 : -1}
-              onClick={() => setActive(i)}
+              onClick={() => show(i)}
               className={cn(
-                'relative px-4 py-2 text-sm font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer',
-                i === active ? 'text-landing-fg bg-landing-fg/10' : 'text-landing-caption hover:text-landing-fg/80',
+                'cursor-pointer rounded-md px-3 py-2.5 text-left font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                i === active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {slide.label}
-              {i === active && autoplay && (
-                <span
-                  key={active}
-                  className="absolute left-4 right-4 bottom-1 h-px origin-left bg-landing-fg/50 tour-progress"
-                  style={{ animationDuration: `${INTERVAL_MS}ms` }}
-                />
-              )}
+              {label}
             </button>
+          ))}
+        </div>
+        {/* every description shares one cell, so the page keeps its height when the choice changes */}
+        <div className="grid border-t border-border pt-6">
+          {FEATURES.map(({ id, heading, text }, i) => (
+            <div key={id} className={cn('col-start-1 row-start-1', i !== active && 'invisible')} aria-hidden={i !== active}>
+              <h3 className="text-xl font-semibold tracking-tight text-foreground">{heading}</h3>
+              <p className="mt-2 leading-relaxed text-muted-foreground">{text}</p>
+            </div>
           ))}
         </div>
       </div>
 
-      <div className="relative rounded-xl overflow-hidden ring-1 ring-landing-fg/10 shadow-2xl bg-landing-card aspect-[1440/900]">
-        {SLIDES.map((slide, i) => (
+      <div data-lines-skip className={cn(SITE_PANEL, 'relative aspect-[4/5] overflow-hidden sm:aspect-[8/5]')}>
+        {FEATURES.map(({ id, alt }, i) => (
           <div
-            key={slide.id}
-            id={`tour-panel-${slide.id}`}
+            key={id}
+            id={`tour-panel-${id}`}
             role="tabpanel"
-            aria-labelledby={`tour-tab-${slide.id}`}
-            aria-hidden={i !== active}
-            className={cn('absolute inset-0 transition-opacity duration-400', i === active ? 'opacity-100' : 'opacity-0')}
+            aria-labelledby={`tour-tab-${id}`}
+            className={cn('absolute inset-0', i !== active && 'invisible')}
           >
             {loaded.has(i) && (
               <picture>
-                <source
-                  type="image/avif"
-                  srcSet={`/tour/${slide.id}-${resolvedTheme}-1440.avif 1440w, /tour/${slide.id}-${resolvedTheme}-2880.avif 2880w`}
-                  sizes="(min-width: 1024px) 960px, 100vw"
-                />
-                <source
-                  type="image/webp"
-                  srcSet={`/tour/${slide.id}-${resolvedTheme}-1440.webp 1440w, /tour/${slide.id}-${resolvedTheme}-2880.webp 2880w`}
-                  sizes="(min-width: 1024px) 960px, 100vw"
-                />
-                <img
-                  src={`/tour/${slide.id}-${resolvedTheme}-1440.webp`}
-                  alt={`${slide.label} dashboard`}
-                  width={1440}
-                  height={900}
-                  loading={i === 0 ? 'eager' : 'lazy'}
-                  fetchPriority={i === 0 ? 'high' : 'auto'}
-                  className="w-full h-full object-cover object-top"
-                />
+                <source media="(max-width: 639px)" type="image/avif" srcSet={`/tour/${id}-${resolvedTheme}-phone.avif`} />
+                <source media="(max-width: 639px)" type="image/webp" srcSet={`/tour/${id}-${resolvedTheme}-phone.webp`} />
+                <source type="image/avif" srcSet={`/tour/${id}-${resolvedTheme}.avif`} />
+                <img src={`/tour/${id}-${resolvedTheme}.webp`} alt={alt} className="size-full object-cover object-top" />
               </picture>
             )}
           </div>
         ))}
       </div>
-
-      <p className="mt-4 text-sm text-landing-caption text-center min-h-5" aria-live="polite">
-        {SLIDES[active].caption}
-      </p>
     </div>
   )
 }

@@ -284,7 +284,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
 
   if (isLoading || blocksLoading || (!bookings && !error)) {
     return (
-      <StateWrapper loading={true} loadingMessage="Loading bookings..." minHeight={300} className="py-12 border-t border-border">
+      <StateWrapper loading={true} minHeight={300} className="py-12 border-t border-border">
         <div />
       </StateWrapper>
     )
@@ -321,7 +321,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-4 sm:px-6">
         <SegmentedControl
           label="Group bookings"
           value={groupBy}
@@ -357,7 +357,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
       )}
 
       {groupBy === 'property' ? (
-        <div className="overflow-x-auto border-t border-border">
+        <div className="scroll-cue overflow-x-auto border-t border-border">
           <div className="min-w-[44rem]">
             <div className={cn(GRID, 'border-b border-border px-4 py-2.5 sm:px-6')}>
               {COLUMNS.map(({ key, label, align }) => {

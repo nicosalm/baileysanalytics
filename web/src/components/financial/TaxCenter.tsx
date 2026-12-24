@@ -1,6 +1,9 @@
 import type React from 'react'
-import { useMemo, useRef, useCallback, useState, useEffect } from 'react'
-import { MetricCard } from '@/components/MetricCard'
+import { useMemo, useState, useEffect } from 'react'
+import { compareStat } from '@/components/lead/compare'
+import { StatStrip } from '@/components/lead/StatStrip'
+import { cn } from '@/lib/utils'
+import { CARD, CARD_FOOTER, CARD_HEADER } from '@/lib/layout'
 import { StateWrapper } from '@/components/StateWrapper'
 import { DataTable } from '@/components/tables/DataTable'
 import { TaxTrendChart } from '@/components/charts/TaxTrendChart'
@@ -43,14 +46,9 @@ interface TaxCenterProps {
 export const TaxCenter: React.FC<TaxCenterProps> = ({ data, loading, onPropertyClick, onPeriodClick, comparisonMode = 'none' }) => {
   const { filters, comparisonLabel } = useDashboard()
   const { addToast } = useToast()
-  const trendRef = useRef<HTMLDivElement>(null)
   const [taxPropertyPage, setTaxPropertyPage] = useState(1)
 
   const TAX_PAGE_SIZE = 15
-
-  const scrollToTrend = useCallback(() => {
-    trendRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [])
 
   const handleDownloadTaxReport = async () => {
     try {
@@ -116,7 +114,7 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({ data, loading, onPropertyC
         previousEffectiveRate,
         taxGrowth,
         ownerRemittedGrowth,
-        periodLabel: comparisonLabel ? `vs ${comparisonLabel}` : '',
+        periodLabel: comparisonLabel,
       },
     }
   }, [data, comparisonMode, comparisonLabel])
@@ -126,7 +124,6 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({ data, loading, onPropertyC
       <StateWrapper
         loading={loading}
         empty={!taxData && !loading}
-        loadingMessage="Loading tax data..."
         emptyMessage="No tax data"
         emptySubMessage="Choose dates to see your taxes"
         minHeight={300}
@@ -138,119 +135,81 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({ data, loading, onPropertyC
 
   return (
     <div className="space-y-6">
-      {/* Key Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-        <MetricCard
-          label="Total tax"
-          value={taxData.totalTax}
-          format="currency"
-          staggerIndex={0}
-          subValue={
-            comparisonMode !== 'none' && taxData.comparison.previousTaxes > 0 ? (
-              <>
-                {taxData.comparison.periodLabel}: {formatCurrency(taxData.comparison.previousTaxes)}
-              </>
-            ) : (
-              `${formatPercentage(taxData.effectiveTaxRate, 1)} tax rate`
-            )
-          }
-          tooltip={METRIC_DEFINITIONS.taxCollected}
-          trend={
-            comparisonMode !== 'none' && taxData.comparison.taxGrowth !== 0
-              ? {
-                  value: taxData.comparison.taxGrowth,
-                  isPositive: taxData.comparison.taxGrowth > 0,
-                }
-              : undefined
-          }
-          onClick={scrollToTrend}
-        />
-        <MetricCard
-          label="Paid by you"
-          value={taxData.ownerRemitted}
-          format="currency"
-          staggerIndex={1}
-          subValue={
-            comparisonMode !== 'none' && taxData.comparison.previousOwnerRemitted > 0 ? (
-              <>
-                {taxData.comparison.periodLabel}: {formatCurrency(taxData.comparison.previousOwnerRemitted)}
-              </>
-            ) : undefined
-          }
-          tooltip={METRIC_DEFINITIONS.taxOwnerRemitted}
-          trend={
-            comparisonMode !== 'none' && taxData.comparison.ownerRemittedGrowth !== 0
-              ? {
-                  value: taxData.comparison.ownerRemittedGrowth,
-                  isPositive: taxData.comparison.ownerRemittedGrowth > 0,
-                }
-              : undefined
-          }
-        />
-        <MetricCard
-          label="Paid by platforms"
-          value={taxData.platformRemitted}
-          format="currency"
-          staggerIndex={2}
-          tooltip={METRIC_DEFINITIONS.taxPlatformRemitted}
-        />
-      </div>
+      <StatStrip
+        stats={[
+          {
+            label: 'Total tax',
+            value: formatCurrency(taxData.totalTax),
+            tooltip: METRIC_DEFINITIONS.taxCollected,
+            note: `${formatPercentage(taxData.effectiveTaxRate, 1)} tax rate`,
+            ...compareStat({
+              value: taxData.totalTax,
+              previous: taxData.comparison.previousTaxes,
+              label: taxData.comparison.periodLabel,
+              format: formatCurrency,
+            }),
+          },
+          {
+            label: 'Paid by you',
+            value: formatCurrency(taxData.ownerRemitted),
+            tooltip: METRIC_DEFINITIONS.taxOwnerRemitted,
+            ...compareStat({
+              value: taxData.ownerRemitted,
+              previous: taxData.comparison.previousOwnerRemitted,
+              label: taxData.comparison.periodLabel,
+              format: formatCurrency,
+            }),
+          },
+          { label: 'Paid by platforms', value: formatCurrency(taxData.platformRemitted), tooltip: METRIC_DEFINITIONS.taxPlatformRemitted },
+        ]}
+      />
 
       {/* Tax Trend Chart */}
-      <div ref={trendRef}>
-        <TaxTrendChart data={taxData.byMonth} title={`${taxData.granularity} tax`} onPeriodClick={onPeriodClick} />
-      </div>
-      <div>
-        {/* Property Tax Details Table */}
-        <div className="bg-card rounded-lg shadow-sm border">
-          <div className="p-4 border-b">
-            <div className="flex items-start justify-between">
-              <div>
-                <h2 className="font-semibold text-lg text-foreground">Tax by property</h2>
-              </div>
-              <Button variant="ghost" size="sm" onClick={handleDownloadTaxReport} className="text-muted-foreground hover:text-foreground">
-                <Download className="w-4 h-4" />
-                Export
-              </Button>
-            </div>
-          </div>
-          <div className="p-4">
-            <DataTable
-              data={taxData.byProperty.slice((taxPropertyPage - 1) * TAX_PAGE_SIZE, taxPropertyPage * TAX_PAGE_SIZE)}
-              onRowClick={onPropertyClick ? (row: TaxByPropertyRow) => onPropertyClick(row.propertyId) : undefined}
-              bare
-              columns={[
-                {
-                  key: 'propertyName',
-                  header: 'Property',
-                  render: (row: TaxByPropertyRow) => <span className="font-medium">{row.propertyName}</span>,
-                },
-                {
-                  key: 'totalTax',
-                  header: 'Tax',
-                  align: 'right',
-                  render: (row: TaxByPropertyRow) => formatCurrency(row.totalTax),
-                },
-                {
-                  key: 'taxRate',
-                  header: 'Tax rate',
-                  align: 'right',
-                  render: (row: TaxByPropertyRow) => formatPercentage(row.taxRate, 2),
-                },
-              ]}
-            />
-            <Pagination
-              currentPage={taxPropertyPage}
-              totalPages={Math.ceil(taxData.byProperty.length / TAX_PAGE_SIZE)}
-              totalItems={taxData.byProperty.length}
-              pageSize={TAX_PAGE_SIZE}
-              onPageChange={setTaxPropertyPage}
-            />
+      <TaxTrendChart data={taxData.byMonth} title={`${taxData.granularity} tax`} onPeriodClick={onPeriodClick} />
+      <div className={CARD}>
+        <div className={cn('border-b', CARD_HEADER)}>
+          <div className="flex items-start justify-between">
+            <h2 className="font-semibold text-lg text-foreground">Tax by property</h2>
+            <Button variant="ghost" size="sm" onClick={handleDownloadTaxReport} className="text-muted-foreground hover:text-foreground">
+              <Download className="size-4" />
+              Export
+            </Button>
           </div>
         </div>
+        <DataTable
+          data={taxData.byProperty.slice((taxPropertyPage - 1) * TAX_PAGE_SIZE, taxPropertyPage * TAX_PAGE_SIZE)}
+          onRowClick={onPropertyClick ? (row: TaxByPropertyRow) => onPropertyClick(row.propertyId) : undefined}
+          bare
+          columns={[
+            {
+              key: 'propertyName',
+              header: 'Property',
+              render: (row: TaxByPropertyRow) => <span className="font-medium">{row.propertyName}</span>,
+            },
+            {
+              key: 'totalTax',
+              header: 'Tax',
+              align: 'right',
+              render: (row: TaxByPropertyRow) => formatCurrency(row.totalTax),
+            },
+            {
+              key: 'taxRate',
+              header: 'Tax rate',
+              align: 'right',
+              render: (row: TaxByPropertyRow) => formatPercentage(row.taxRate, 2),
+            },
+          ]}
+        />
+        <div className={CARD_FOOTER}>
+          <Pagination
+            currentPage={taxPropertyPage}
+            totalPages={Math.ceil(taxData.byProperty.length / TAX_PAGE_SIZE)}
+            totalItems={taxData.byProperty.length}
+            pageSize={TAX_PAGE_SIZE}
+            onPageChange={setTaxPropertyPage}
+          />
+        </div>
       </div>
-
-      {/* Tax Rate Alert */}
     </div>
   )
 }

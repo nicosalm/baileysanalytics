@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, Eye, House, LogIn, LogOut, MessageSquare, Monitor, Moon, Settings, Shield, Sun, UserPlus } from 'lucide-react'
+import { SUPPORT_EMAIL } from '@/lib/site'
 import { useAuth } from '@/contexts/auth'
 import { useTheme } from '@/contexts/theme'
 import { api } from '@/lib/api'
@@ -13,6 +14,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Button } from '@/components/ui/button'
+import { menuStyles } from '@/components/ui/menu-styles'
+import { cn } from '@/lib/utils'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 
 const THEME_OPTIONS = [
@@ -57,7 +61,7 @@ const AccountAvatar = ({ photoUrl, email, initials }: { photoUrl?: string; email
   const src = [photoUrl, gravatarUrl].find((url): url is string => !!url && !failed.includes(url))
 
   return (
-    <span className="grid size-9 place-items-center overflow-hidden rounded-full bg-primary/15 text-sm font-semibold text-primary">
+    <span className="grid size-6 place-items-center overflow-hidden rounded-sm bg-primary text-[11px] font-semibold text-primary-foreground">
       {src ? (
         <img
           src={src}
@@ -101,29 +105,36 @@ export const AccountMenu = () => {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={isDemo ? 'Demo menu' : 'Account menu'}
-          className="group flex h-9 items-center gap-1.5 rounded-md pr-2 text-muted-foreground transition-colors cursor-pointer outline-none hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        <Button
+          variant="outline"
+          className={cn(
+            'group gap-2 px-2 has-[>svg]:px-2',
+            // on phones it sits between two plain icon buttons
+            'max-sm:border-transparent max-sm:bg-transparent max-sm:shadow-none',
+          )}
         >
           {isDemo ? (
-            <span className="inline-flex h-9 items-center gap-1.5 pl-3 text-sm font-medium">
-              <Eye className="size-4" aria-hidden />
-              <span className="hidden sm:inline">Demo</span>
-            </span>
+            <>
+              <Eye className="ml-1 text-muted-foreground" aria-hidden />
+              <span className="sr-only sm:not-sr-only">Demo</span>
+              <span className="sr-only">menu</span>
+            </>
           ) : (
-            <AccountAvatar
-              photoUrl={user.user_metadata?.avatar_url}
-              email={user.email}
-              initials={getInitials(user.companyName, user.email)}
-            />
+            <>
+              <AccountAvatar
+                photoUrl={user.user_metadata?.avatar_url}
+                email={user.email}
+                initials={getInitials(user.companyName, user.email)}
+              />
+              <span className="sr-only">Account menu</span>
+            </>
           )}
-          <ChevronDown className="size-4 transition-transform group-data-[state=open]:rotate-180" />
-        </button>
+          <ChevronDown className="text-muted-foreground transition-transform group-data-[state=open]:rotate-180" aria-hidden />
+        </Button>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="font-normal">
+        <DropdownMenuLabel className={cn(menuStyles.header, 'font-normal')}>
           <p className="truncate text-sm font-medium text-foreground">{isDemo ? 'Demo' : user.companyName || 'Account'}</p>
           {isDemo ? (
             <p className="truncate text-xs text-muted-foreground">Sample data from {user.companyName ?? 'a demo portfolio'}</p>
@@ -131,7 +142,6 @@ export const AccountMenu = () => {
             user.email && <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           )}
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
 
         {isDemo ? (
           <>
@@ -150,7 +160,7 @@ export const AccountMenu = () => {
             <DropdownMenuItem asChild>
               <Link to="/login">
                 <LogIn />
-                Sign in
+                Log in
               </Link>
             </DropdownMenuItem>
           </>
@@ -173,14 +183,14 @@ export const AccountMenu = () => {
           </>
         )}
         <DropdownMenuItem asChild>
-          <a href="mailto:support@baileysanalytics.com">
+          <a href={`mailto:${SUPPORT_EMAIL}`}>
             <MessageSquare />
             Send feedback
           </a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
 
-        <div className="flex items-center justify-between gap-3 px-2 py-1">
+        <div className="flex items-center justify-between gap-3 px-2.5 py-1">
           <span className="text-sm text-foreground">Theme</span>
           <SegmentedControl label="Theme" value={theme} onChange={setTheme} options={THEME_OPTIONS} />
         </div>

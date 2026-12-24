@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { NOTICE_INSET } from '@/lib/layout'
+import { cn } from '@/lib/utils'
 import { api } from '@/lib/api'
-import { LoadingState } from '@/components/LoadingState'
+import { Spinner } from '@/components/Spinner'
 import { Button } from '@/components/ui/button'
 import { CheckCircle, Home, Calendar, Users } from 'lucide-react'
-import { Logo } from '@/components/Logo'
+import { Wordmark } from '@/components/Wordmark'
 
 interface SyncProgress {
   step: 'checking' | 'properties' | 'bookings' | 'guests' | 'complete'
@@ -236,7 +238,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
       case 'checking':
         return 'Connecting to OwnerRez...'
       case 'properties':
-        return 'Loading your properties...'
+        return 'Loading your properties'
       case 'bookings':
         return 'Syncing bookings across all properties...'
       case 'guests':
@@ -251,7 +253,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
   if (error) {
     return (
       <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
-        <div className="bg-card rounded-xl shadow-xl p-8 max-w-md w-full mx-4">
+        <div className={cn('mx-4 w-full max-w-md rounded-lg bg-card shadow-xl', NOTICE_INSET)}>
           <h2 className="text-xl font-semibold text-danger-fg mb-4">The import stopped</h2>
           <p className="text-muted-foreground mb-6">{error}</p>
           <div className="flex gap-3">
@@ -280,11 +282,11 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
       aria-labelledby="initial-sync-title"
       className="fixed inset-0 bg-background z-50 flex items-center justify-center"
     >
-      <div className="bg-card rounded-xl shadow-xl p-8 max-w-lg w-full mx-4">
+      <div className={cn('mx-4 w-full max-w-lg rounded-lg bg-card shadow-xl', NOTICE_INSET)}>
         <div className="text-center">
           <div className="flex flex-col items-center mb-6">
-            <Logo className="w-12 h-12 mb-3" />
-            {progress.step === 'complete' ? <CheckCircle className="w-6 h-6 text-success" /> : <LoadingState size="sm" />}
+            <Wordmark form="mark" className="w-12 mb-3" />
+            {progress.step === 'complete' ? <CheckCircle className="size-6 text-success" /> : <Spinner />}
           </div>
 
           <h2 id="initial-sync-title" className="text-2xl font-bold text-foreground mb-2">
@@ -314,7 +316,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.propertiesLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Home className="w-5 h-5 text-muted-foreground" aria-hidden />
+                    <Home className="size-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.propertiesLoaded}</div>
                   <div className="text-xs text-muted-foreground">Properties</div>
@@ -324,7 +326,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.bookingsLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Calendar className="w-5 h-5 text-muted-foreground" aria-hidden />
+                    <Calendar className="size-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.bookingsLoaded}</div>
                   <div className="text-xs text-muted-foreground">Bookings</div>
@@ -334,7 +336,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.blocksLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Calendar className="w-5 h-5 text-muted-foreground" aria-hidden />
+                    <Calendar className="size-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.blocksLoaded}</div>
                   <div className="text-xs text-muted-foreground">Blocks</div>
@@ -344,7 +346,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.guestsLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Users className="w-5 h-5 text-muted-foreground" aria-hidden />
+                    <Users className="size-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.guestsLoaded}</div>
                   <div className="text-xs text-muted-foreground">Guests</div>

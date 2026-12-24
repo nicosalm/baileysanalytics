@@ -1,6 +1,6 @@
 import type React from 'react'
 import { cn } from '@/lib/utils'
-import { Loader2, AlertCircle, RefreshCw } from 'lucide-react'
+import { AlertCircle, RefreshCw } from 'lucide-react'
 import { LoadingState } from './LoadingState'
 import { Button } from '@/components/ui/button'
 import { EmptyMark } from '@/components/EmptyMark'
@@ -9,7 +9,6 @@ export interface StateWrapperProps {
   loading?: boolean
   error?: string | Error | null
   empty?: boolean
-  loadingMessage?: string
   errorMessage?: string
   emptyMessage?: string
   emptySubMessage?: string
@@ -20,15 +19,12 @@ export interface StateWrapperProps {
   className?: string
   minHeight?: number | string
   centered?: boolean
-  loadingStyle?: 'spinner' | 'skeleton' | 'component'
-  skeletonRows?: number
 }
 
 export const StateWrapper: React.FC<StateWrapperProps> = ({
   loading = false,
   error = null,
   empty = false,
-  loadingMessage = 'Loading...',
   errorMessage,
   emptyMessage = 'No data available',
   emptySubMessage,
@@ -39,39 +35,15 @@ export const StateWrapper: React.FC<StateWrapperProps> = ({
   className,
   minHeight = 200,
   centered = true,
-  loadingStyle = 'component',
-  skeletonRows = 3,
 }) => {
   const heightValue = typeof minHeight === 'number' ? `${minHeight}px` : minHeight
 
   const containerClasses = cn(centered && 'flex flex-col items-center justify-center px-6 text-center', className)
 
   if (loading) {
-    if (loadingStyle === 'spinner') {
-      return (
-        <div className={containerClasses} style={{ minHeight: heightValue }}>
-          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground/70" />
-          {loadingMessage && <p className="text-sm text-muted-foreground mt-2">{loadingMessage}</p>}
-        </div>
-      )
-    }
-
-    if (loadingStyle === 'skeleton') {
-      return (
-        <div className={className} style={{ minHeight: heightValue }}>
-          {Array.from({ length: skeletonRows }).map((_, i) => (
-            <div key={i} className="animate-pulse mb-4">
-              <div className="h-4 bg-muted rounded w-full mb-2"></div>
-              <div className="h-4 bg-muted rounded w-3/4"></div>
-            </div>
-          ))}
-        </div>
-      )
-    }
-
     return (
       <div className={containerClasses} style={{ minHeight: heightValue }}>
-        <LoadingState message={loadingMessage} />
+        <LoadingState />
       </div>
     )
   }
@@ -86,7 +58,7 @@ export const StateWrapper: React.FC<StateWrapperProps> = ({
         <p className="text-sm text-muted-foreground mb-4">{errorMsg}</p>
         {onRetry && (
           <Button onClick={onRetry}>
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="size-4" />
             {retryLabel}
           </Button>
         )}
@@ -102,7 +74,7 @@ export const StateWrapper: React.FC<StateWrapperProps> = ({
         {emptySubMessage && <p className="text-xs text-muted-foreground/70 mt-1">{emptySubMessage}</p>}
         {onRetry && (
           <Button onClick={onRetry} className="mt-4">
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="size-4" />
             {retryLabel}
           </Button>
         )}

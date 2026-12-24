@@ -1,4 +1,7 @@
 import { Link } from 'react-router-dom'
+import { SUPPORT_EMAIL } from '@/lib/site'
+import { APP_MAIN } from '@/lib/layout'
+import { useCurrentInView } from '@/hooks/use-current-in-view'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/auth'
 import { useState, useEffect, lazy, Suspense, useCallback } from 'react'
@@ -76,6 +79,7 @@ export const Settings = () => {
     const tab = searchParams.get('tab')
     return tabConfig.some(({ id }) => id === tab) ? (tab as SettingsTab) : 'account'
   })
+  const tabRow = useCurrentInView<HTMLElement>(activeTab)
   const [changeEmailModalOpen, setChangeEmailModalOpen] = useState(false)
   const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false)
   const [newEmail, setNewEmail] = useState('')
@@ -192,18 +196,18 @@ export const Settings = () => {
       <AppHeader>
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
           <Link to="/dashboard/overview">
-            <ArrowLeft className="w-4 h-4" aria-hidden />
+            <ArrowLeft className="size-4" aria-hidden />
             <span className="sr-only sm:not-sr-only">Dashboard</span>
           </Link>
         </Button>
       </AppHeader>
 
-      <main className="flex-1 max-w-7xl mx-auto px-4 md:px-6 py-6 md:py-8 w-full">
+      <main className={APP_MAIN}>
         <h1 className="text-2xl font-bold text-foreground mb-6">Settings</h1>
 
         {/* mobile tab bar */}
         <div className="md:hidden mb-6">
-          <nav className="flex gap-1 overflow-x-auto pb-2 scrollbar-hide">
+          <nav ref={tabRow} className="scroll-cue flex gap-1 overflow-x-auto pb-2 scrollbar-hide [--scroll-ground:var(--background)]">
             {tabConfig.map(({ id, label }) => (
               <button
                 type="button"
@@ -240,10 +244,10 @@ export const Settings = () => {
             </nav>
 
             <a
-              href="mailto:support@baileysanalytics.com"
+              href={`mailto:${SUPPORT_EMAIL}`}
               className="mt-3 w-full flex items-center gap-3 px-5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
-              <MessageSquare className="w-4 h-4" />
+              <MessageSquare className="size-4" />
               Send feedback
             </a>
           </div>
@@ -298,17 +302,11 @@ export const Settings = () => {
               />
             </div>
           </div>
-          <DialogFooter className="flex gap-3 sm:flex-row">
-            <Button variant="outline" onClick={() => setChangeEmailModalOpen(false)} disabled={isChangingEmail} className="flex-1">
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setChangeEmailModalOpen(false)} disabled={isChangingEmail}>
               Cancel
             </Button>
-            <Button
-              onClick={handleConfirmChangeEmail}
-              disabled={isChangingEmail}
-              loading={isChangingEmail}
-              loadingText="Sending..."
-              className="flex-1"
-            >
+            <Button onClick={handleConfirmChangeEmail} disabled={isChangingEmail} loading={isChangingEmail} loadingText="Sending">
               Send confirmation
             </Button>
           </DialogFooter>
@@ -342,17 +340,11 @@ export const Settings = () => {
               disabled={isChangingPassword}
             />
           </div>
-          <DialogFooter className="flex gap-3 sm:flex-row">
-            <Button variant="outline" onClick={() => setChangePasswordModalOpen(false)} disabled={isChangingPassword} className="flex-1">
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setChangePasswordModalOpen(false)} disabled={isChangingPassword}>
               Cancel
             </Button>
-            <Button
-              onClick={handleConfirmChangePassword}
-              disabled={isChangingPassword}
-              loading={isChangingPassword}
-              loadingText="Changing..."
-              className="flex-1"
-            >
+            <Button onClick={handleConfirmChangePassword} disabled={isChangingPassword} loading={isChangingPassword} loadingText="Changing">
               Change password
             </Button>
           </DialogFooter>

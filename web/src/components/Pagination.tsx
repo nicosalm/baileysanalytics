@@ -17,8 +17,9 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
 
   return (
     <div className="flex items-center justify-between text-sm text-muted-foreground pt-3">
-      <span>
-        Showing {start}-{end} of {totalItems}
+      <span className="whitespace-nowrap">
+        <span className="max-sm:sr-only">Showing </span>
+        {start}-{end} of {totalItems}
       </span>
       <div className="flex items-center gap-1">
         <Button
@@ -29,7 +30,7 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="size-4" />
         </Button>
         {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
           let pageNum: number
@@ -64,7 +65,7 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="size-4" />
         </Button>
       </div>
     </div>

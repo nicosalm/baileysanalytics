@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useState, useMemo } from 'react'
-import { ChevronLeft, ChevronRight, AlertCircle } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   formatDateISO,
@@ -24,9 +24,14 @@ import {
   startOfYear,
   startOfQuarter,
 } from '@baileys/utils'
+import { MenuOption } from '@/components/ui/menu-option'
 import { cn } from '@/lib/utils'
 import { useSeasons } from '@/hooks/use-api'
+import { formatRangeShort } from '@/utils/formatters'
 import { getCurrentSeasonDates, getPreviousSeasonDates, isCurrentlyInSeason, hasSeasonStartedThisYear } from '@/utils/season-dates'
+
+// October, counted from zero
+const FISCAL_YEAR_START_MONTH = 9
 
 interface DateRange {
   from: string
@@ -51,7 +56,11 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
   className,
 }) => {
   const [localRange, setLocalRange] = useState<DateRange>(value)
-  const [currentMonth, setCurrentMonth] = useState(new Date())
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const end = value.to ? parseDate(value.to) : maxDate
+    // a season still to come ends in months that can't be chosen yet
+    return isAfter(end, maxDate) ? maxDate : end
+  })
 
   const { data: seasons = [] } = useSeasons()
   const activeSeasons = useMemo(() => seasons.filter((s) => s.isActive), [seasons])
@@ -92,11 +101,6 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
     }
 
     return false
-  }
-
-  const formatDateDisplay = (dateStr: string): string => {
-    const date = parseDate(dateStr)
-    return format(date, 'MMM d, yyyy')
   }
 
   const handleDateClick = (date: Date) => {
@@ -167,7 +171,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
       day = addDays(day, 1)
     }
 
-    while (days.length < 42) {
+    while (days.length % 7 !== 0) {
       days.push(day)
       day = addDays(day, 1)
     }
@@ -176,7 +180,6 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
   }
 
   const days = renderMonth()
-  const dayCount = localRange.from && localRange.to ? differenceInDays(parseDate(localRange.to), parseDate(localRange.from)) + 1 : 0
 
   const handleQuickSelect = (from: string, to: string) => {
     const newRange = { from, to }
@@ -184,58 +187,79 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
     onChange(newRange)
   }
 
-  const commonPeriods = useMemo(() => {
+  const presets = useMemo(() => {
     const today = new Date()
-    const periods = [
-      { label: 'Today', from: today, to: today },
-      { label: 'Last 7 days', from: subDays(today, 7), to: today },
-      { label: 'Last 30 days', from: subDays(today, 30), to: today },
-      { label: 'Last 90 days', from: subDays(today, 90), to: today },
-      { label: 'Month to date', from: startOfMonth(today), to: today },
-      { label: 'Quarter to date', from: startOfQuarter(today), to: today },
+    const range = (from: Date, to: Date): DateRange => ({ from: formatDateISO(from), to: formatDateISO(to) })
+    const recent = [
+      { label: 'Today', from: today },
+      { label: 'Last 7 days', from: subDays(today, 7) },
+      { label: 'Last 30 days', from: subDays(today, 30) },
+      { label: 'Last 90 days', from: subDays(today, 90) },
+      { label: 'Month to date', from: startOfMonth(today) },
+      { label: 'Quarter to date', from: startOfQuarter(today) },
     ]
+      .filter(({ from }) => doesRangeOverlapSeason(from, today))
+      .map(({ label, from }) => ({ label, range: range(from, today) }))
 
-    if (activeSeasons.length === 0) return periods
-    return periods.filter((p) => doesRangeOverlapSeason(p.from, p.to))
+    const [season] = activeSeasons
+    if (season) {
+      const current = {
+        label: isCurrentlyInSeason(season) ? 'Season to date' : `${season.name} ${getYear(today)}`,
+        range: getCurrentSeasonDates(season),
+      }
+      return [
+        ...recent,
+        ...(hasSeasonStartedThisYear(season) ? [current] : []),
+        { label: `${season.name} ${getYear(today) - 1}`, range: getPreviousSeasonDates(season) },
+      ]
+    }
+
+    const lastYear = getYear(today) - 1
+    const fiscalYear = getMonth(today) >= FISCAL_YEAR_START_MONTH ? getYear(today) : lastYear
+    const fiscalStart = new Date(fiscalYear, FISCAL_YEAR_START_MONTH, 1)
+    return [
+      ...recent,
+      { label: 'Year to date', range: range(startOfYear(today), today) },
+      { label: 'Last year', range: range(new Date(lastYear, 0, 1), new Date(lastYear, 11, 31)) },
+      { label: 'Fiscal year to date', range: range(fiscalStart, today) },
+      { label: 'Last fiscal year', range: range(subYears(fiscalStart, 1), subDays(fiscalStart, 1)) },
+    ]
   }, [activeSeasons])
 
   return (
-    <div className={cn('bg-card rounded-lg', className)}>
-      {/* Season Notice */}
+    <div className={className}>
       {activeSeasons.length > 0 && (
-        <div className="mb-4 p-3 bg-info-subtle border border-info/30 rounded-lg flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 text-info mt-0.5 flex-shrink-0" />
-          <div className="text-sm text-info-fg">
-            <p className="font-medium mb-1">Season filter active</p>
-            <p className="text-xs">Only dates within {activeSeasons.map((s) => s.name).join(', ')} can be selected.</p>
-          </div>
-        </div>
+        <p className="mb-4 text-sm text-muted-foreground">You can choose dates in {activeSeasons.map((s) => s.name).join(', ')}.</p>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid gap-x-8 gap-y-6 md:grid-cols-[minmax(0,1fr)_19rem]">
         {/* Calendar */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <button
+            <Button
               type="button"
-              className="p-2 hover:bg-muted rounded-lg cursor-pointer"
+              aria-label="Previous month"
+              variant="ghost"
+              size="icon-sm"
               onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
             >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <span className="font-semibold text-lg">{format(currentMonth, 'MMMM yyyy')}</span>
-            <button
+              <ChevronLeft />
+            </Button>
+            <span className="font-semibold">{format(currentMonth, 'MMMM yyyy')}</span>
+            <Button
               type="button"
-              className="p-2 hover:bg-muted rounded-lg cursor-pointer"
+              aria-label="Next month"
+              variant="ghost"
+              size="icon-sm"
               onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
               disabled={maxDate && currentMonth >= maxDate}
             >
-              <ChevronRight className="w-5 h-5" />
-            </button>
+              <ChevronRight />
+            </Button>
           </div>
 
           {/* Day headers */}
-          <div className="grid grid-cols-7 gap-1 mb-2">
+          <div className="grid grid-cols-7">
             {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
               <div key={day} className="text-sm text-center text-muted-foreground font-medium py-2">
                 {day}
@@ -244,7 +268,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
           </div>
 
           {/* Days grid */}
-          <div className="grid grid-cols-7 gap-1">
+          <div className="grid grid-cols-7 gap-y-1">
             {days.map((date, idx) => {
               const isCurrentMonth = date.getMonth() === currentMonth.getMonth()
               const isDisabled = isDateDisabled(date)
@@ -254,194 +278,46 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
               const isEnd = localRange.to && isSameDay(date, parseDate(localRange.to))
 
               return (
-                <button
+                <div
                   key={idx}
-                  type="button"
-                  onClick={() => handleDateClick(date)}
-                  disabled={!isCurrentMonth || isDisabled}
-                  title={isOutOfSeason ? 'Outside active seasons' : undefined}
+                  // the chosen days read as one band, rounded where the range or the week ends
                   className={cn(
-                    'p-3 text-sm rounded-lg transition-colors relative',
-                    !isCurrentMonth && 'text-muted-foreground/50',
-                    isCurrentMonth && !isDisabled && 'hover:bg-muted cursor-pointer',
-                    isDisabled && !isOutOfSeason && 'text-muted-foreground/50 cursor-not-allowed',
-                    isOutOfSeason && 'text-muted-foreground cursor-not-allowed bg-muted/40',
-                    isInRange && !isOutOfSeason && 'bg-primary/15 cursor-pointer',
-                    (isStart || isEnd) && 'bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer',
+                    'first:rounded-l-lg nth-[7n]:rounded-r-lg nth-[7n+1]:rounded-l-lg',
+                    isCurrentMonth && isInRange && 'bg-accent',
+                    isStart && 'rounded-l-lg',
+                    isEnd && 'rounded-r-lg',
                   )}
                 >
-                  {date.getDate()}
-                  {isOutOfSeason && isCurrentMonth && (
-                    <span className="absolute inset-0 bg-muted opacity-50 rounded-lg pointer-events-none" />
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDateClick(date)}
+                    disabled={!isCurrentMonth || isDisabled}
+                    title={isOutOfSeason ? 'Outside your seasons' : undefined}
+                    className={cn(
+                      'w-full rounded-lg py-2.5 text-sm tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring',
+                      !isCurrentMonth && 'invisible',
+                      isDisabled ? 'cursor-not-allowed text-muted-foreground/50' : 'cursor-pointer text-foreground hover:bg-primary/10',
+                      (isStart || isEnd) && 'bg-primary font-semibold text-primary-foreground hover:bg-primary-hover',
+                    )}
+                  >
+                    {date.getDate()}
+                  </button>
+                </div>
               )
             })}
           </div>
         </div>
 
-        {/* Quick Select & Info */}
-        <div>
-          <div className="mb-4">
-            <h3 className="text-sm font-medium text-foreground mb-3">Quick select</h3>
-            <div className="space-y-3">
-              {commonPeriods.length > 0 && (
-                <div>
-                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Common periods</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {commonPeriods.map((period) => (
-                      <Button
-                        key={period.label}
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="justify-start"
-                        onClick={() => handleQuickSelect(formatDateISO(period.from), formatDateISO(period.to))}
-                      >
-                        {period.label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {activeSeasons.length > 0 ? (
-                (() => {
-                  const season = activeSeasons[0]
-                  const inSeason = isCurrentlyInSeason(season)
-                  const seasonStarted = hasSeasonStartedThisYear(season)
-                  const currentYear = getYear(new Date())
-
-                  return (
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Seasons</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {seasonStarted && (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            className="justify-start"
-                            onClick={() => {
-                              const range = getCurrentSeasonDates(season)
-                              handleQuickSelect(range.from, range.to)
-                            }}
-                          >
-                            {inSeason ? 'Season to date' : `${season.name} ${currentYear}`}
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          className="justify-start"
-                          onClick={() => {
-                            const range = getPreviousSeasonDates(season)
-                            handleQuickSelect(range.from, range.to)
-                          }}
-                        >
-                          Last season
-                        </Button>
-                      </div>
-                    </div>
-                  )
-                })()
-              ) : (
-                <div>
-                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Years</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="justify-start"
-                      onClick={() => {
-                        const today = new Date()
-                        handleQuickSelect(formatDateISO(startOfYear(today)), formatDateISO(today))
-                      }}
-                    >
-                      Year to date
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="justify-start"
-                      onClick={() => {
-                        const today = new Date()
-                        const lastYear = subYears(today, 1)
-                        handleQuickSelect(formatDateISO(startOfYear(lastYear)), formatDateISO(new Date(getYear(lastYear), 11, 31)))
-                      }}
-                    >
-                      Last year
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="justify-start"
-                      onClick={() => {
-                        const today = new Date()
-                        const currentMonth = getMonth(today)
-                        const currentYear = getYear(today)
-                        const fiscalYearStart = currentMonth >= 9 ? new Date(currentYear, 9, 1) : new Date(currentYear - 1, 9, 1)
-                        handleQuickSelect(formatDateISO(fiscalYearStart), formatDateISO(today))
-                      }}
-                      title="Fiscal Year to date (Oct 1 - Sep 30)"
-                    >
-                      Fiscal YTD
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="justify-start"
-                      onClick={() => {
-                        const today = new Date()
-                        const currentMonth = getMonth(today)
-                        const currentYear = getYear(today)
-                        const lastFiscalYearStart = currentMonth >= 9 ? new Date(currentYear - 1, 9, 1) : new Date(currentYear - 2, 9, 1)
-                        const lastFiscalYearEnd = currentMonth >= 9 ? new Date(currentYear, 8, 30) : new Date(currentYear - 1, 8, 30)
-                        handleQuickSelect(formatDateISO(lastFiscalYearStart), formatDateISO(lastFiscalYearEnd))
-                      }}
-                      title="Previous Fiscal Year (Oct 1 - Sep 30)"
-                    >
-                      Last fiscal year
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Selected range display */}
-          {localRange.from && (
-            <div className="p-4 bg-primary/10 rounded-lg">
-              <h3 className="text-sm font-medium text-foreground mb-2">Selected dates</h3>
-              <div className="text-sm text-foreground">
-                {localRange.to ? (
-                  <>
-                    <div>
-                      {formatDateDisplay(localRange.from)} - {formatDateDisplay(localRange.to)}
-                    </div>
-                    <div className="text-muted-foreground mt-1">{dayCount} days</div>
-                  </>
-                ) : (
-                  <div>
-                    <div className="text-muted-foreground">Click another date to complete the range</div>
-                    <div className="mt-1">Start: {formatDateDisplay(localRange.from)}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {!localRange.from && (
-            <div className="p-4 bg-muted/50 rounded-lg">
-              <h3 className="text-sm font-medium text-foreground mb-2">How to select</h3>
-              <p className="text-sm text-muted-foreground">Click a date to start your range, then click another date to complete it.</p>
-            </div>
-          )}
+        <div className="md:border-l md:border-border md:pl-4">
+          {presets.map(({ label, range }) => (
+            <MenuOption
+              key={label}
+              label={label}
+              detail={formatRangeShort(range)}
+              isSelected={range.from === localRange.from && range.to === localRange.to}
+              onClick={() => handleQuickSelect(range.from, range.to)}
+            />
+          ))}
         </div>
       </div>
     </div>

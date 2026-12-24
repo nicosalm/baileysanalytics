@@ -1,17 +1,20 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { useState, useRef, useEffect, useMemo } from 'react'
-import { Calendar, ChevronDown, Check, GitCompare } from 'lucide-react'
-import { parseDate, format, getYear } from '@baileys/utils'
+import { Calendar, ChevronDown, GitCompare } from 'lucide-react'
+import { format, formatDateISO, getYear, parseDate } from '@baileys/utils'
 import { cn } from '@/lib/utils'
 import { MS_PER_DAY } from '@baileys/constants'
 import { useSeasons, useEarliestBookingDate } from '@/hooks/use-api'
 import { InlineDateRangePicker } from './InlineDateRangePicker'
 import { Modal } from './Modal'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
+import { MenuOption } from '@/components/ui/menu-option'
 import { menuStyles } from '@/components/ui/menu-styles'
 import { Button } from '@/components/ui/button'
+import { formatRangeShort, formatStay } from '@/utils/formatters'
 import { buildPeriodOptions, type PeriodOption } from '@/utils/period-options'
-import { calculateComparisonRange, getComparisonLabel, type ComparisonType } from '@/utils/comparison'
+import { calculateComparisonRange, labelComparison, getComparisonLabel, type ComparisonType } from '@/utils/comparison'
 import { isCurrentlyInSeason, hasSeasonStartedThisYear } from '@/utils/season-dates'
 
 interface DateRange {
@@ -26,7 +29,29 @@ interface SmartPeriodSelectorProps {
   className?: string
 }
 
+// the band on top of the menu says this, and the dates show it
+const SEASON_STATE = / \((ended|upcoming)\)$/
+
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// what the calendar has so far, beside the buttons that use it
+const RangeSummary = ({ range }: { range: DateRange }) => {
+  const days = range.to ? Math.round((parseDate(range.to).getTime() - parseDate(range.from).getTime()) / MS_PER_DAY) + 1 : 0
+  return (
+    <p className="text-sm max-sm:order-last max-sm:mb-1 sm:mr-auto" aria-live="polite">
+      {range.to ? (
+        <>
+          <span className="font-semibold">{formatStay(range.from, range.to)}</span>
+          <span className="ml-2 text-muted-foreground tabular-nums">
+            {days.toLocaleString()} {days === 1 ? 'day' : 'days'}
+          </span>
+        </>
+      ) : (
+        <span className="text-muted-foreground">{range.from ? 'Choose the last day' : 'Choose the first day'}</span>
+      )}
+    </p>
+  )
+}
 
 export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value, onChange, comparisonRange, className }) => {
   const [dateOpen, setDateOpen] = useState(false)
@@ -76,6 +101,8 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
   // a period chosen elsewhere, such as the command palette, clears the comparison; follow it here
   useEffect(() => {
     if (!comparisonRange && comparisonType !== 'none') setComparisonType('none')
+    // the dashboards open compared with last year
+    if (comparisonRange && comparisonType === 'none') setComparisonType('lastYear')
   }, [comparisonRange, comparisonType])
 
   const handlePeriodSelect = (option: PeriodOption) => {
@@ -112,9 +139,8 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
       return rangeDaysDiff <= 1 && toRangeDaysDiff <= 1
     })
 
-    // the menu says whether the season ended or is upcoming, so the trigger keeps just the name
     const label = matchedOption
-      ? matchedOption.label.replace(/ \((ended|upcoming)\)$/, '')
+      ? matchedOption.label.replace(SEASON_STATE, '')
       : from.getFullYear() === to.getFullYear()
         ? `${format(from, 'MMM d')} – ${format(to, 'MMM d, yyyy')}`
         : `${format(from, 'MMM d, yyyy')} – ${format(to, 'MMM d, yyyy')}`
@@ -133,15 +159,8 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
     return `${fmtWithYear(fromDate)} – ${fmtWithYear(toDate)}`
   }, [comparisonType, comparisonRange])
 
-  const buildComparisonLabel = (type: ComparisonType, offset: number, rangeFrom?: string): string => {
-    if (type === 'none') return ''
-    if (type === 'lastPeriod') {
-      return activeSeasons.length > 0 ? 'Previous period' : 'Last period'
-    }
-    const baseYear = rangeFrom ? getYear(parseDate(rangeFrom)) : getYear(new Date())
-    const targetYear = baseYear - offset
-    return activeSeasons.length > 0 && activeSeasons[0] ? `${activeSeasons[0].name} ${targetYear}` : `${targetYear}`
-  }
+  const buildComparisonLabel = (type: ComparisonType, offset: number, from: string = formatDateISO(new Date())): string =>
+    labelComparison(type, from, activeSeasons[0], offset)
 
   const seasonStatus = useMemo(() => {
     if (activeSeasons.length === 0) return null
@@ -170,24 +189,21 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
               variant="outline"
               className={cn('min-w-0 flex-1 md:flex-none justify-start text-sm font-medium', dateOpen && 'bg-muted/50')}
             >
-              <Calendar className="w-4 h-4 shrink-0 text-muted-foreground" />
+              <Calendar className="size-4 shrink-0 text-muted-foreground" />
               <span className="truncate">{rangeDisplay.label}</span>
               {rangeDisplay.days !== null && (
                 <span className="hidden sm:inline shrink-0 font-normal text-muted-foreground tabular-nums">{rangeDisplay.days} days</span>
               )}
-              <ChevronDown
-                className={cn('ml-auto w-4 h-4 shrink-0 text-muted-foreground transition-transform', dateOpen && 'rotate-180')}
-              />
+              <ChevronDown className={cn('ml-auto size-4 shrink-0 text-muted-foreground transition-transform', dateOpen && 'rotate-180')} />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 p-0">
+          <PopoverContent align="start" className={cn('w-80 overflow-hidden', menuStyles.inset)}>
             {seasonStatus && activeSeasons.length > 0 && (
-              <div className="flex items-center gap-2 px-3 py-2 border-b border-border text-xs text-muted-foreground">
-                <span
-                  className={cn(
-                    'size-2 rounded-full',
-                    seasonStatus === 'in-season' ? 'bg-success' : seasonStatus === 'pre-season' ? 'bg-primary' : 'bg-muted-foreground/60',
-                  )}
+              <div className={cn(menuStyles.header, 'flex items-center gap-2 text-xs text-muted-foreground')}>
+                <Dot
+                  className={
+                    seasonStatus === 'in-season' ? 'bg-success' : seasonStatus === 'pre-season' ? 'bg-primary' : 'bg-muted-foreground'
+                  }
                 />
                 {seasonStatus === 'pre-season' &&
                   `${activeSeasons[0].name} starts ${months[activeSeasons[0].startMonth - 1]} ${activeSeasons[0].startDay}`}
@@ -198,22 +214,19 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
               </div>
             )}
 
-            <div className="p-1">
-              <div className={menuStyles.label}>Periods</div>
+            <div>
               {periodOptions.map((option) => {
                 const range = option.getRange(activeSeasons)
                 const isSelected = range.from === value.from && range.to === value.to
 
                 return (
-                  <button
-                    type="button"
+                  <MenuOption
                     key={option.id}
                     onClick={() => handlePeriodSelect(option)}
-                    className={cn(menuStyles.item, 'justify-between')}
-                  >
-                    <span>{option.label}</span>
-                    {isSelected && <Check className="w-4 h-4" />}
-                  </button>
+                    label={option.label.replace(SEASON_STATE, '')}
+                    detail={formatRangeShort(range)}
+                    isSelected={isSelected}
+                  />
                 )
               })}
 
@@ -252,9 +265,9 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
                 compOpen && 'bg-muted/50',
               )}
             >
-              <GitCompare className={cn('w-4 h-4 shrink-0', comparisonType !== 'none' ? 'text-primary' : 'text-muted-foreground')} />
-              {/* icon only on phones until a comparison is chosen, so the period keeps the room */}
-              <span className={cn('truncate', comparisonType === 'none' && 'sr-only sm:not-sr-only')}>
+              <GitCompare className={cn('size-4 shrink-0', comparisonType !== 'none' ? 'text-primary' : 'text-muted-foreground')} />
+              {/* icon only on phones, so the period keeps the room; the cards name what they compare with */}
+              <span className="sr-only truncate sm:not-sr-only">
                 {getComparisonLabel(comparisonType, activeSeasons.length > 0, {
                   yearOffset: comparisonYearOffset,
                   seasonName: activeSeasons.length > 0 ? activeSeasons[0].name : undefined,
@@ -264,14 +277,11 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
               {comparisonRangeLabel && (
                 <span className="hidden lg:inline shrink-0 font-normal text-muted-foreground">{comparisonRangeLabel}</span>
               )}
-              <ChevronDown
-                className={cn('ml-auto w-4 h-4 shrink-0 text-muted-foreground transition-transform', compOpen && 'rotate-180')}
-              />
+              <ChevronDown className={cn('ml-auto size-4 shrink-0 text-muted-foreground transition-transform', compOpen && 'rotate-180')} />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-64 p-1">
-            <button
-              type="button"
+          <PopoverContent align="start" className={cn('w-80', menuStyles.inset)}>
+            <MenuOption
               onClick={() => {
                 setComparisonType('none')
                 setCompOpen(false)
@@ -279,21 +289,18 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
                   onChange(value, undefined, '')
                 }
               }}
-              className={cn(menuStyles.item, 'justify-between')}
-            >
-              <span>No comparison</span>
-              {comparisonType === 'none' && <Check className="w-4 h-4" />}
-            </button>
+              label="No comparison"
+              isSelected={comparisonType === 'none'}
+            />
 
             {(() => {
               const activeSeason = activeSeasons.length > 0 ? activeSeasons[0] : undefined
               const lastPeriodResult =
-                value.from && value.to ? calculateComparisonRange(value, 'lastPeriod', activeSeason) : { isValid: true }
+                value.from && value.to ? calculateComparisonRange(value, 'lastPeriod', activeSeason) : { isValid: true, range: undefined }
               const isDisabled = !lastPeriodResult.isValid
 
               return (
-                <button
-                  type="button"
+                <MenuOption
                   onClick={() => {
                     if (!isDisabled) {
                       setComparisonType('lastPeriod')
@@ -304,19 +311,21 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
                     }
                   }}
                   disabled={isDisabled}
-                  className={cn(menuStyles.item, 'justify-between')}
                   title={isDisabled ? 'No data in the previous period' : undefined}
-                >
-                  <span>{activeSeasons.length > 0 ? 'vs previous period' : 'vs last period'}</span>
-                  {comparisonType === 'lastPeriod' && !isDisabled && <Check className="w-4 h-4" />}
-                </button>
+                  label={activeSeasons.length > 0 ? 'vs previous period' : 'vs last period'}
+                  detail={lastPeriodResult.range && formatRangeShort(lastPeriodResult.range)}
+                  isSelected={comparisonType === 'lastPeriod' && !isDisabled}
+                />
               )
             })()}
 
             <div className={menuStyles.separator} />
             {Array.from({ length: 3 }, (_, i) => i + 1).map((offset) => {
               const activeSeason = activeSeasons.length > 0 ? activeSeasons[0] : undefined
-              const result = value.from && value.to ? calculateComparisonRange(value, 'lastYear', activeSeason, offset) : { isValid: true }
+              const result =
+                value.from && value.to
+                  ? calculateComparisonRange(value, 'lastYear', activeSeason, offset)
+                  : { isValid: true, range: undefined }
               const isDisabled = !result.isValid
               const baseYear = value.from ? getYear(parseDate(value.from)) : getYear(new Date())
               const targetYear = baseYear - offset
@@ -324,8 +333,7 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
               const isSelected = comparisonType === 'lastYear' && comparisonYearOffset === offset
 
               return (
-                <button
-                  type="button"
+                <MenuOption
                   key={offset}
                   onClick={() => {
                     if (!isDisabled) {
@@ -338,37 +346,37 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
                     }
                   }}
                   disabled={isDisabled}
-                  className={cn(menuStyles.item, 'justify-between')}
-                >
-                  <span>{label}</span>
-                  {isSelected && !isDisabled && <Check className="w-4 h-4" />}
-                </button>
+                  label={label}
+                  detail={result.range && formatRangeShort(result.range)}
+                  isSelected={isSelected && !isDisabled}
+                />
               )
             })}
             <div className={menuStyles.separator} />
-            <button
-              type="button"
+            <MenuOption
               onClick={() => {
                 setTempCustomCompRange(value)
                 setCustomCompRangeOpen(true)
                 setCompOpen(false)
               }}
-              className={cn(menuStyles.item, 'justify-between')}
-            >
-              <span>Custom comparison...</span>
-              {comparisonType === 'custom' && <Check className="w-4 h-4" />}
-            </button>
+              label="Custom comparison..."
+              isSelected={comparisonType === 'custom'}
+            />
           </PopoverContent>
         </Popover>
       </div>
 
       {/* Custom Comparison Range Modal */}
       {customCompRangeOpen && (
-        <Modal isOpen={customCompRangeOpen} onClose={() => setCustomCompRangeOpen(false)} title="Comparison range" size="xl">
-          <div>
-            <InlineDateRangePicker value={tempCustomCompRange} onChange={setTempCustomCompRange} maxDays={1825} className="w-full" />
-            <div className="flex justify-end gap-2 mt-6 pt-4 border-t">
-              <Button variant="ghost" onClick={() => setCustomCompRangeOpen(false)}>
+        <Modal
+          isOpen={customCompRangeOpen}
+          onClose={() => setCustomCompRangeOpen(false)}
+          title="Comparison range"
+          size="md"
+          footer={
+            <>
+              <RangeSummary range={tempCustomCompRange} />
+              <Button variant="outline" onClick={() => setCustomCompRangeOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -386,19 +394,24 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
               >
                 Apply
               </Button>
-            </div>
-          </div>
+            </>
+          }
+        >
+          <InlineDateRangePicker value={tempCustomCompRange} onChange={setTempCustomCompRange} maxDays={1825} className="w-full" />
         </Modal>
       )}
 
       {/* Custom Range Modal */}
       {customRangeOpen && (
-        <Modal isOpen={customRangeOpen} onClose={() => setCustomRangeOpen(false)} title="Custom range" size="xl">
-          <div>
-            <InlineDateRangePicker value={tempCustomRange} onChange={setTempCustomRange} maxDays={1825} className="w-full" />
-
-            <div className="flex justify-end gap-2 mt-6 pt-4 border-t">
-              <Button variant="ghost" onClick={() => setCustomRangeOpen(false)}>
+        <Modal
+          isOpen={customRangeOpen}
+          onClose={() => setCustomRangeOpen(false)}
+          title="Custom range"
+          size="md"
+          footer={
+            <>
+              <RangeSummary range={tempCustomRange} />
+              <Button variant="outline" onClick={() => setCustomRangeOpen(false)}>
                 Cancel
               </Button>
               <Button
@@ -423,8 +436,10 @@ export const SmartPeriodSelector: React.FC<SmartPeriodSelectorProps> = ({ value,
               >
                 Apply
               </Button>
-            </div>
-          </div>
+            </>
+          }
+        >
+          <InlineDateRangePicker value={tempCustomRange} onChange={setTempCustomRange} maxDays={1825} className="w-full" />
         </Modal>
       )}
     </div>

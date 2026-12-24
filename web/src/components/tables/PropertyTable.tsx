@@ -1,9 +1,12 @@
 import { memo, useState, useMemo, useCallback, useEffect } from 'react'
 import { formatCurrency, formatCompactCurrency, formatPercentage } from '@baileys/utils'
+import { useHeldHeight } from '@/hooks/use-held-height'
+import { CARD_FOOTER } from '@/lib/layout'
 import type { PropertyMetrics } from '@/types/api'
-import { TrendingUp, TrendingDown, ArrowUpDown, ChevronUp, ChevronDown } from 'lucide-react'
+import { TrendingUp, TrendingDown } from 'lucide-react'
 import { useModal } from '@/contexts/modal'
 import { Pagination } from '@/components/Pagination'
+import { SortButton, ariaSort, type SortOrder } from './SortButton'
 import { tableStyles } from './table-styles'
 import { cn } from '@/lib/utils'
 
@@ -11,22 +14,6 @@ const PAGE_SIZE = 15
 
 type ComparisonMode = 'none' | 'previous-period' | 'previous-year'
 type SortField = 'name' | 'revenue' | 'revpan' | 'bookings' | 'occupancy' | 'trend' | 'margin'
-type SortDirection = 'asc' | 'desc'
-
-interface SortIconProps {
-  field: SortField
-  currentField: SortField
-  direction: SortDirection
-}
-
-const SortIcon = memo(({ field, currentField, direction }: SortIconProps) => {
-  if (currentField !== field) {
-    return <ArrowUpDown className="w-3 h-3 text-muted-foreground/70" />
-  }
-  return direction === 'asc' ? <ChevronUp className="w-3 h-3 text-primary" /> : <ChevronDown className="w-3 h-3 text-primary" />
-})
-
-SortIcon.displayName = 'SortIcon'
 
 interface PropertyProfitability {
   propertyId: string
@@ -48,8 +35,8 @@ const getTrend = (current: number, previous?: number) => {
 
 export const PropertyTable = memo(({ properties, previousProperties, comparisonMode, profitability }: PropertyTableProps) => {
   const { openModal } = useModal()
-  const [sortField, setSortField] = useState<SortField>('revpan')
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
+  const [sortField, setSortField] = useState<SortField>('revenue')
+  const [sortDirection, setSortDirection] = useState<SortOrder>('desc')
   const [currentPage, setCurrentPage] = useState(1)
 
   // reset page when data or sort changes
@@ -137,60 +124,33 @@ export const PropertyTable = memo(({ properties, previousProperties, comparisonM
   }, [properties, profitabilityMap, previousMap, sortField, sortDirection])
 
   const totalPages = Math.ceil(sortedProperties.length / PAGE_SIZE)
+  const heldRef = useHeldHeight<HTMLDivElement>(currentPage, totalPages > 1, sortedProperties.length)
   const paginatedProperties = sortedProperties.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+
+  const sortHeader = (field: SortField, label: string) => {
+    const order = sortField === field ? sortDirection : null
+    return (
+      <th className={tableStyles.th} aria-sort={ariaSort(order)}>
+        <SortButton order={order} onClick={() => handleSort(field)}>
+          {label}
+        </SortButton>
+      </th>
+    )
+  }
 
   return (
     <div className={tableStyles.card}>
-      <div className="overflow-x-auto">
+      <div ref={heldRef} className="scroll-cue overflow-x-auto">
         <table className={cn(tableStyles.table, 'w-full')}>
           <thead>
             <tr className={tableStyles.headRow}>
-              <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('name')}>
-                <div className="flex items-center gap-1">
-                  Property
-                  <SortIcon field="name" currentField={sortField} direction={sortDirection} />
-                </div>
-              </th>
-              <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('revenue')}>
-                <div className="flex items-center gap-1">
-                  Revenue
-                  <SortIcon field="revenue" currentField={sortField} direction={sortDirection} />
-                </div>
-              </th>
-              {profitability && profitability.length > 0 && (
-                <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('margin')}>
-                  <div className="flex items-center gap-1">
-                    Margin
-                    <SortIcon field="margin" currentField={sortField} direction={sortDirection} />
-                  </div>
-                </th>
-              )}
-              <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('revpan')}>
-                <div className="flex items-center gap-1">
-                  Per available night
-                  <SortIcon field="revpan" currentField={sortField} direction={sortDirection} />
-                </div>
-              </th>
-              <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('bookings')}>
-                <div className="flex items-center gap-1">
-                  Bookings
-                  <SortIcon field="bookings" currentField={sortField} direction={sortDirection} />
-                </div>
-              </th>
-              <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('occupancy')}>
-                <div className="flex items-center gap-1">
-                  Occupancy
-                  <SortIcon field="occupancy" currentField={sortField} direction={sortDirection} />
-                </div>
-              </th>
-              {comparisonMode !== 'none' && (
-                <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('trend')}>
-                  <div className="flex items-center gap-1">
-                    Trend
-                    <SortIcon field="trend" currentField={sortField} direction={sortDirection} />
-                  </div>
-                </th>
-              )}
+              {sortHeader('name', 'Property')}
+              {sortHeader('revenue', 'Revenue')}
+              {profitability && profitability.length > 0 && sortHeader('margin', 'Margin')}
+              {sortHeader('revpan', 'Per available night')}
+              {sortHeader('bookings', 'Bookings')}
+              {sortHeader('occupancy', 'Occupancy')}
+              {comparisonMode !== 'none' && sortHeader('trend', 'Trend')}
             </tr>
           </thead>
           <tbody>
@@ -274,7 +234,7 @@ export const PropertyTable = memo(({ properties, previousProperties, comparisonM
                         <div
                           className={`flex items-center gap-1 ${isPositive ? 'text-success-fg' : trend < 0 ? 'text-danger-fg' : 'text-muted-foreground'}`}
                         >
-                          {isPositive ? <TrendingUp className="w-4 h-4" /> : trend < 0 ? <TrendingDown className="w-4 h-4" /> : null}
+                          {isPositive ? <TrendingUp className="size-4" /> : trend < 0 ? <TrendingDown className="size-4" /> : null}
                           <span className="text-sm font-medium">{trend !== 0 ? `${Math.abs(trend).toFixed(0)}%` : '—'}</span>
                         </div>
                       ) : (
@@ -288,7 +248,7 @@ export const PropertyTable = memo(({ properties, previousProperties, comparisonM
           </tbody>
         </table>
       </div>
-      <div className="px-4 pb-3">
+      <div className={CARD_FOOTER}>
         <Pagination
           currentPage={currentPage}
           totalPages={totalPages}

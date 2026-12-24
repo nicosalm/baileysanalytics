@@ -1,10 +1,13 @@
 import React from 'react'
-import { ChevronDown, ChevronUp, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
+import { useHeldHeight } from '@/hooks/use-held-height'
+import { CARD_FOOTER } from '@/lib/layout'
 import { LoadingState } from '@/components/LoadingState'
 import { Pagination } from '@/components/Pagination'
 import { EmptyMark } from '@/components/EmptyMark'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { SortButton, ariaSort } from './SortButton'
 import { tableStyles } from './table-styles'
 
 export interface Column<T> {
@@ -14,6 +17,8 @@ export interface Column<T> {
   align?: 'left' | 'right'
   render?: (item: T, index: number) => React.ReactNode
   sortable?: boolean
+  // for a column whose value another cell shows on phones
+  hideOnPhone?: boolean
 }
 
 interface DataTableProps<T> {
@@ -36,6 +41,8 @@ interface DataTableProps<T> {
   // render without the card frame when the table already sits inside a card
   bare?: boolean
 }
+
+const HIDE_ON_PHONE = 'hidden sm:table-cell'
 
 const compare = (a: unknown, b: unknown) => {
   if (a == null && b == null) return 0
@@ -92,6 +99,8 @@ export function DataTable<T extends Record<string, any>>({
   const offset = pageSize ? (page - 1) * pageSize : 0
   const visible = pageSize ? rows.slice(offset, offset + pageSize) : rows
 
+  const heldRef = useHeldHeight<HTMLDivElement>(page, totalPages > 1, rows.length)
+
   const handleSort = (column: Column<T>) => {
     if (!column.sortable) return
     const key = String(column.key)
@@ -103,14 +112,14 @@ export function DataTable<T extends Record<string, any>>({
   const cellValue = (item: T, column: Column<T>, index: number): React.ReactNode =>
     column.render ? column.render(item, index) : (readPath(item, String(column.key)) as React.ReactNode)
 
-  if (loading && data.length === 0) return <LoadingState message="Loading" />
+  if (loading && data.length === 0) return <LoadingState />
 
   return (
     <div className={bare ? undefined : tableStyles.card}>
       {enableSearch && (
         <div className={tableStyles.toolbar}>
           <div className="relative w-full max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden />
             <Input
               type="search"
               placeholder="Search"
@@ -132,30 +141,27 @@ export function DataTable<T extends Record<string, any>>({
           <p className="text-sm">{searchTerm ? `No rows match "${searchTerm}"` : emptyMessage}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div ref={heldRef} className="scroll-cue overflow-x-auto">
           <table className={tableStyles.table}>
             <thead>
               <tr className={tableStyles.headRow}>
                 {showRowNumbers && <th className={tableStyles.th}>#</th>}
                 {columns.map((column) => {
-                  const sorted = activeSort.by === column.key
+                  const order = activeSort.by === column.key ? activeSort.order : null
                   return (
                     <th
                       key={String(column.key)}
-                      className={cn(tableStyles.th, column.sortable && tableStyles.sortable, column.align === 'right' && 'text-right')}
+                      className={cn(tableStyles.th, column.align === 'right' && 'text-right', column.hideOnPhone && HIDE_ON_PHONE)}
                       style={{ width: column.width }}
-                      onClick={() => handleSort(column)}
-                      aria-sort={sorted ? (activeSort.order === 'asc' ? 'ascending' : 'descending') : undefined}
+                      aria-sort={ariaSort(order)}
                     >
-                      <span className="inline-flex items-center gap-1">
-                        {column.header}
-                        {sorted &&
-                          (activeSort.order === 'asc' ? (
-                            <ChevronUp className="w-3.5 h-3.5" aria-hidden />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5" aria-hidden />
-                          ))}
-                      </span>
+                      {column.sortable ? (
+                        <SortButton order={order} onClick={() => handleSort(column)}>
+                          {column.header}
+                        </SortButton>
+                      ) : (
+                        column.header
+                      )}
                     </th>
                   )
                 })}
@@ -179,7 +185,11 @@ export function DataTable<T extends Record<string, any>>({
                     {columns.map((column) => (
                       <td
                         key={String(column.key)}
-                        className={cn(tableStyles.td, column.align === 'right' && 'text-right tabular-nums')}
+                        className={cn(
+                          tableStyles.td,
+                          column.align === 'right' && 'text-right tabular-nums',
+                          column.hideOnPhone && HIDE_ON_PHONE,
+                        )}
                         style={{ width: column.width }}
                       >
                         {cellValue(item, column, index)}
@@ -194,7 +204,7 @@ export function DataTable<T extends Record<string, any>>({
       )}
 
       {pageSize && totalPages > 1 && (
-        <div className="px-4 pb-3">
+        <div className={CARD_FOOTER}>
           <Pagination currentPage={page} totalPages={totalPages} totalItems={rows.length} pageSize={pageSize} onPageChange={setPage} />
         </div>
       )}

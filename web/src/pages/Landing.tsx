@@ -1,348 +1,174 @@
-import '@/styles/newsreader.css'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { TIERS, getTierMonthlyDollars } from '@baileys/constants'
 import { useAuth } from '@/contexts/auth'
+import { useToast } from '@/contexts/toast'
+import { usePageTitle } from '@/hooks/use-page-title'
+import { BILLING_QUESTIONS } from '@/lib/questions'
 import { hasAccount, isDemoSession } from '@/lib/session'
-import { Footer } from '@/components/Footer'
-import { ProductTour } from '@/components/landing/ProductTour'
-import { PricingTable } from '@/components/landing/PricingTable'
+import { OWNERREZ_LISTING_URL, SITE_BAND, SITE_COLUMN, SITE_HEADING, SITE_NAVY, SITE_OPENING, SITE_SPLIT, TEXT_LINK } from '@/lib/site'
+import { cn } from '@/lib/utils'
+import { OwnerRezLogo } from '@/components/OwnerRezLogo'
+import { HeroPreview } from '@/components/landing/HeroPreview'
 import { LandingLines } from '@/components/landing/LandingLines'
 import { LandingStats } from '@/components/landing/LandingStats'
-import { ArrowRight, Menu, Moon, Sun } from 'lucide-react'
-import { useTheme } from '@/contexts/theme'
-import { useState, useEffect, useCallback } from 'react'
-import { Sheet, SheetTrigger, SheetContent, SheetTitle } from '@/components/ui/sheet'
-import { useNavigate, useLocation } from 'react-router-dom'
-import { TIERS, getTierMonthlyDollars } from '@baileys/constants'
-import { BRAND } from '@/constants'
-import { usePageTitle } from '@/hooks/use-page-title'
-import { Logo } from '@/components/Logo'
-import { OwnerRezLogo } from '@/components/OwnerRezLogo'
+import { PricingTable } from '@/components/landing/PricingTable'
+import { ProductTour } from '@/components/landing/ProductTour'
+import { QuestionList } from '@/components/site/QuestionList'
+import { SiteFooter } from '@/components/site/SiteFooter'
+import { SiteHeader } from '@/components/site/SiteHeader'
+import { SiteLink } from '@/components/site/SiteLink'
+import { Button } from '@/components/ui/button'
 
 const STEPS = [
-  { title: 'Connect OwnerRez', body: 'Authorize Baileys from OwnerRez. Your OwnerRez password is never shared with us.' },
-  {
-    title: 'Import your history',
-    body: 'Four years of bookings, properties, and guests import in a few minutes. New bookings then appear automatically.',
-  },
-  { title: 'Read your numbers', body: 'Filter every dashboard by date range, property, group, or tag, and compare any two periods.' },
+  { title: 'Connect OwnerRez', body: 'You approve the connection on the OwnerRez site, so we never see your password.' },
+  { title: 'Import your history', body: 'We import four years of bookings, properties, and guests. It usually takes a few minutes.' },
+  { title: 'See your numbers', body: 'Your dashboards are ready, and new bookings appear on their own.' },
 ]
+
+// content sits above the sweeping lines, and each section's ground below them
+const COLUMN = cn(SITE_COLUMN, 'relative z-[2]')
 
 export const Landing = () => {
   usePageTitle()
-  const { state, logout, signInAsDemo } = useAuth()
-  const { resolvedTheme, setTheme } = useTheme()
-  // a demo session is not an account, so it gets the public nav
-  const isAuthenticated = hasAccount(state)
+  const { state, signInAsDemo } = useAuth()
+  const { addToast } = useToast()
   const navigate = useNavigate()
-  const [scrolled, setScrolled] = useState(false)
-  const [demoLoading, setDemoLoading] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 20)
-    window.addEventListener('scroll', handleScroll)
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
-
-  const location = useLocation()
+  const { hash } = useLocation()
+  const [openingDemo, setOpeningDemo] = useState(false)
 
   // the page loads after the browser has already tried the hash, so links like /#pricing scroll here
   useEffect(() => {
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
-  }, [location.hash])
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+  }, [hash])
 
-  const handleLogoClick = useCallback(() => {
-    if (location.pathname === '/') {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
-  }, [location.pathname])
-
-  const handleLogout = useCallback(() => logout(), [logout])
-  const handleTryDemo = useCallback(async () => {
-    // pick up an open demo session where it left off
-    if (isDemoSession(state)) {
+  const openDemo = async () => {
+    // an open demo picks up where it left off. a customer goes to their own dashboard, because starting
+    // the demo would replace their session
+    if (isDemoSession(state) || hasAccount(state)) {
       navigate('/dashboard/overview')
       return
     }
-    setDemoLoading(true)
-    const success = await signInAsDemo()
-    if (success) {
-      navigate('/dashboard/overview')
-    }
-    setDemoLoading(false)
-  }, [state, signInAsDemo, navigate])
+    setOpeningDemo(true)
+    if (await signInAsDemo()) navigate('/dashboard/overview')
+    else addToast('error', 'Could not open the demo. Please try again.')
+    setOpeningDemo(false)
+  }
+
+  const callsToAction = !hasAccount(state) && (
+    <div className="flex flex-wrap gap-3">
+      <Button asChild size="lg">
+        <SiteLink to="/signup">Get started</SiteLink>
+      </Button>
+      <Button variant="outline" size="lg" onClick={openDemo} loading={openingDemo} loadingText="Opening the demo">
+        Try the demo
+      </Button>
+    </div>
+  )
 
   return (
-    <div className="min-h-screen flex flex-col bg-landing-bg">
-      <div className="fixed top-0 left-0 right-0 z-50">
-        <nav
-          className={`transition-all duration-300 ${
-            scrolled ? 'bg-landing-bg/85 backdrop-blur-md shadow-sm border-b border-landing-fg/5' : 'bg-transparent'
-          }`}
-        >
-          <div className="max-w-6xl mx-auto px-4 md:px-6 py-4">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-6">
-                <Link to="/" className="flex items-center" onClick={handleLogoClick}>
-                  <Logo />
-                  <span className="text-xl font-semibold text-landing-fg ml-3">
-                    <span className="sm:hidden">Baileys</span>
-                    <span className="hidden sm:inline">{BRAND.name}</span>
-                  </span>
-                </Link>
-                <div className="hidden md:flex items-center gap-5">
-                  <a href="#tour" className="text-sm text-landing-fg/70 hover:text-landing-fg transition-colors cursor-pointer">
-                    Product
-                  </a>
-                  <a href="#pricing" className="text-sm text-landing-fg/70 hover:text-landing-fg transition-colors cursor-pointer">
-                    Pricing
-                  </a>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
-                  className="p-2 text-landing-fg/70 hover:text-landing-fg transition-colors cursor-pointer"
-                  aria-label={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                >
-                  {resolvedTheme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-                </button>
-                {isAuthenticated ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="hidden sm:block px-4 py-2 text-landing-fg/70 hover:text-landing-fg font-medium transition-colors text-sm cursor-pointer"
-                    >
-                      Logout
-                    </button>
-                    <Link
-                      to="/dashboard/overview"
-                      className="whitespace-nowrap px-4 py-2 bg-primary text-primary-foreground rounded-md hover:opacity-90 transition-opacity font-medium text-sm"
-                    >
-                      Dashboard
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      to="/login"
-                      className="hidden md:inline-flex whitespace-nowrap px-4 py-2 text-sm font-medium text-landing-fg/70 hover:text-landing-fg transition-colors"
-                    >
-                      Log in
-                    </Link>
-                    <Link
-                      to="/signup"
-                      className="hidden md:inline-flex whitespace-nowrap px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-md hover:opacity-90 transition-opacity"
-                    >
-                      Get started
-                    </Link>
-                  </>
-                )}
+    <div className="flex min-h-screen flex-col bg-card">
+      <SiteHeader />
 
-                {/* mobile hamburger */}
-                <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-                  <SheetTrigger asChild>
-                    <button
-                      type="button"
-                      className="md:hidden p-2 text-landing-fg/70 hover:text-landing-fg transition-colors cursor-pointer"
-                      aria-label="Open menu"
-                    >
-                      <Menu className="w-6 h-6" />
-                    </button>
-                  </SheetTrigger>
-                  <SheetContent side="right" className="bg-landing-bg border-landing-fg/10 w-64">
-                    <SheetTitle className="text-landing-fg sr-only">Navigation</SheetTitle>
-                    <nav className="flex flex-col gap-1 mt-4">
-                      <a
-                        href="#tour"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="px-4 py-3 text-sm text-landing-fg/70 hover:text-landing-fg hover:bg-landing-fg/5 rounded-lg transition-colors"
-                      >
-                        Product
-                      </a>
-                      <a
-                        href="#pricing"
-                        onClick={() => setMobileMenuOpen(false)}
-                        className="px-4 py-3 text-sm text-landing-fg/70 hover:text-landing-fg hover:bg-landing-fg/5 rounded-lg transition-colors"
-                      >
-                        Pricing
-                      </a>
-                      <div className="h-px bg-landing-fg/10 my-2" />
-                      {isAuthenticated ? (
-                        <>
-                          <Link
-                            to="/dashboard/overview"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="px-4 py-3 text-sm font-medium text-landing-fg hover:bg-landing-fg/5 rounded-lg transition-colors"
-                          >
-                            Dashboard
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleLogout()
-                              setMobileMenuOpen(false)
-                            }}
-                            className="px-4 py-3 text-sm text-landing-fg/70 hover:text-landing-fg hover:bg-landing-fg/5 rounded-lg transition-colors text-left cursor-pointer"
-                          >
-                            Logout
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <Link
-                            to="/login"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="px-4 py-3 text-sm text-landing-fg/70 hover:text-landing-fg hover:bg-landing-fg/5 rounded-lg transition-colors"
-                          >
-                            Log in
-                          </Link>
-                          <Link
-                            to="/signup"
-                            onClick={() => setMobileMenuOpen(false)}
-                            className="mx-4 mt-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-md hover:opacity-90 transition-opacity font-medium text-sm text-center"
-                          >
-                            Get started
-                          </Link>
-                        </>
-                      )}
-                    </nav>
-                  </SheetContent>
-                </Sheet>
-              </div>
-            </div>
-          </div>
-        </nav>
-      </div>
-
-      <main className="relative">
+      <main className="relative isolate overflow-x-clip">
         <LandingLines />
-        {/* hero: soft haze behind the product tour */}
-        <section className="landing-hero relative flex items-center justify-center pt-[4.5rem]">
-          <div className="w-full max-w-6xl mx-auto px-4 md:px-6 pt-16 pb-20 md:pt-24 md:pb-24 text-center relative z-10">
-            <div
-              className="flex items-center justify-center gap-1.5 mb-6 hero-stagger"
-              style={{ '--hero-index': 0 } as React.CSSProperties}
-            >
-              <span className="text-sm font-medium text-landing-caption">Built for</span>
-              <OwnerRezLogo imgClassName="h-5 brightness-0 dark:invert opacity-70 group-hover:opacity-100" />
-              <span className="text-sm font-medium text-landing-caption">hosts</span>
-            </div>
 
-            <h1
-              className="landing-serif text-5xl sm:text-6xl md:text-7xl font-semibold text-landing-fg mb-6 tracking-tight leading-[1.1] hero-stagger"
-              style={{ '--hero-index': 1 } as React.CSSProperties}
-            >
-              Know your real numbers.
-            </h1>
+        <section className={SITE_OPENING}>
+          <div className={cn(COLUMN, 'grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14', SITE_BAND)}>
+            <div>
+              <h1 className="text-5xl font-semibold leading-[1.05] tracking-tight text-balance text-foreground md:text-6xl">
+                Know your real numbers.
+              </h1>
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
+                Baileys turns your OwnerRez bookings into revenue, profit, and occupancy for every property.
+              </p>
+              <div className="mt-8">{callsToAction}</div>
+              <p className="mt-4 text-sm text-muted-foreground">From ${getTierMonthlyDollars(TIERS[0], false)} a month. Cancel anytime.</p>
 
-            <p
-              className="text-lg md:text-xl font-light text-landing-body-bright mb-10 max-w-2xl mx-auto leading-relaxed hero-stagger"
-              style={{ '--hero-index': 2 } as React.CSSProperties}
-            >
-              Revenue, profit, occupancy, and booking pace for every property, built from your OwnerRez data.
-            </p>
-
-            {!isAuthenticated && (
-              <div
-                className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-6 hero-stagger"
-                style={{ '--hero-index': 3 } as React.CSSProperties}
-              >
-                <Link
-                  to="/signup"
-                  className="whitespace-nowrap px-6 py-3 bg-primary text-primary-foreground rounded-md font-medium hover:opacity-90 transition-opacity flex items-center"
-                >
-                  Get started
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleTryDemo}
-                  disabled={demoLoading}
-                  className="whitespace-nowrap px-6 py-3 border border-landing-fg/20 text-landing-fg/80 rounded-md font-medium hover:bg-landing-fg/5 hover:border-landing-fg/30 transition-all text-sm disabled:opacity-50 cursor-pointer"
-                >
-                  {demoLoading ? 'Opening demo' : 'Try the demo'}
-                </button>
+              <div className="mt-10 max-w-xl border-t border-border pt-6">
+                <OwnerRezLogo className="-my-2 -ml-1.5" />
+                <p className="mt-3 text-muted-foreground">
+                  <a href={OWNERREZ_LISTING_URL} target="_blank" rel="noopener noreferrer" className={TEXT_LINK}>
+                    Official OwnerRez integration
+                  </a>
+                  , built by OwnerRez users.
+                </p>
               </div>
-            )}
-
-            <p className="text-sm text-landing-caption hero-stagger" style={{ '--hero-index': 4 } as React.CSSProperties}>
-              From ${getTierMonthlyDollars(TIERS[0], false)}/month. Cancel anytime.
-            </p>
-
-            <div
-              id="tour"
-              className="mt-14 md:mt-20 max-w-5xl mx-auto hero-stagger scroll-mt-20"
-              style={{ '--hero-index': 5 } as React.CSSProperties}
-            >
-              <ProductTour />
             </div>
+            <HeroPreview onOpen={openDemo} opening={openingDemo} hasAccount={hasAccount(state)} />
           </div>
         </section>
 
         <LandingStats />
 
-        <section id="how-it-works" className="landing-section-primary py-20 md:py-24">
-          <div className="max-w-5xl mx-auto px-4 md:px-6 grid gap-10 md:grid-cols-[1fr_1.4fr] md:gap-16">
-            <h2 className="landing-serif text-3xl md:text-4xl font-semibold text-landing-fg">Set up in a few minutes</h2>
-            <ol className="space-y-6">
+        <section id="tour" aria-labelledby="tour-heading" className="scroll-mt-16 border-b border-border">
+          <div className={cn(COLUMN, SITE_BAND)}>
+            <h2 id="tour-heading" className={cn(SITE_HEADING, 'mb-8')}>
+              What you can see
+            </h2>
+            <ProductTour />
+          </div>
+        </section>
+
+        <section aria-labelledby="setup-heading" className="border-b border-border bg-background">
+          <div className={cn(COLUMN, SITE_BAND, SITE_SPLIT)}>
+            <h2 id="setup-heading" className={SITE_HEADING}>
+              Set up in a few minutes
+            </h2>
+            <ol className="grid gap-8 md:grid-cols-3">
               {STEPS.map(({ title, body }, i) => (
-                <li key={title} className="grid grid-cols-[2rem_1fr] gap-x-3">
-                  <span className="text-sm font-medium text-landing-caption tabular-nums pt-0.5">{String(i + 1).padStart(2, '0')}</span>
-                  <div>
-                    <h3 className="font-semibold text-landing-fg">{title}</h3>
-                    <p className="mt-1 text-sm leading-relaxed text-landing-caption">{body}</p>
-                  </div>
+                <li key={title} className="border-t border-border pt-4">
+                  <h3 className="font-semibold text-foreground">
+                    {i + 1}. {title}
+                  </h3>
+                  <p className="mt-2 leading-relaxed text-muted-foreground">{body}</p>
                 </li>
               ))}
             </ol>
           </div>
         </section>
 
-        <section className="landing-section-secondary py-20 md:py-24">
-          <div className="max-w-3xl mx-auto px-4 md:px-6 text-center">
-            <blockquote className="landing-serif text-xl md:text-2xl text-landing-fg/80 leading-relaxed font-normal italic">
+        <section className={SITE_OPENING}>
+          <figure className={cn(COLUMN, SITE_BAND)}>
+            <blockquote className="max-w-4xl text-2xl font-medium leading-snug tracking-tight text-foreground md:text-3xl md:leading-snug">
               “OwnerRez is great at managing my properties and bookings. I needed a deeper analytics layer on top of it, so we built one.
               Now I check my numbers every morning.”
             </blockquote>
-            <p className="mt-6 text-sm text-landing-caption">Jerry, co-founder and Door County host</p>
+            <figcaption className="mt-6 text-muted-foreground">Jerry, co-creator and Door County host</figcaption>
+          </figure>
+        </section>
+
+        <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-16 bg-background">
+          <div className={cn(COLUMN, SITE_BAND)}>
+            <PricingTable />
+            <div className={cn('mt-14 md:mt-20', SITE_SPLIT)}>
+              <h2 className="text-2xl font-semibold tracking-tight text-foreground">Questions about billing</h2>
+              <div>
+                <QuestionList questions={BILLING_QUESTIONS} />
+                <p className="mt-6">
+                  <SiteLink to="/help" className={TEXT_LINK}>
+                    See all questions
+                  </SiteLink>
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
-        <section id="pricing" className="landing-section-primary py-20 md:py-24 scroll-mt-16">
-          <PricingTable />
-        </section>
-
-        <section className="landing-section-secondary py-20 md:py-24">
-          <div className="max-w-3xl mx-auto px-4 md:px-6 text-center">
-            <h2 className="landing-serif text-3xl md:text-4xl font-semibold text-landing-fg">See your own numbers</h2>
-            <p className="mt-3 text-landing-caption">Connect OwnerRez and your dashboards are ready after the first sync.</p>
-            {!isAuthenticated && (
-              <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center items-center">
-                <Link
-                  to="/signup"
-                  className="whitespace-nowrap inline-flex items-center px-6 py-3 bg-primary text-primary-foreground rounded-md font-medium hover:opacity-90 transition-opacity"
-                >
-                  Get started
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleTryDemo}
-                  disabled={demoLoading}
-                  className="whitespace-nowrap px-6 py-3 border border-landing-fg/20 text-landing-fg/80 rounded-md font-medium hover:bg-landing-fg/5 hover:border-landing-fg/30 transition-all disabled:opacity-50 cursor-pointer"
-                >
-                  {demoLoading ? 'Opening demo' : 'Try the demo'}
-                </button>
-              </div>
-            )}
+        <section aria-labelledby="start-heading" className={SITE_NAVY}>
+          <div className={cn(COLUMN, SITE_BAND)}>
+            <h2 id="start-heading" className={SITE_HEADING}>
+              See your own numbers
+            </h2>
+            <p className="mt-3 mb-8 max-w-xl text-lg text-balance text-muted-foreground">
+              Connect OwnerRez, and your dashboards are ready after the first import.
+            </p>
+            {callsToAction}
           </div>
         </section>
       </main>
 
-      <Footer />
+      <SiteFooter />
     </div>
   )
 }

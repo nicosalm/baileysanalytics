@@ -112,7 +112,7 @@ export const ProfitabilityChart: React.FC<ProfitabilityChartProps> = ({ data, on
 
   const colors = useMemo(
     () => ({
-      net: METRIC_COLORS.revenue,
+      net: METRIC_COLORS.profit,
       costs: CHART_INFRA.comparison,
       danger: resolveToken('--danger'),
     }),
@@ -191,7 +191,7 @@ export const ProfitabilityLegend: React.FC = () => (
   <ChartLegend
     className="mt-3"
     items={[
-      { label: 'Profit', color: METRIC_COLORS.revenue, shape: 'square' },
+      { label: 'Profit', color: METRIC_COLORS.profit, shape: 'square' },
       { label: 'Fees, taxes and expenses', color: CHART_INFRA.comparison, shape: 'square' },
     ]}
   />

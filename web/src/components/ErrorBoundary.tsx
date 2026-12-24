@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
+import { CARD, CARD_INSET, NOTICE_INSET } from '@/lib/layout'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { reportCaughtError } from '@/lib/error-tracking'
 
@@ -114,7 +116,7 @@ export class ErrorBoundary extends Component<Props, State> {
       if (level === 'page') {
         return (
           <div className="min-h-screen flex items-center justify-center bg-background">
-            <div className="max-w-md w-full bg-card shadow-lg rounded-lg p-8">
+            <div className={cn('w-full max-w-md rounded-lg bg-card shadow-lg', NOTICE_INSET)}>
               <div className="flex flex-col items-center text-center">
                 <AlertTriangle className="mb-4 size-6 text-danger" aria-hidden />
                 <h1 className="text-xl font-semibold text-foreground mb-2">Something went wrong</h1>
@@ -132,11 +134,11 @@ export class ErrorBoundary extends Component<Props, State> {
                 )}
                 <div className="flex gap-3">
                   <Button variant="secondary" onClick={() => (window.location.href = '/')}>
-                    <Home className="w-4 h-4" />
+                    <Home className="size-4" />
                     Go to dashboard
                   </Button>
                   <Button onClick={() => window.location.reload()}>
-                    <RefreshCw className="w-4 h-4" />
+                    <RefreshCw className="size-4" />
                     Refresh page
                   </Button>
                 </div>
@@ -148,7 +150,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
       if (level === 'section') {
         return (
-          <div className="bg-card rounded-lg shadow-sm border p-6">
+          <div className={cn(CARD, CARD_INSET)}>
             <div className="flex items-start gap-4">
               <AlertTriangle className="mt-1 size-5 shrink-0 text-warning" aria-hidden />
               <div className="flex-1">
@@ -173,7 +175,7 @@ export class ErrorBoundary extends Component<Props, State> {
       if (isolate) {
         return (
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-danger-subtle text-danger-fg rounded-md text-sm">
-            <AlertTriangle className="w-4 h-4" />
+            <AlertTriangle className="size-4" />
             <span>Failed to load</span>
             <Button
               variant="link"
@@ -189,7 +191,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="p-4 bg-danger-subtle border border-danger/30 rounded-lg">
           <div className="flex items-center gap-2 text-danger-fg">
-            <AlertTriangle className="w-5 h-5" />
+            <AlertTriangle className="size-5" />
             <span className="font-medium">Component error</span>
           </div>
           <p className="text-sm text-danger-fg mt-1">This component failed to render properly.</p>

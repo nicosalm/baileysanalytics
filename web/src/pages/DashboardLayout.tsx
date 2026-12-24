@@ -1,5 +1,7 @@
+import { APP_MAIN } from '@/lib/layout'
 import { useAuth } from '@/contexts/auth'
 import { cn } from '@/lib/utils'
+import { useCurrentInView } from '@/hooks/use-current-in-view'
 import { useDashboard } from '@/contexts/dashboard'
 import { useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Menu } from 'lucide-react'
@@ -108,9 +110,10 @@ const DashboardContent = () => {
 const DashboardNav = () => {
   const { activeTab } = useDashboard()
   const location = useLocation()
+  const tabRow = useCurrentInView<HTMLElement>(activeTab)
 
   return (
-    <nav className="flex items-stretch gap-1 overflow-x-auto scrollbar-hide" aria-label="Dashboards">
+    <nav ref={tabRow} className="flex items-stretch gap-1 overflow-x-auto scrollbar-hide" aria-label="Dashboards">
       {tabConfig.map(({ id, label }) => {
         const active = activeTab === id
         return (
@@ -202,18 +205,14 @@ export const DashboardLayout = () => {
           menu={
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
               <SheetTrigger asChild>
-                <button
-                  type="button"
-                  className="md:hidden p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors cursor-pointer"
-                  aria-label="Open menu"
-                >
-                  <Menu className="w-5 h-5" />
-                </button>
+                <Button variant="ghost" size="icon" className="text-muted-foreground md:hidden" aria-label="Open menu">
+                  <Menu className="size-5" aria-hidden />
+                </Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-80 overflow-y-auto p-0 gap-0 pt-10">
                 <SheetTitle className="sr-only">Menu</SheetTitle>
-                <div className="px-5 py-3">
-                  <p className="text-xs font-medium text-muted-foreground mb-1.5 px-2">Dashboards</p>
+                <div className="px-4 py-3">
+                  <p className="text-xs font-medium text-muted-foreground mb-1.5 px-2.5">Dashboards</p>
                   <nav className="flex flex-col gap-0.5" aria-label="Dashboard tabs">
                     {tabConfig.map(({ id, label }) => (
                       <button
@@ -221,8 +220,8 @@ export const DashboardLayout = () => {
                         key={id}
                         onClick={() => handleMobileTabClick(id)}
                         className={cn(
-                          'flex items-center gap-3 px-2 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer text-left',
-                          activeTab === id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+                          'flex items-center gap-3 px-2.5 py-2 rounded-md text-sm font-medium transition-colors cursor-pointer text-left',
+                          activeTab === id ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
                         )}
                       >
                         {label}
@@ -233,8 +232,8 @@ export const DashboardLayout = () => {
 
                 <div className="h-px bg-border" />
 
-                <div className="px-5 py-3">
-                  <p className="text-xs font-medium text-muted-foreground mb-1.5 px-2">Filters</p>
+                <div className="px-4 py-3">
+                  <p className="text-xs font-medium text-muted-foreground mb-1.5 px-2.5">Filters</p>
                   <MobileFilterControls />
                 </div>
               </SheetContent>
@@ -250,7 +249,7 @@ export const DashboardLayout = () => {
 
         <FilterBar />
 
-        <main className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 flex-1 w-full">
+        <main className={cn(APP_MAIN, 'min-h-dvh')}>
           <h1 className="sr-only">{tabLabel}</h1>
           <DashboardContent />
         </main>

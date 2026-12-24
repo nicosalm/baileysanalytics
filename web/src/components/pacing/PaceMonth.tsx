@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import { formatCurrency } from '@baileys/utils'
+import { CARD_X } from '@/lib/layout'
 import type { PacingMonthDetail, PacingMonthSummary } from '@/hooks/use-api'
 import { cn } from '@/lib/utils'
 import { PaceCurveChart } from './PaceCurveChart'
@@ -30,11 +31,16 @@ export function PaceMonth({ month, detail, open, onToggle }: PaceMonthProps) {
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={panelId}
-        className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 gap-y-2 px-5 py-3 text-left transition-colors hover:bg-muted/40 md:grid-cols-[6rem_minmax(0,1fr)_6rem_12rem_1rem]"
+        className={cn(
+          'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-4 gap-y-2 py-3 text-left transition-colors hover:bg-muted/40 md:grid-cols-[6rem_minmax(0,1fr)_6rem_12rem_1rem]',
+          CARD_X,
+        )}
       >
         <span className="text-sm font-medium">
           {month.label}
-          <span className="ml-2 font-normal text-muted-foreground tabular-nums md:hidden">{formatNights(current.bookedNights)}</span>
+          <span className="ml-2 whitespace-nowrap text-xs font-normal text-muted-foreground tabular-nums md:hidden">
+            {formatNights(current.bookedNights)}
+          </span>
         </span>
         <span className="relative order-last col-span-3 h-2 overflow-hidden rounded-full bg-muted md:order-none md:col-span-1" aria-hidden>
           <span className="absolute inset-y-0 left-0 bg-primary/25" style={{ width: toWidth(priorFinal.occupancy) }} />
@@ -48,7 +54,7 @@ export function PaceMonth({ month, detail, open, onToggle }: PaceMonthProps) {
       </button>
 
       {open && detail && (
-        <div id={panelId} className="space-y-5 px-5 pb-6 pt-2">
+        <div id={panelId} className={cn('space-y-5 pb-6 pt-2', CARD_X)}>
           <p className="text-sm text-muted-foreground">
             {formatNights(current.bookedNights)} booked of {month.totalAvailableNights.toLocaleString()} available
             {current.bookedNights > 0 && `, at ${formatCurrency(current.adr)} a night on average`}. Last year finished with{' '}

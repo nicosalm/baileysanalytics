@@ -1,11 +1,14 @@
 import { useMemo, useCallback } from 'react'
 import { formatCurrency, formatPercentage, sumBy } from '@baileys/utils'
+import { CARD_SPLIT } from '@/lib/layout'
+import { TopProperties } from '@/components/properties/TopProperties'
+import { compareStat } from '@/components/lead/compare'
+import { StatStrip } from '@/components/lead/StatStrip'
 import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import type { PropertyMetrics } from '@/types/api'
 import { useDashboard } from '@/contexts/dashboard'
 import { useDashboardBatch } from '@/hooks/use-api'
 import { useModal } from '@/contexts/modal'
-import { MetricCard } from '@/components/MetricCard'
 import { ChartWrapper } from '@/components/ChartWrapper'
 import { StateWrapper } from '@/components/StateWrapper'
 import { PropertyPerformanceScatter } from '@/components/charts/PropertyPerformanceScatter'
@@ -133,7 +136,6 @@ export const PropertiesDashboard = () => {
           loading={isLoading}
           error={error}
           empty={validProperties.length === 0 && !isLoading && !error}
-          loadingMessage="Loading property data..."
           emptyMessage="No properties"
           emptySubMessage="Properties will appear here once they're synced from your booking platform."
           onRetry={() => window.location.reload()}
@@ -153,120 +155,54 @@ export const PropertiesDashboard = () => {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-        <MetricCard
-          label="Revenue"
-          value={totalRevenue}
-          format="currency"
-          tooltip={METRIC_DEFINITIONS.revenue}
-          subValue={
-            comparisonMode !== 'none' && previousProperties && prevTotalRevenue > 0 ? (
-              <>
-                {comparisonLabel}: {formatCurrency(prevTotalRevenue)}
-              </>
-            ) : (
-              `${totalBookings} bookings`
-            )
-          }
-          trend={
-            comparisonMode !== 'none' && previousProperties && prevTotalRevenue > 0
-              ? {
-                  value: ((totalRevenue - prevTotalRevenue) / prevTotalRevenue) * 100,
-                  isPositive: totalRevenue > prevTotalRevenue,
-                }
-              : undefined
-          }
-          staggerIndex={0}
-        />
-        {profitability.length > 0 ? (
-          <MetricCard
-            label="Operating profit"
-            value={totalNetRevenue}
-            format="currency"
-            tooltip={METRIC_DEFINITIONS.operatingProfit}
-            subValue={totalRevenue > 0 ? `${formatPercentage((totalNetRevenue / totalRevenue) * 100, 1)} margin` : '0% margin'}
-            tone={totalNetRevenue < 0 ? 'negative' : undefined}
-            staggerIndex={1}
-          />
-        ) : (
-          <MetricCard
-            label="Revenue per available night"
-            value={avgRevPAN}
-            format="currency"
-            tooltip={METRIC_DEFINITIONS.revpan}
-            subValue={
-              comparisonMode !== 'none' && previousProperties && prevAvgRevPAN > 0 ? (
-                <>
-                  {comparisonLabel}: {formatCurrency(prevAvgRevPAN)}
-                </>
-              ) : undefined
-            }
-            trend={
-              comparisonMode !== 'none' && previousProperties && prevAvgRevPAN > 0
-                ? {
-                    value: ((avgRevPAN - prevAvgRevPAN) / prevAvgRevPAN) * 100,
-                    isPositive: avgRevPAN > prevAvgRevPAN,
-                  }
-                : undefined
-            }
-            staggerIndex={1}
-          />
-        )}
-        <MetricCard
-          label="Occupancy"
-          value={avgOccupancy * 100}
-          format="percent"
-          tooltip={METRIC_DEFINITIONS.propertyOccupancy}
-          subValue={
-            comparisonMode !== 'none' && previousProperties && prevAvgOccupancy > 0 ? (
-              <>
-                {comparisonLabel}: {formatPercentage(prevAvgOccupancy * 100, 1)}
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousProperties && prevAvgOccupancy > 0
-              ? {
-                  value: ((avgOccupancy - prevAvgOccupancy) / prevAvgOccupancy) * 100,
-                  isPositive: avgOccupancy > prevAvgOccupancy,
-                }
-              : undefined
-          }
-          staggerIndex={2}
-        />
-        <MetricCard
-          label={profitability.length > 0 ? 'Revenue per available night' : 'Bookings'}
-          value={profitability.length > 0 ? avgRevPAN : totalBookings}
-          format={profitability.length > 0 ? 'currency' : 'number'}
-          tooltip={profitability.length > 0 ? METRIC_DEFINITIONS.revpan : METRIC_DEFINITIONS.bookings}
-          subValue={
-            comparisonMode !== 'none' && previousProperties ? (
-              profitability.length > 0 && prevAvgRevPAN > 0 ? (
-                <>
-                  {comparisonLabel}: {formatCurrency(prevAvgRevPAN)}
-                </>
-              ) : prevTotalBookings > 0 ? (
-                <>
-                  {comparisonLabel}: {prevTotalBookings}
-                </>
-              ) : undefined
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousProperties
-              ? profitability.length > 0 && prevAvgRevPAN > 0
-                ? { value: ((avgRevPAN - prevAvgRevPAN) / prevAvgRevPAN) * 100, isPositive: avgRevPAN > prevAvgRevPAN }
-                : prevTotalBookings > 0
-                  ? {
-                      value: ((totalBookings - prevTotalBookings) / prevTotalBookings) * 100,
-                      isPositive: totalBookings > prevTotalBookings,
-                    }
-                  : undefined
-              : undefined
-          }
-          staggerIndex={3}
-        />
-      </div>
+      <TopProperties
+        properties={validProperties}
+        previous={comparisonMode !== 'none' ? previousProperties : null}
+        comparisonLabel={comparisonLabel}
+        onOpen={handleScatterClick}
+      />
+
+      <StatStrip
+        stats={[
+          {
+            label: 'Revenue',
+            value: formatCurrency(totalRevenue),
+            tooltip: METRIC_DEFINITIONS.revenue,
+            ...compareStat({ value: totalRevenue, previous: prevTotalRevenue, label: comparisonLabel, format: formatCurrency }),
+          },
+          profitability.length > 0
+            ? {
+                label: 'Operating profit',
+                value: formatCurrency(totalNetRevenue),
+                tooltip: METRIC_DEFINITIONS.operatingProfit,
+                isNegative: totalNetRevenue < 0,
+                note: `${formatPercentage(totalRevenue > 0 ? (totalNetRevenue / totalRevenue) * 100 : 0, 1)} margin`,
+              }
+            : {
+                label: 'Bookings',
+                value: totalBookings.toLocaleString(),
+                tooltip: METRIC_DEFINITIONS.bookings,
+                ...compareStat({ value: totalBookings, previous: prevTotalBookings, label: comparisonLabel, format: String }),
+              },
+          {
+            label: 'Occupancy',
+            value: formatPercentage(avgOccupancy * 100, 1),
+            tooltip: METRIC_DEFINITIONS.propertyOccupancy,
+            ...compareStat({
+              value: avgOccupancy,
+              previous: prevAvgOccupancy,
+              label: comparisonLabel,
+              format: (rate) => formatPercentage(rate * 100, 1),
+            }),
+          },
+          {
+            label: 'Revenue per available night',
+            value: formatCurrency(avgRevPAN),
+            tooltip: METRIC_DEFINITIONS.revpan,
+            ...compareStat({ value: avgRevPAN, previous: prevAvgRevPAN, label: comparisonLabel, format: formatCurrency }),
+          },
+        ]}
+      />
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-foreground">All properties</h2>
@@ -279,7 +215,7 @@ export const PropertiesDashboard = () => {
       </section>
 
       {/* Analysis Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className={CARD_SPLIT}>
         {/* Net Profitability */}
         <ChartWrapper
           className="h-full"

@@ -1,4 +1,7 @@
+import { Dot } from '@/components/Dot'
 import { useState } from 'react'
+import { CARD, CARD_HEADER, CARD_X } from '@/lib/layout'
+import { cn } from '@/lib/utils'
 import { usePacing } from '@/hooks/use-api'
 import { usePropertyIds, useTagIds } from '@/hooks/use-dashboard-utils'
 import { StateWrapper } from '@/components/StateWrapper'
@@ -15,8 +18,8 @@ export const PacingRunway = () => {
   const { active, quiet } = splitQuietMonths(months)
 
   return (
-    <section className="bg-card rounded-lg shadow-sm border border-border">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-5 py-4">
+    <section className={CARD}>
+      <div className={cn('flex flex-wrap items-start justify-between gap-x-6 gap-y-3', CARD_HEADER)}>
         <div>
           <h2 className="text-sm font-medium text-muted-foreground">Booking pace</h2>
           {ready && data && active.length > 0 && <PaceSentence months={months} windowLabel={data.window.label} />}
@@ -29,11 +32,11 @@ export const PacingRunway = () => {
         {ready && active.length > 0 && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-3 rounded-sm bg-primary" />
+              <Dot className="bg-primary" />
               Booked now
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-3 rounded-sm bg-primary/25" />
+              <Dot className="bg-primary/25" />
               Where last year finished
             </span>
           </div>
@@ -45,7 +48,6 @@ export const PacingRunway = () => {
           loading={isLoading}
           error={error}
           empty={!isLoading && !error}
-          loadingMessage="Loading booking pace"
           emptyMessage={months.length ? 'Not enough booking history yet' : 'No upcoming months to compare'}
           emptySubMessage={months.length ? 'This compares you with the same point last year, so it needs a year of bookings.' : undefined}
           minHeight={100}
@@ -67,7 +69,7 @@ export const PacingRunway = () => {
             />
           ))}
           {quiet.length > 0 && (
-            <li className="px-5 py-3 text-sm text-muted-foreground">
+            <li className={cn('py-3 text-sm text-muted-foreground', CARD_X)}>
               No bookings yet for {joinMonthNames(quiet)}. There were none at this time last year either.
             </li>
           )}

@@ -1,6 +1,7 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { useMemo } from 'react'
-import { MetricCard } from '@/components/MetricCard'
+import { StatStrip } from '@/components/lead/StatStrip'
 import { StateWrapper } from '@/components/StateWrapper'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { ChartWrapper } from '@/components/ChartWrapper'
@@ -25,7 +26,7 @@ const CashFlowChartTooltip = ({ active, payload, label }: Partial<TooltipContent
         {(rows.length ? rows : payload.slice(0, 1)).map((p) => (
           <div key={String(p.dataKey)} className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <span className="size-2.5 rounded-sm" style={{ backgroundColor: p.color }} aria-hidden />
+              <Dot color={p.color} />
               {p.name}
             </span>
             <span className="font-medium tabular-nums">{formatCurrency(p.value as number)}</span>
@@ -83,7 +84,6 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ data, loading, onPer
       <StateWrapper
         loading={loading}
         empty={!data && !loading}
-        loadingMessage="Loading cash flow data..."
         emptyMessage="No cash flow data"
         emptySubMessage="Choose dates to see your cash flow"
         minHeight={300}
@@ -95,31 +95,19 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ data, loading, onPer
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-        <MetricCard
-          label="Collected"
-          value={data.collected}
-          format="currency"
-          staggerIndex={0}
-          subValue={`${data.collectionRate.toFixed(1)}% of revenue`}
-          tooltip={METRIC_DEFINITIONS.collected}
-        />
-        <MetricCard label="Pending" value={data.pending} format="currency" staggerIndex={1} tooltip={METRIC_DEFINITIONS.pending} />
-        <MetricCard
-          label="Next 30 days"
-          value={data.upcoming.next30Days}
-          format="currency"
-          staggerIndex={2}
-          tooltip={METRIC_DEFINITIONS.pipeline30}
-        />
-        <MetricCard
-          label="Next 90 days"
-          value={data.upcoming.next90Days}
-          format="currency"
-          staggerIndex={3}
-          tooltip={METRIC_DEFINITIONS.pipeline90}
-        />
-      </div>
+      <StatStrip
+        stats={[
+          {
+            label: 'Collected',
+            value: formatCurrency(data.collected),
+            tooltip: METRIC_DEFINITIONS.collected,
+            note: `${data.collectionRate.toFixed(0)}% of revenue`,
+          },
+          { label: 'Pending', value: formatCurrency(data.pending), tooltip: METRIC_DEFINITIONS.pending },
+          { label: 'Next 30 days', value: formatCurrency(data.upcoming.next30Days), tooltip: METRIC_DEFINITIONS.pipeline30 },
+          { label: 'Next 90 days', value: formatCurrency(data.upcoming.next90Days), tooltip: METRIC_DEFINITIONS.pipeline90 },
+        ]}
+      />
 
       <ChartWrapper
         responsive={false}

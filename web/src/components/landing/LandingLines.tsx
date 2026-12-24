@@ -9,6 +9,10 @@ const STEP = 6
 // text farther than this from the curve can't touch the lines, so it gets no hole in the mask
 const REACH = 80
 const TOP_FADE = 240
+// an opaque card covers the lines, and its text may change often, so neither needs measuring
+const SKIPPED = '[data-lines-skip]'
+// over these grounds the lines take their dark theme tints
+const NAVY = '.on-harbor'
 
 function offsetPath(points: Point[], distance: number): string {
   return points
@@ -27,7 +31,7 @@ function offsetPath(points: Point[], distance: number): string {
 // with curvature everywhere and no flat runs
 const SWINGS = 1.42
 const AMPLITUDE = 0.47
-const PHASE = 0.62 * Math.PI
+const PHASE = 0.16 * Math.PI
 
 function route(width: number, height: number): Point[] {
   const wavelength = height / SWINGS
@@ -49,13 +53,14 @@ function textBoxes(root: HTMLElement, origin: DOMRect, points: Point[]): Box[] {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const range = document.createRange()
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (!node.textContent?.trim()) continue
+    if (!node.textContent?.trim() || node.parentElement?.closest(SKIPPED)) continue
     range.selectNodeContents(node)
     for (const r of range.getClientRects()) {
       if (r.width && r.height) boxes.push(boxOf(r, origin))
     }
   }
   for (const el of root.querySelectorAll('a, button')) {
+    if (el.closest(SKIPPED)) continue
     const r = el.getBoundingClientRect()
     if (r.width && r.height) boxes.push(boxOf(r, origin))
   }
@@ -65,9 +70,20 @@ function textBoxes(root: HTMLElement, origin: DOMRect, points: Point[]): Box[] {
 interface Layout {
   width: number
   height: number
-  route: Point[]
+  paths: string[]
   holes: Box[]
+  navy: Box[]
 }
+
+const boxPath = ({ x, y, w, h }: Box) => `M${x} ${y}h${w}v${h}h${-w}Z`
+
+const Strands = ({ paths, clip, className }: { paths: string[]; clip: string; className?: string }) => (
+  <g clipPath={`url(#${clip})`} className={className}>
+    {COLORS.map((color, i) => (
+      <path key={color} d={paths[i]} stroke={color} />
+    ))}
+  </g>
+)
 
 export function LandingLines() {
   const ref = useRef<SVGSVGElement>(null)
@@ -81,18 +97,27 @@ export function LandingLines() {
       if (!ref.current || getComputedStyle(ref.current).display === 'none') return
       const origin = root.getBoundingClientRect()
       const points = route(origin.width, origin.height)
-      setLayout({ width: origin.width, height: origin.height, route: points, holes: textBoxes(root, origin, points) })
+      setLayout({
+        width: origin.width,
+        height: origin.height,
+        paths: COLORS.map((_, i) => offsetPath(points, (i - 1) * SPACING)),
+        holes: textBoxes(root, origin, points),
+        navy: Array.from(root.querySelectorAll(NAVY), (el) => boxOf(el.getBoundingClientRect(), origin)),
+      })
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(measure)
     }
     measure()
-    // text can move without the page changing size: the serif font swapping in, the hero fading up,
-    // or the tour caption changing, so those also trigger a measure
+    // text can move without the page changing size: the font swapping in or the totals
+    // loading, so those also trigger a measure
     const resizes = new ResizeObserver(schedule)
     resizes.observe(root)
-    const edits = new MutationObserver(schedule)
+    const edits = new MutationObserver((changes) => {
+      const moved = changes.some(({ target }) => !(target instanceof Element ? target : target.parentElement)?.closest(SKIPPED))
+      if (moved) schedule()
+    })
     edits.observe(root, { childList: true, characterData: true, subtree: true })
     document.fonts.ready.then(schedule)
     const entrances = document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity)
@@ -131,11 +156,18 @@ export function LandingLines() {
                 ))}
               </g>
             </mask>
+            <clipPath id="landing-lines-navy">
+              {layout.navy.map((b) => (
+                <rect key={b.y} x={b.x} y={b.y} width={b.w} height={b.h} />
+              ))}
+            </clipPath>
+            <clipPath id="landing-lines-page">
+              <path clipRule="evenodd" d={[{ x: 0, y: 0, w: layout.width, h: layout.height }, ...layout.navy].map(boxPath).join('')} />
+            </clipPath>
           </defs>
           <g mask="url(#landing-lines-mask)" fill="none" strokeWidth={1.5} strokeLinecap="round">
-            {COLORS.map((color, i) => (
-              <path key={color} d={offsetPath(layout.route, (i - 1) * SPACING)} stroke={color} />
-            ))}
+            <Strands paths={layout.paths} clip="landing-lines-page" />
+            <Strands paths={layout.paths} clip="landing-lines-navy" className="dark" />
           </g>
         </>
       )}

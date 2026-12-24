@@ -1,4 +1,7 @@
+import { Dot } from '@/components/Dot'
 import { useCallback } from 'react'
+import { cn } from '@/lib/utils'
+import { CARD, CARD_HEADER } from '@/lib/layout'
 import { useDashboardBatch } from '@/hooks/use-api'
 import { usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import { formatCurrency, formatDateDisplay } from '@baileys/utils'
@@ -58,7 +61,6 @@ export const CancelledGuestsTab = () => {
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        loadingMessage="Loading cancellations..."
         emptyMessage="No cancellations"
         onRetry={() => window.location.reload()}
         minHeight={300}
@@ -70,8 +72,8 @@ export const CancelledGuestsTab = () => {
   }
 
   return (
-    <div className="bg-card rounded-lg shadow-sm border border-border">
-      <div className="p-4 border-b border-border">
+    <div className={CARD}>
+      <div className={cn('border-b border-border', CARD_HEADER)}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-semibold">Cancellations ({data.bookings?.length || 0})</h2>
@@ -120,7 +122,7 @@ export const CancelledGuestsTab = () => {
             width: 120,
             render: (b: CancelledBooking) => (
               <span className="inline-flex items-center gap-1.5 text-sm">
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: getPlatformColor(b.platform) }} />
+                <Dot color={getPlatformColor(b.platform)} />
                 {b.platform}
               </span>
             ),

@@ -1,3 +1,6 @@
+import { Dot } from '@/components/Dot'
+import { cn } from '@/lib/utils'
+import { CARD, CARD_HEADER } from '@/lib/layout'
 import { useDashboardBatch } from '@/hooks/use-api'
 import { useErrorToast } from '@/hooks/use-dashboard-utils'
 import { formatDateDisplay } from '@baileys/utils'
@@ -51,7 +54,6 @@ export const InquiriesTab = () => {
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        loadingMessage="Loading inquiries..."
         emptyMessage="No inquiries found"
         emptySubMessage="Inquiries will appear after they sync from OwnerRez"
         onRetry={() => window.location.reload()}
@@ -67,8 +69,8 @@ export const InquiriesTab = () => {
 
   return (
     <TooltipProvider>
-      <div className="bg-card rounded-lg shadow-sm border border-border">
-        <div className="p-4 border-b border-border flex items-center justify-between">
+      <div className={CARD}>
+        <div className={cn('border-b border-border flex items-center justify-between', CARD_HEADER)}>
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-semibold">Inquiries ({inquiries.length})</h2>
           </div>
@@ -134,7 +136,7 @@ export const InquiriesTab = () => {
                   const platform = getInquiryPlatform(inq.listingSite, inq.source)
                   return (
                     <span className="inline-flex items-center gap-1.5 text-sm">
-                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: getPlatformColor(platform) }} />
+                      <Dot color={getPlatformColor(platform)} />
                       {platform}
                     </span>
                   )
@@ -182,7 +184,7 @@ export const InquiriesTab = () => {
                       className="text-muted-foreground hover:text-primary transition-colors"
                       title="Open in OwnerRez"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <ExternalLink className="size-3.5" />
                     </a>
                   ) : null,
               },

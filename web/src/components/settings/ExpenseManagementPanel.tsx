@@ -1,3 +1,4 @@
+import { Dot } from '@/components/Dot'
 import { useState, useEffect, useMemo } from 'react'
 import { useModal } from '@/contexts/modal'
 import { useProperties, useOperatingExpenses, useExpenseTemplates, saveExpenseTemplates } from '@/hooks/use-api'
@@ -141,7 +142,11 @@ const TemplateGrid = ({ properties }: TemplateGridProps) => {
                   <td className={cn(tableStyles.td, 'pl-4 sm:pl-6 font-medium whitespace-nowrap')}>
                     <span className="flex items-center gap-2">
                       {property.name}
-                      {isDirty && <span className="size-1.5 rounded-full bg-warning" title="Unsaved" />}
+                      {isDirty && (
+                        <span title="Unsaved">
+                          <Dot className="bg-warning" />
+                        </span>
+                      )}
                     </span>
                   </td>
                   {EXPENSE_CATEGORIES.map(({ value, label }) => (
@@ -184,7 +189,7 @@ const TemplateGrid = ({ properties }: TemplateGridProps) => {
             Discard
           </Button>
         )}
-        <Button size="sm" onClick={handleSave} disabled={dirtyIds.length === 0} loading={isSaving} loadingText="Saving...">
+        <Button size="sm" onClick={handleSave} disabled={dirtyIds.length === 0} loading={isSaving} loadingText="Saving">
           Save
         </Button>
       </div>

@@ -206,7 +206,6 @@ export const FinancialDashboard = () => {
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        loadingMessage="Loading financial data..."
         emptyMessage="No financial data"
         onRetry={() => window.location.reload()}
         minHeight={400}

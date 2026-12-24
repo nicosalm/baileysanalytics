@@ -1,15 +1,21 @@
-import { useMemo, useCallback, useState } from 'react'
-import { usePeriodDetail } from '@/hooks/use-api'
-import { formatCurrency, formatPercentage, formatDateDisplay } from '@baileys/utils'
-import { Calendar, DollarSign, Home, TrendingUp, ExternalLink } from 'lucide-react'
-import { format, parseISO, addDays, startOfMonth, endOfMonth } from 'date-fns'
+import { useCallback, useMemo } from 'react'
+import { formatCurrency, formatPercentage } from '@baileys/utils'
+import { addDays, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
+import { ResultShare } from '@/components/lead/ResultPanel'
+import { StatStrip } from '@/components/lead/StatStrip'
+import { RecordDialog } from '@/components/RecordDialog'
+import { OwnerRezLink } from '@/components/OwnerRezLink'
 import { StateWrapper } from '@/components/StateWrapper'
-import { Modal } from '@/components/Modal'
-import { useModal } from '@/contexts/modal'
+import { type Column, DataTable } from '@/components/tables/DataTable'
 import { useDashboard } from '@/contexts/dashboard'
-import { Pagination } from '@/components/Pagination'
+import { useModal } from '@/contexts/modal'
+import { usePeriodDetail } from '@/hooks/use-api'
+import { CARD_FLAT, CARD_HEADER, CARD_INSET } from '@/lib/layout'
+import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
+import { cn } from '@/lib/utils'
+import { formatStay } from '@/utils/formatters'
 
-const MODAL_PAGE_SIZE = 10
+const PAGE_SIZE = 8
 
 interface PeriodProperty {
   propertyId: string
@@ -31,6 +37,38 @@ interface PeriodBooking {
   ownerrezBookingId?: string
 }
 
+const BOOKING_COLUMNS: Column<PeriodBooking>[] = [
+  {
+    key: 'guestName',
+    header: 'Guest',
+    render: (booking) => (
+      <>
+        <span className="block font-medium">{booking.guestName}</span>
+        <span className="block text-xs text-muted-foreground">{booking.propertyName}</span>
+        <span className="block text-xs text-muted-foreground sm:hidden">{formatStay(booking.arrival, booking.departure)}</span>
+      </>
+    ),
+  },
+  {
+    key: 'arrival',
+    header: 'Dates',
+    hideOnPhone: true,
+    render: (booking) => <span className="whitespace-nowrap">{formatStay(booking.arrival, booking.departure)}</span>,
+  },
+  {
+    key: 'totalAmount',
+    header: 'Amount',
+    align: 'right',
+    render: (booking) => <span className="font-medium tabular-nums">{formatCurrency(booking.totalAmount)}</span>,
+  },
+  {
+    key: 'ownerrezBookingId',
+    header: 'OwnerRez',
+    align: 'right',
+    render: (booking) => booking.ownerrezBookingId && <OwnerRezLink record="bookings" id={booking.ownerrezBookingId} />,
+  },
+]
+
 interface PeriodDetailModalProps {
   month: string
   year: string
@@ -42,7 +80,6 @@ interface PeriodDetailModalProps {
 export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetailModalProps) => {
   const { closeModal, openModal } = useModal()
   const { filters } = useDashboard()
-  const [bookingsPage, setBookingsPage] = useState(1)
 
   // memoized date calculations — clamp to dashboard date range so modal matches chart
   const { displayName, dateRangeStart, dateRangeEnd } = useMemo(() => {
@@ -99,184 +136,103 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
     filters.selectedTags.map((t) => t.id),
   )
 
-  const subtitle = error ? 'Unable to load details' : undefined
+  // expenses are entered by month, so a day or a week leaves them out instead of carrying a whole month's
+  const isPartOfMonth = granularity === 'daily' || granularity === 'weekly'
+  const operatingExpenses = isPartOfMonth ? 0 : (data?.costs?.operatingExpenses ?? 0)
+  const revenueKept = (data?.costs?.netRevenue ?? 0) + (isPartOfMonth ? (data?.costs?.operatingExpenses ?? 0) : 0)
 
   return (
-    <Modal isOpen={true} onClose={closeModal} title={displayName} subtitle={subtitle} size="lg">
+    <RecordDialog
+      onClose={closeModal}
+      title={displayName}
+      lead={
+        data?.metrics && (
+          <StatStrip
+            isBare
+            stats={[
+              { label: 'Revenue', value: formatCurrency(data.metrics.revenue || 0), tooltip: METRIC_DEFINITIONS.revenue },
+              { label: 'Bookings', value: (data.metrics.bookings || 0).toLocaleString(), tooltip: METRIC_DEFINITIONS.bookings },
+              {
+                label: 'Occupancy',
+                value: formatPercentage((data.metrics.occupancyRate || 0) * 100, 1),
+                tooltip: METRIC_DEFINITIONS.occupancy,
+              },
+              { label: 'Average nightly rate', value: formatCurrency(data.metrics.avgNightlyRate || 0), tooltip: METRIC_DEFINITIONS.adr },
+            ]}
+          />
+        )
+      }
+    >
       <StateWrapper
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        loadingMessage="Loading period details..."
         errorMessage="Failed to load period details"
         emptyMessage="No data for these dates"
         minHeight={400}
       >
-        <div className="space-y-6">
-          {/* Info Banner */}
-
-          {/* Key Metrics */}
-          {data?.metrics && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-card p-4 rounded-lg border">
-                <div className="flex items-center text-sm text-muted-foreground mb-1">
-                  <DollarSign className="w-4 h-4 mr-1" />
-                  Revenue
-                </div>
-                <div className="text-2xl font-bold">{formatCurrency(data?.metrics?.revenue || 0)}</div>
-              </div>
-              <div className="bg-card p-4 rounded-lg border">
-                <div className="flex items-center text-sm text-muted-foreground mb-1">
-                  <Calendar className="w-4 h-4 mr-1" />
-                  Bookings
-                </div>
-                <div className="text-2xl font-bold">{data?.metrics?.bookings || 0}</div>
-              </div>
-              <div className="bg-card p-4 rounded-lg border">
-                <div className="flex items-center text-sm text-muted-foreground mb-1">
-                  <Home className="w-4 h-4 mr-1" />
-                  Occupancy
-                </div>
-                <div className="text-2xl font-bold">{formatPercentage((data?.metrics?.occupancyRate || 0) * 100, 1)}</div>
-              </div>
-              <div className="bg-card p-4 rounded-lg border">
-                <div className="flex items-center text-sm text-muted-foreground mb-1">
-                  <TrendingUp className="w-4 h-4 mr-1" />
-                  Average nightly rate
-                </div>
-                <div className="text-2xl font-bold">{formatCurrency(data?.metrics?.avgNightlyRate || 0)}</div>
-              </div>
+        <div className="space-y-4">
+          {data?.costs && data.metrics.revenue > 0 && (
+            <div className={cn(CARD_FLAT, CARD_INSET)}>
+              <ResultShare
+                result={{
+                  revenue: data.metrics.revenue,
+                  platformFees: data.costs.platformFees,
+                  taxes: data.costs.taxes,
+                  operatingExpenses,
+                  netRevenue: revenueKept,
+                  operatingProfit: revenueKept,
+                }}
+              />
             </div>
           )}
 
-          {/* Financial Summary */}
-          {data?.costs && (data.costs.platformFees > 0 || data.costs.taxes > 0 || data.costs.operatingExpenses > 0) && (
-            <div className="bg-card rounded-lg border p-4">
-              <h3 className="font-semibold mb-3">Costs</h3>
-              <div className="space-y-2">
-                {data.costs.platformFees > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Platform fees (estimate)</span>
-                    <span className="font-medium tabular-nums">-{formatCurrency(data.costs.platformFees)}</span>
-                  </div>
-                )}
-                {data.costs.taxes > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Taxes</span>
-                    <span className="font-medium tabular-nums">-{formatCurrency(data.costs.taxes)}</span>
-                  </div>
-                )}
-                {data.costs.operatingExpenses > 0 && (
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Operating expenses</span>
-                    <span className="font-medium tabular-nums">-{formatCurrency(data.costs.operatingExpenses)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between pt-2 border-t font-semibold">
-                  <span>{data.costs.operatingExpenses > 0 ? 'Operating profit' : 'Net revenue'}</span>
-                  <span className={`tabular-nums ${data.costs.netRevenue < 0 ? 'text-danger-fg' : ''}`}>
-                    {formatCurrency(data.costs.netRevenue)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Top Properties */}
-          <div className="bg-card rounded-lg border">
-            <div className="p-4 border-b">
-              <h3 className="font-semibold">
-                Top Properties This {granularity === 'daily' ? 'Day' : granularity === 'weekly' ? 'Week' : 'Month'}
-              </h3>
+          <div className={CARD_FLAT}>
+            <div className={cn('border-b', CARD_HEADER)}>
+              <h3 className="font-semibold">Top properties</h3>
             </div>
             <div className="divide-y">
               {data?.topProperties?.slice(0, 5).map((property: PeriodProperty) => (
-                <div
+                <button
                   key={property.propertyId}
-                  className="p-4 hover:bg-muted/40 cursor-pointer flex justify-between items-center"
+                  type="button"
                   onClick={() => handlePropertyClick(property.propertyId, property.propertyName)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between gap-4 text-left outline-none hover:bg-muted/40 focus-visible:bg-muted/40',
+                    CARD_HEADER,
+                  )}
                 >
                   <div>
                     <div className="font-medium">{property.propertyName}</div>
                     <div className="text-sm text-muted-foreground">
-                      {property.bookings} bookings • {formatPercentage(property.occupancyRate * 100, 1)} occupancy
+                      {property.bookings} {property.bookings === 1 ? 'booking' : 'bookings'},{' '}
+                      {formatPercentage(property.occupancyRate * 100, 1)} occupancy
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="font-semibold text-foreground">{formatCurrency(property.revenue)}</div>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
 
-          {/* Bookings List */}
-          <div className="bg-card rounded-lg border">
-            <div className="p-4 border-b">
+          <div className={cn(CARD_FLAT, 'overflow-hidden')}>
+            <div className={cn('border-b border-border', CARD_HEADER)}>
               <h3 className="font-semibold">Bookings</h3>
             </div>
-            <div>
-              <table className="w-full">
-                <thead className="bg-muted/50">
-                  <tr>
-                    <th className="text-left p-4 text-sm font-medium text-foreground">Guest</th>
-                    <th className="text-left p-4 text-sm font-medium text-foreground">Property</th>
-                    <th className="text-left p-4 text-sm font-medium text-foreground">Dates</th>
-                    <th className="text-left p-4 text-sm font-medium text-foreground">Amount</th>
-                    <th className="text-left p-4 text-sm font-medium text-foreground w-10"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data?.bookings
-                    ?.slice((bookingsPage - 1) * MODAL_PAGE_SIZE, bookingsPage * MODAL_PAGE_SIZE)
-                    .map((booking: PeriodBooking) => (
-                      <tr key={booking.id} className="border-t hover:bg-muted/40">
-                        <td
-                          className="p-4 cursor-pointer"
-                          onClick={() => booking.guestId && handleGuestClick(booking.guestId, booking.guestName)}
-                        >
-                          <div className="font-medium text-primary hover:underline">{booking.guestName}</div>
-                        </td>
-                        <td className="p-4 cursor-pointer" onClick={() => handlePropertyClick(booking.propertyId, booking.propertyName)}>
-                          <div className="text-primary hover:underline">{booking.propertyName}</div>
-                        </td>
-                        <td className="p-4 text-sm">
-                          {formatDateDisplay(booking.arrival)} - {formatDateDisplay(booking.departure)}
-                        </td>
-                        <td className="p-4 font-medium">{formatCurrency(booking.totalAmount)}</td>
-                        <td className="p-4">
-                          {booking.ownerrezBookingId && (
-                            <a
-                              href={`https://app.ownerrez.com/bookings/${booking.ownerrezBookingId}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-muted-foreground hover:text-primary transition-colors"
-                              title="Open in OwnerRez"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-              {data?.bookings && (
-                <div className="px-4 pb-3">
-                  <Pagination
-                    currentPage={bookingsPage}
-                    totalPages={Math.ceil(data.bookings.length / MODAL_PAGE_SIZE)}
-                    totalItems={data.bookings.length}
-                    pageSize={MODAL_PAGE_SIZE}
-                    onPageChange={setBookingsPage}
-                  />
-                </div>
-              )}
-            </div>
+            <DataTable
+              bare
+              data={data?.bookings ?? []}
+              columns={BOOKING_COLUMNS}
+              getRowId={(booking) => booking.id}
+              pageSize={PAGE_SIZE}
+              emptyMessage="No bookings in these dates"
+              onRowClick={(booking) => booking.guestId && handleGuestClick(booking.guestId, booking.guestName)}
+            />
           </div>
         </div>
       </StateWrapper>
-    </Modal>
+    </RecordDialog>
   )
 }

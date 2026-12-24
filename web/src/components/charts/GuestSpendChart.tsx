@@ -1,23 +1,13 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { useState, useCallback, useMemo } from 'react'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Label } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
 import { ChartWrapper } from '@/components/ChartWrapper'
+import { splitGuestSpend, type GuestSpendInput } from './guest-spend'
 import { getChartColor, getChargeColor, type ChargeKind, resolveToken } from '@/lib/theme'
 import { formatCurrency, formatCompactCurrency } from '@baileys/utils'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-
-interface ChannelCharges {
-  taxes: number
-  fees: number
-  discounts: number
-  cleaningAndLinens: number
-  petFees: number
-  creditCardFees: number
-  otherSurcharges: number
-  grossRevenue: number
-  guestFees: number
-}
 
 interface GuestSpendChartProps {
   actions?: React.ReactNode
@@ -25,18 +15,10 @@ interface GuestSpendChartProps {
   children?: React.ReactNode
   grossRevenue: number
   guestFees: number
-  chargeComposition: {
-    taxes: number
-    fees: number
-    discounts: number
-    cleaningAndLinens: number
-    petFees: number
-    creditCardFees: number
-    otherSurcharges: number
-  }
+  chargeComposition: Omit<GuestSpendInput, 'grossRevenue' | 'guestFees'>
   byChannel?: {
-    direct: ChannelCharges
-    ota: ChannelCharges
+    direct: GuestSpendInput
+    ota: GuestSpendInput
   }
 }
 
@@ -49,8 +31,7 @@ const SEGMENT_KINDS: Record<string, ChargeKind> = {
   'Pet fees': 'pet',
   'Credit card fees': 'credit_card',
   'Platform fees': 'host_fee',
-  'Guest fees': 'guest_fee',
-  Discounts: 'discount',
+  'Guest fees (estimate)': 'guest_fee',
   Other: 'other',
 }
 
@@ -95,43 +76,13 @@ export const GuestSpendChart: React.FC<GuestSpendChartProps> = ({
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [channel, setChannel] = useState<ChannelFilter>('all')
 
-  const { chartData, totalSpend } = useMemo(() => {
-    let comp: typeof chargeComposition
-    let gross: number
-    let guest: number
-
-    if (channel === 'all' || !byChannel) {
-      comp = chargeComposition
-      gross = grossRevenue
-      guest = guestFees
-    } else {
-      const ch = byChannel[channel]
-      comp = ch
-      gross = ch.grossRevenue
-      guest = ch.guestFees
-    }
-
-    const { taxes, fees, discounts, cleaningAndLinens, petFees, creditCardFees, otherSurcharges } = comp
-
-    const baseRent = gross - taxes - cleaningAndLinens - petFees - creditCardFees - otherSurcharges - fees + discounts
-    const total = gross + guest
-
-    const segments = [
-      { name: 'Rent', value: Math.max(0, baseRent) },
-      { name: 'Taxes', value: taxes },
-      { name: 'Cleaning and linens', value: cleaningAndLinens },
-      { name: 'Pet fees', value: petFees },
-      { name: 'Credit card fees', value: creditCardFees },
-      { name: 'Platform fees', value: fees },
-      { name: 'Guest fees', value: guest },
-      { name: 'Other', value: otherSurcharges },
-      { name: 'Discounts', value: discounts },
-    ]
-      .filter((s) => s.value > 0)
-      .sort((a, b) => b.value - a.value)
-      .map((s) => ({ ...s, percentage: total > 0 ? (s.value / total) * 100 : 0 }))
-
-    return { chartData: segments, totalSpend: total }
+  const {
+    segments: chartData,
+    discount,
+    total: totalSpend,
+  } = useMemo(() => {
+    const source = channel === 'all' || !byChannel ? { ...chargeComposition, grossRevenue, guestFees } : byChannel[channel]
+    return splitGuestSpend(source)
   }, [grossRevenue, guestFees, chargeComposition, byChannel, channel])
 
   const handleMouseEnter = useCallback((_: unknown, index: number) => {
@@ -211,11 +162,17 @@ export const GuestSpendChart: React.FC<GuestSpendChartProps> = ({
         <ul className="space-y-2.5 text-sm">
           {chartData.map((entry, index) => (
             <li key={entry.name} className="flex items-center gap-2">
-              <span className="h-2.5 w-3 shrink-0 rounded-sm" style={{ backgroundColor: segmentColor(entry.name, index) }} aria-hidden />
+              <Dot color={segmentColor(entry.name, index)} />
               <span className="mr-auto text-muted-foreground">{entry.name}</span>
               <span className="font-medium tabular-nums">{formatCurrency(entry.value)}</span>
             </li>
           ))}
+          {discount > 0 && (
+            <li className="flex items-center gap-2 pl-5">
+              <span className="mr-auto text-muted-foreground">Discounts</span>
+              <span className="font-medium tabular-nums">{formatCurrency(-discount)}</span>
+            </li>
+          )}
         </ul>
       </div>
       {children}

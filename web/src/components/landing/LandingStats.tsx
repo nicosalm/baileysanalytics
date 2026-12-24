@@ -1,5 +1,7 @@
 import useSWR from 'swr'
 import { api } from '@/lib/api'
+import { SITE_BAND_SMALL, SITE_COLUMN, SITE_NAVY } from '@/lib/site'
+import { cn } from '@/lib/utils'
 
 // already rounded down by the API
 interface LandingTotals {
@@ -17,25 +19,28 @@ const fetchTotals = async () => {
   return result.data
 }
 
-export function LandingStats() {
-  const { data } = useSWR('landing-totals', fetchTotals, { revalidateOnFocus: false, shouldRetryOnError: false })
-  // no totals is better than wrong ones
-  if (!data?.revenue) return null
+const STATS: { label: string; format: (totals: LandingTotals) => string }[] = [
+  { label: 'in booking revenue', format: ({ revenue }) => `$${revenue / MILLION}M+` },
+  { label: 'reservations', format: ({ reservations }) => `${reservations.toLocaleString()}+` },
+  { label: 'nights', format: ({ nights }) => `${nights.toLocaleString()}+` },
+  { label: 'properties', format: ({ properties }) => `${properties}+` },
+]
 
-  const stats = [
-    { value: `$${data.revenue / MILLION}M+`, label: 'in booking revenue' },
-    { value: `${data.reservations.toLocaleString()}+`, label: 'reservations' },
-    { value: `${data.nights.toLocaleString()}+`, label: 'nights' },
-    { value: `${data.properties}+`, label: 'properties' },
-  ]
+export function LandingStats() {
+  const { data, error } = useSWR('landing-totals', fetchTotals, { revalidateOnFocus: false, shouldRetryOnError: false })
+  // no totals is better than wrong ones
+  if (error || (data && !data.revenue)) return null
 
   return (
-    <section className="landing-section-primary border-y border-landing-fg/5">
-      <dl className="max-w-5xl mx-auto px-4 md:px-6 py-10 grid grid-cols-2 md:grid-cols-4 gap-y-8 md:divide-x md:divide-landing-fg/10">
-        {stats.map(({ value, label }) => (
-          <div key={label} className="flex flex-col-reverse text-center px-4">
-            <dt className="mt-1 text-sm text-landing-caption">{label}</dt>
-            <dd className="landing-serif text-3xl md:text-4xl font-semibold text-landing-fg tabular-nums">{value}</dd>
+    <section aria-label="Totals from the hosts who use Baileys" className={SITE_NAVY}>
+      <dl className={cn(SITE_COLUMN, SITE_BAND_SMALL, 'relative z-[2] grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4')}>
+        {STATS.map(({ label, format }) => (
+          <div key={label} className="flex flex-col-reverse justify-end">
+            <dt className="mt-1 text-sm text-muted-foreground">{label}</dt>
+            {/* the space is held while the totals load, so nothing below moves */}
+            <dd className="text-3xl font-semibold tracking-tight tabular-nums text-foreground md:text-4xl">
+              {data ? format(data) : '\u00a0'}
+            </dd>
           </div>
         ))}
       </dl>

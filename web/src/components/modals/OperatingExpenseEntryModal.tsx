@@ -4,11 +4,14 @@ import { useModal } from '@/contexts/modal'
 import { useToast } from '@/contexts/toast'
 import { useOperatingExpenses, saveOperatingExpensesBulk } from '@/hooks/use-api'
 import { Plus, X, DollarSign } from 'lucide-react'
-import { formatCurrency, format } from '@baileys/utils'
+import { formatCurrency, format, parseDate } from '@baileys/utils'
+import { cn } from '@/lib/utils'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+
+const FORM_ID = 'operating-expenses'
 
 interface OperatingExpenseEntryModalProps {
   propertyId: string
@@ -141,14 +144,25 @@ export const OperatingExpenseEntryModal = ({
       isOpen={true}
       onClose={closeModal}
       title="Operating expenses"
-      subtitle={`${propertyName} - ${format(new Date(`${month}-01`), 'MMMM yyyy')}`}
-      size="lg"
+      subtitle={`${propertyName}, ${format(parseDate(month), 'MMMM yyyy')}`}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={closeModal} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" form={FORM_ID} disabled={isSubmitting} loading={isSubmitting} loadingText="Saving">
+            Save expenses
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <Label className="mb-2">Month</Label>
+          <Label htmlFor="expense-month" className="mb-2">
+            Month
+          </Label>
           <Select value={month} onValueChange={setMonth}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger id="expense-month" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -166,9 +180,17 @@ export const OperatingExpenseEntryModal = ({
 
           <div className="space-y-3">
             {expenseRows.map((row, index) => (
-              <div key={index} className="flex gap-2 items-start">
+              <div
+                key={index}
+                className={cn(
+                  'grid items-start gap-2',
+                  expenseRows.length > 1
+                    ? 'grid-cols-[minmax(0,1fr)_7rem_auto] sm:grid-cols-[minmax(0,1fr)_8rem_10rem_auto]'
+                    : 'grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-[minmax(0,1fr)_8rem_10rem]',
+                )}
+              >
                 <Select value={row.category || undefined} onValueChange={(v) => updateExpenseRow(index, 'category', v)}>
-                  <SelectTrigger className="flex-1">
+                  <SelectTrigger className="w-full" aria-label="Category">
                     <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
@@ -184,8 +206,8 @@ export const OperatingExpenseEntryModal = ({
                   </SelectContent>
                 </Select>
 
-                <div className="relative w-32">
-                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground z-10" />
+                <div className="relative">
+                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground z-10" />
                   <Input
                     type="number"
                     min="0"
@@ -194,6 +216,7 @@ export const OperatingExpenseEntryModal = ({
                     onChange={(e) => updateExpenseRow(index, 'amount', parseFloat(e.target.value) || 0)}
                     className="pl-9"
                     placeholder="0.00"
+                    aria-label="Amount"
                     required
                   />
                 </div>
@@ -202,8 +225,9 @@ export const OperatingExpenseEntryModal = ({
                   type="text"
                   value={row.description || ''}
                   onChange={(e) => updateExpenseRow(index, 'description', e.target.value)}
-                  className="w-40"
+                  className="order-last col-span-full sm:order-none sm:col-span-1"
                   placeholder="Description"
+                  aria-label="Description"
                 />
 
                 {expenseRows.length > 1 && (
@@ -215,7 +239,7 @@ export const OperatingExpenseEntryModal = ({
                     className="text-muted-foreground hover:text-danger hover:bg-danger-subtle"
                     title="Remove expense"
                   >
-                    <X className="w-5 h-5" />
+                    <X className="size-5" />
                   </Button>
                 )}
               </div>
@@ -224,30 +248,23 @@ export const OperatingExpenseEntryModal = ({
 
           {expenseRows.length < EXPENSE_CATEGORIES.length && (
             <Button type="button" variant="link" onClick={addExpenseRow} className="mt-3 text-sm px-0">
-              <Plus className="w-4 h-4" />
+              <Plus className="size-4" />
               Add another expense
             </Button>
           )}
         </div>
 
         {totalExpenses > 0 && (
-          <div className="bg-info-subtle border border-info/30 rounded-lg p-4">
+          <div className="rounded-lg bg-muted px-4 py-3">
             <div className="flex justify-between items-center">
-              <span className="font-medium text-info-fg">Total:</span>
-              <span className="text-xl font-bold text-info-fg">{formatCurrency(totalExpenses)}</span>
+              <span className="font-medium">Total</span>
+              <span className="text-xl font-semibold tabular-nums">{formatCurrency(totalExpenses)}</span>
             </div>
-            <p className="text-xs text-info-fg mt-2">We subtract these expenses from your revenue to calculate operating profit.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              We subtract these expenses from your revenue to calculate operating profit.
+            </p>
           </div>
         )}
-
-        <div className="flex justify-end gap-3 pt-4 border-t">
-          <Button type="button" variant="ghost" onClick={closeModal} disabled={isSubmitting}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isSubmitting} loading={isSubmitting} loadingText="Saving...">
-            Save expenses
-          </Button>
-        </div>
       </form>
     </Modal>
   )

@@ -76,7 +76,7 @@ export const Signup = () => {
   }
 
   return (
-    <AuthLayout title="Create your account" back={{ to: '/', label: 'Back to home' }}>
+    <AuthLayout title="Create your account">
       <form onSubmit={handleSubmit} className="space-y-5">
         <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
         <div>
@@ -89,11 +89,7 @@ export const Signup = () => {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          {password && (
-            <div className="mt-3 p-3 bg-muted/40 rounded-lg border border-border">
-              <PasswordRequirements password={password} />
-            </div>
-          )}
+          <PasswordRequirements password={password} />
         </div>
         <PasswordInput
           id="confirmPassword"
@@ -105,7 +101,7 @@ export const Signup = () => {
           required
         />
         {error && <FormError>{error}</FormError>}
-        <Button type="submit" loading={loading} loadingText="Creating account..." className="w-full h-11">
+        <Button type="submit" loading={loading} loadingText="Creating account" size="lg" className="w-full">
           Create account
         </Button>
       </form>
@@ -123,10 +119,10 @@ export const Signup = () => {
         </Link>
         .
       </p>
-      <p className="mt-6 text-center text-muted-foreground">
+      <p className="mt-4 text-center text-sm text-muted-foreground">
         Already have an account?{' '}
         <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline">
-          Sign in
+          Log in
         </Link>
       </p>
     </AuthLayout>

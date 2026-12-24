@@ -2,6 +2,7 @@ import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Check } from 'lucide-react'
+import { CARD, NOTICE_INSET } from '@/lib/layout'
 import { useAuth } from '@/contexts/auth'
 import { useToast } from '@/contexts/toast'
 import { billingClient, BillingError } from '@/lib/stripe'
@@ -24,7 +25,7 @@ const STEPS = [
 const CONFIRM_ATTEMPTS = 4
 const CONFIRM_DELAY_MS = 2000
 
-const cardClass = 'rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8'
+const cardClass = cn(CARD, NOTICE_INSET)
 
 const SetupSteps = ({ current }: { current: (typeof STEPS)[number]['id'] }) => {
   const currentIndex = STEPS.findIndex((s) => s.id === current)
@@ -45,7 +46,7 @@ const SetupSteps = ({ current }: { current: (typeof STEPS)[number]['id'] }) => {
                 active ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
               )}
             >
-              {done ? <Check className="h-3 w-3" aria-hidden /> : index + 1}
+              {done ? <Check className="size-3" aria-hidden /> : index + 1}
             </span>
             {step.label}
           </li>
@@ -57,7 +58,7 @@ const SetupSteps = ({ current }: { current: (typeof STEPS)[number]['id'] }) => {
 
 const OnboardingShell = ({ step, children }: { step: (typeof STEPS)[number]['id'] | null; children: React.ReactNode }) => (
   <div className="min-h-screen bg-background flex flex-col">
-    <AppHeader subtitle={null} />
+    <AppHeader />
     <main className="flex-1 flex items-start justify-center px-4 py-12 sm:items-center">
       <div className="w-full max-w-md">
         {step && <SetupSteps current={step} />}
@@ -72,13 +73,13 @@ const ConnectStep = () => {
   const { connect, connecting } = useConnectOwnerRez()
   return (
     <div className={cardClass}>
-      <OwnerRezLogo className="-ml-1" imgClassName="h-7 brightness-0 dark:invert group-hover:opacity-75" />
+      <OwnerRezLogo className="-my-2 -ml-1.5" />
       <h1 className="mt-5 text-xl font-semibold text-foreground">Connect OwnerRez</h1>
       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
         Baileys counts your active properties to price your plan, then imports four years of bookings and guests once you subscribe. You
         sign in on OwnerRez, so Baileys never sees your password.
       </p>
-      <Button onClick={connect} loading={connecting} loadingText="Connecting..." className="mt-6 w-full">
+      <Button onClick={connect} loading={connecting} loadingText="Connecting" className="mt-6 w-full">
         Connect OwnerRez
       </Button>
     </div>
@@ -188,7 +189,7 @@ export const OnboardingGate = ({ children }: { children: React.ReactNode }) => {
         <div className={cardClass}>
           <h1 className="text-xl font-semibold text-foreground">We couldn't load your account</h1>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">This is usually a brief connection problem.</p>
-          <Button onClick={retry} loading={retryingProfile} loadingText="Retrying..." className="mt-6 w-full">
+          <Button onClick={retry} loading={retryingProfile} loadingText="Retrying" className="mt-6 w-full">
             Try again
           </Button>
         </div>

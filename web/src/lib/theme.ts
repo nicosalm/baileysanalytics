@@ -21,14 +21,8 @@ export const METRIC_COLORS = {
   get occupancy() {
     return resolveToken('--metric-occupancy')
   },
-  get bookings() {
-    return resolveToken('--metric-bookings')
-  },
   get tax() {
     return resolveToken('--metric-tax')
-  },
-  get expenses() {
-    return resolveToken('--metric-expenses')
   },
   get profit() {
     return resolveToken('--metric-profit')
@@ -69,12 +63,13 @@ const PLATFORM_SLOTS: Record<string, number> = {
 // slots past the palette repeat the last hue rather than cycling back to slot 1
 export const getChartColor = (index: number): string => resolveToken(CHART_SERIES_VARS[Math.min(index, CHART_SERIES_VARS.length - 1)])
 
-export const getPlatformColor = (platform: string, index: number = 0): string => {
-  const slot = PLATFORM_SLOTS[platform.toLowerCase()]
-  if (slot !== undefined) return getChartColor(slot)
-  if (platform.toLowerCase() === 'other') return resolveToken('--chart-comparison')
-  return getChartColor(index)
+export const platformColorToken = (platform: string, index: number = 0): string => {
+  const name = platform.toLowerCase()
+  if (name === 'other') return '--chart-comparison'
+  return CHART_SERIES_VARS[Math.min(PLATFORM_SLOTS[name] ?? index, CHART_SERIES_VARS.length - 1)]
 }
+
+export const getPlatformColor = (platform: string, index: number = 0): string => resolveToken(platformColorToken(platform, index))
 
 const CHARGE_SLOTS = {
   rent: 0,

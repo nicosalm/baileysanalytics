@@ -1,3 +1,4 @@
+import { Dot } from '@/components/Dot'
 import { cn } from '@/lib/utils'
 
 export interface LegendItem {
@@ -15,7 +16,7 @@ export function ChartLegend({ items, className }: { items: LegendItem[]; classNa
       {items.map(({ label, color, dashed, shape = 'line' }) => (
         <li key={label} className="flex items-center gap-1.5">
           {shape === 'square' ? (
-            <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: color }} aria-hidden />
+            <Dot color={color} />
           ) : (
             <span
               className={cn('w-4', dashed ? 'border-t-2 border-dashed' : 'h-0.5 rounded-full')}

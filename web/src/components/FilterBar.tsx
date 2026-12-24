@@ -1,5 +1,7 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { memo, useState, useEffect, useMemo } from 'react'
+import { PAGE_COLUMN } from '@/lib/layout'
 import { cn } from '@/lib/utils'
 import { Link } from 'react-router-dom'
 import { SmartPeriodSelector } from './SmartPeriodSelector'
@@ -37,7 +39,7 @@ interface TagButtonProps {
 const TagButton = memo(({ tag, isSelected, onToggle }: TagButtonProps) => (
   <button type="button" aria-pressed={isSelected} onClick={() => onToggle(tag)} className={menuStyles.item}>
     <SelectBox state={isSelected ? 'all' : 'none'} />
-    <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: getTagColor(tag) }} />
+    <Dot color={getTagColor(tag)} />
     <span className="truncate">{tag.name}</span>
   </button>
 ))
@@ -109,7 +111,7 @@ const ActiveFilterPills: React.FC<{
             key={propertyId}
             className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-medium rounded-md border border-primary/20 bg-primary/5 text-foreground"
           >
-            <Home className="w-3 h-3 flex-shrink-0 text-primary/60" />
+            <Home className="size-3.5 flex-shrink-0 text-primary/60" />
             {property?.name || 'Unknown'}
             <button
               type="button"
@@ -117,7 +119,7 @@ const ActiveFilterPills: React.FC<{
               aria-label={`Remove ${property?.name || 'property'} filter`}
               className="ml-0.5 p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
             >
-              <X className="w-3 h-3" />
+              <X className="size-3.5" />
             </button>
           </span>
         )
@@ -127,7 +129,7 @@ const ActiveFilterPills: React.FC<{
           key={tag.id}
           className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-medium rounded-md border border-primary/20 bg-primary/5 text-foreground"
         >
-          <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: getTagColor(tag) }} />
+          <Dot color={getTagColor(tag)} />
           {tag.name}
           <button
             type="button"
@@ -135,7 +137,7 @@ const ActiveFilterPills: React.FC<{
             aria-label={`Remove ${tag.name} filter`}
             className="ml-0.5 p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
           >
-            <X className="w-3 h-3" />
+            <X className="size-3.5" />
           </button>
         </span>
       ))}
@@ -194,11 +196,11 @@ export const MobileFilterControls: React.FC = () => {
     <div className="space-y-3">
       <CollapsibleFilterSection label="Properties" count={filters.selectedProperties.length}>
         {isPropertiesLoading ? (
-          <p className="text-sm text-muted-foreground px-1">Loading...</p>
+          <p className="text-sm text-muted-foreground px-1">Loading</p>
         ) : availableProperties.length === 0 ? (
           <p className="text-sm text-muted-foreground px-1">No properties</p>
         ) : (
-          <div className="space-y-0.5">
+          <div>
             {availableProperties.map((property) => (
               <PropertyButton
                 key={property.id}
@@ -213,7 +215,7 @@ export const MobileFilterControls: React.FC = () => {
 
       <CollapsibleFilterSection label="Tags" count={filters.selectedTags.length}>
         {isTagsLoading ? (
-          <p className="text-sm text-muted-foreground px-1">Loading...</p>
+          <p className="text-sm text-muted-foreground px-1">Loading</p>
         ) : availableTags.length === 0 ? (
           <div className="px-1 space-y-1">
             <p className="text-sm text-muted-foreground">No tags found.</p>
@@ -225,7 +227,7 @@ export const MobileFilterControls: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="space-y-0.5">
+          <div>
             {availableTags.map((tag) => (
               <TagButton key={tag.id} tag={tag} isSelected={filters.selectedTags.some((t) => t.id === tag.id)} onToggle={toggleTag} />
             ))}
@@ -302,7 +304,7 @@ export const FilterBar: React.FC = () => {
 
   return (
     <div className="bg-background/80 backdrop-blur-sm border-b border-border relative z-30">
-      <div className="max-w-7xl mx-auto px-4 md:px-6 py-2.5 md:py-3 space-y-2.5">
+      <div className={cn(PAGE_COLUMN, 'space-y-2.5 py-2.5 md:py-3')}>
         <div className="flex items-center justify-between gap-4">
           <div className="flex w-full items-center gap-2 md:w-auto md:flex-wrap">
             {/* properties and tags live in the menu sheet below md */}
@@ -329,27 +331,27 @@ export const FilterBar: React.FC = () => {
                     propertiesOpen && 'bg-muted/50',
                   )}
                 >
-                  <Home className="w-4 h-4 text-muted-foreground" />
+                  <Home className="size-4 text-muted-foreground" />
                   <span>
                     {filters.selectedProperties.length > 0
                       ? `${filters.selectedProperties.length} propert${filters.selectedProperties.length > 1 ? 'ies' : 'y'}`
                       : 'Properties'}
                   </span>
                   <ChevronDown
-                    className={cn('w-4 h-4 shrink-0 text-muted-foreground transition-transform', propertiesOpen && 'rotate-180')}
+                    className={cn('size-4 shrink-0 text-muted-foreground transition-transform', propertiesOpen && 'rotate-180')}
                   />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="start" className={hasGroups ? 'w-[460px] p-0' : 'w-64 max-h-80 overflow-y-auto p-1'}>
+              <PopoverContent align="start" className={hasGroups ? 'w-[460px] p-0' : 'w-64 max-h-80 overflow-y-auto p-1.5'}>
                 {isPropertiesLoading ? (
-                  <div className={cn('text-center py-4 text-muted-foreground', hasGroups && 'p-2')}>Loading properties...</div>
+                  <div className={cn('text-center py-4 text-muted-foreground', hasGroups && 'p-2')}>Loading properties</div>
                 ) : availableProperties.length === 0 ? (
                   <div className={cn('text-center py-4 text-muted-foreground', hasGroups && 'p-2')}>No properties</div>
                 ) : hasGroups ? (
                   <div className="flex divide-x divide-border">
-                    <div className="w-[45%] p-1 overflow-y-auto max-h-80">
+                    <div className="w-[45%] p-1.5 overflow-y-auto max-h-80">
                       <div className={menuStyles.label}>Groups</div>
-                      <div className="space-y-0.5">
+                      <div>
                         {availableGroups.map((group) => {
                           const sel = groupSelections.find((s) => s.groupId === group.id)
                           return (
@@ -369,9 +371,9 @@ export const FilterBar: React.FC = () => {
                         })}
                       </div>
                     </div>
-                    <div className="flex-1 p-1 overflow-y-auto max-h-80">
+                    <div className="flex-1 p-1.5 overflow-y-auto max-h-80">
                       <div className={menuStyles.label}>Properties</div>
-                      <div className="space-y-0.5">
+                      <div>
                         {availableProperties.map((property) => (
                           <div
                             key={property.id}
@@ -391,7 +393,7 @@ export const FilterBar: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-0.5">
+                  <div>
                     {availableProperties.map((property) => (
                       <PropertyButton
                         key={property.id}
@@ -415,18 +417,18 @@ export const FilterBar: React.FC = () => {
                     tagsOpen && 'bg-muted/50',
                   )}
                 >
-                  <TagIcon className="w-4 h-4 text-muted-foreground" />
+                  <TagIcon className="size-4 text-muted-foreground" />
                   <span>
                     {filters.selectedTags.length > 0
                       ? `${filters.selectedTags.length} tag${filters.selectedTags.length > 1 ? 's' : ''}`
                       : 'Tags'}
                   </span>
-                  <ChevronDown className={cn('w-4 h-4 shrink-0 text-muted-foreground transition-transform', tagsOpen && 'rotate-180')} />
+                  <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', tagsOpen && 'rotate-180')} />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-64 max-h-80 overflow-y-auto p-1">
+              <PopoverContent align="start" className="w-64 max-h-80 overflow-y-auto p-1.5">
                 {isTagsLoading ? (
-                  <div className="text-center py-4 text-muted-foreground">Loading...</div>
+                  <div className="text-center py-4 text-muted-foreground">Loading</div>
                 ) : availableTags.length === 0 ? (
                   <div className="py-3 px-2 space-y-1 text-sm">
                     <p className="text-muted-foreground">No tags. Tags sync from OwnerRez.</p>
@@ -435,7 +437,7 @@ export const FilterBar: React.FC = () => {
                     </Link>
                   </div>
                 ) : (
-                  <div className="space-y-0.5">
+                  <div>
                     {availableTags.map((tag) => (
                       <TagButton
                         key={tag.id}

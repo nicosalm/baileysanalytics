@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { CalendarClock, ExternalLink, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react'
+import { SUPPORT_EMAIL } from '@/lib/site'
 import { LoadingState } from '@/components/LoadingState'
 import { BILLING_CYCLES, billingClient, type BillingCycle, type SubscriptionInfo, type TierStatus } from '@/lib/stripe'
 import { describeUpcomingChange, type UpcomingChange } from '@/lib/billing-copy'
@@ -174,7 +175,7 @@ export const BillingTab = () => {
                 <>
                   {' '}
                   <a
-                    href="mailto:support@baileysanalytics.com?subject=Enterprise%20pricing%20inquiry"
+                    href={`mailto:${SUPPORT_EMAIL}?subject=Enterprise%20pricing%20inquiry`}
                     className="font-medium underline underline-offset-2"
                   >
                     Contact us
@@ -190,7 +191,7 @@ export const BillingTab = () => {
         title="Plan"
         action={
           <Button variant="outline" size="sm" onClick={handleManageSubscription} loading={portalLoading}>
-            <ExternalLink className="w-3.5 h-3.5" />
+            <ExternalLink className="size-3.5" />
             Manage in Stripe
           </Button>
         }

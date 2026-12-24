@@ -1,327 +1,156 @@
-import type React from 'react'
-import { useCallback, useEffect, useRef } from 'react'
-import { ArrowUpRight, ArrowDownRight, Minus, Info, Loader2, Check, Copy } from 'lucide-react'
-import { formatCurrency, formatCompactCurrency, formatPercentage } from '@baileys/utils'
+import { useRef, useState, type ReactNode } from 'react'
+import { ArrowDownRight, ArrowUpRight, Check, Copy, Minus } from 'lucide-react'
+import { clamp, formatCompactCurrency, formatCurrency, formatPercentage } from '@baileys/utils'
+import { CARD } from '@/lib/layout'
 import { cn } from '@/lib/utils'
-import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
-import { useCountUp } from '@/hooks/use-count-up'
+import { InfoTip } from '@/components/InfoTip'
 
-function formatFullValue(val: number | string, format: MetricCardProps['format']): string {
-  if (val === undefined || val === null) return format === 'currency' ? '$0' : '0'
-  if (typeof val === 'string') return val
-  switch (format) {
-    case 'currency':
-    case 'compact':
-      return formatCurrency(val)
-    case 'percent':
-      return formatPercentage(val, 1)
-    case 'number':
-      return val.toLocaleString()
-    default:
-      return val?.toString() || '0'
-  }
-}
+type MetricFormat = 'currency' | 'percent' | 'number' | 'custom'
 
 export interface MetricCardProps {
   label: string
   value: number | string
-  format?: 'currency' | 'percent' | 'number' | 'compact' | 'custom'
-  subValue?: React.ReactNode
-  subtitle?: string
+  format?: MetricFormat
+  subValue?: ReactNode
   tooltip?: string
-  trend?: {
-    value: number
-    isPositive?: boolean
-    period?: string
-  }
-  target?: {
-    value: number
-    label?: string
-  }
+  trend?: TrendProps
+  // a bounded 0-100 measure such as occupancy; previous draws a tick for the comparison period
+  progress?: { previous?: number }
   // negative values that are bad by definition, such as a loss
   tone?: 'negative'
-  size?: 'sm' | 'md' | 'lg'
-  loading?: boolean
-  error?: string
+  // main figures lead a page; secondary ones support them
+  size?: 'main' | 'secondary'
+  // opens the figure's own page. without it, a click copies the exact figure
   onClick?: () => void
   className?: string
-  staggerIndex?: number
 }
 
-export const MetricCard: React.FC<MetricCardProps> = ({
+const SIZES = {
+  main: { card: 'p-4 md:p-5', label: 'text-sm', value: 'text-2xl md:text-3xl', sub: 'text-sm' },
+  secondary: { card: 'p-4 md:px-5', label: 'text-xs', value: 'text-xl', sub: 'text-xs' },
+}
+
+// currency from here up is shown short ($12.3k), with the exact figure under the pointer
+const SHORTEN_FROM = 10_000
+// a change that rounds to 0.0% reads as flat, not as a colored arrow
+const FLAT_BELOW = 0.05
+const COPIED_MS = 1500
+
+const formatExact = (value: number | string, format: MetricFormat) => {
+  if (typeof value === 'string') return value
+  if (format === 'currency') return formatCurrency(value)
+  if (format === 'percent') return formatPercentage(value, 1)
+  return value.toLocaleString()
+}
+
+const formatShort = (value: number | string, format: MetricFormat) =>
+  typeof value === 'number' && format === 'currency' && Math.abs(value) >= SHORTEN_FROM
+    ? formatCompactCurrency(value)
+    : formatExact(value, format)
+
+const toPercent = (value: number) => `${clamp(value, 0, 100)}%`
+
+export interface TrendProps {
+  value: number
+  isPositive: boolean
+}
+
+export const Trend = ({ value, isPositive }: TrendProps) => {
+  const isFlat = Math.abs(value) < FLAT_BELOW
+  // the arrow shows the direction of the change; the color shows whether the change is good
+  const Icon = isFlat ? Minus : value > 0 ? ArrowUpRight : ArrowDownRight
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center text-xs font-medium tabular-nums',
+        isFlat ? 'text-muted-foreground' : isPositive ? 'text-success-fg' : 'text-danger-fg',
+      )}
+    >
+      <Icon className="size-3.5" aria-hidden />
+      {formatPercentage(Math.abs(value))}
+      <span className="sr-only">{isFlat ? ' no change' : value > 0 ? ' increase' : ' decrease'}</span>
+    </span>
+  )
+}
+
+export const MetricCard = ({
   label,
   value,
   format = 'custom',
   subValue,
-  subtitle,
   tooltip,
   trend,
-  target,
+  progress,
   tone,
-  size = 'md',
-  loading = false,
-  error,
+  size = 'main',
   onClick,
   className,
-  staggerIndex,
-}) => {
-  const sizeClasses = {
-    sm: {
-      padding: 'p-4',
-      value: 'text-xl',
-      label: 'text-xs',
-      sub: 'text-xs',
-    },
-    md: {
-      padding: 'p-6',
-      value: 'text-3xl',
-      label: 'text-sm',
-      sub: 'text-sm',
-    },
-    lg: {
-      padding: 'p-8',
-      value: 'text-4xl',
-      label: 'text-base',
-      sub: 'text-sm',
-    },
-  }
+}: MetricCardProps) => {
+  const [copied, setCopied] = useState(false)
+  const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const styles = SIZES[size]
+  const short = formatShort(value, format)
+  const exact = formatExact(value, format)
 
-  const currentSize = sizeClasses[size]
-
-  // Format the value based on format prop
-  const formatValue = (val: number | string): string => {
-    // Safety check for undefined/null values
-    if (val === undefined || val === null) {
-      return format === 'currency' ? '$0' : '0'
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(exact)
+    } catch {
+      return
     }
-
-    if (typeof val === 'string') return val
-
-    switch (format) {
-      case 'currency':
-        return val >= 10000 ? formatCompactCurrency(val) : formatCurrency(val)
-      case 'compact':
-        return formatCompactCurrency(val)
-      case 'percent':
-        return formatPercentage(val, 1)
-      case 'number':
-        return val.toLocaleString()
-      default:
-        return val?.toString() || '0'
-    }
+    setCopied(true)
+    clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopied(false), COPIED_MS)
   }
 
-  // Calculate trend comparison
-  const trendDirection = trend ? (trend.isPositive !== undefined ? trend.isPositive : trend.value > 0) : null
-  // a change that rounds to 0.0% reads as flat, not as a colored arrow
-  const trendFlat = trend ? Math.abs(trend.value) < 0.05 : false
-
-  // Calculate progress to target
-  const targetProgress = target && typeof value === 'number' ? Math.min((value / target.value) * 100, 100) : null
-
-  if (loading) {
-    return (
-      <div
-        className={cn('bg-card rounded-lg shadow-sm border border-border flex items-center justify-center', currentSize.padding, className)}
-      >
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
-
-  if (error) {
-    return (
-      <div className={cn('bg-card rounded-lg shadow-sm border border-border', currentSize.padding, className)}>
-        <div className="text-danger-fg text-sm">{error}</div>
-      </div>
-    )
-  }
+  const CopyIcon = copied ? Check : Copy
 
   return (
-    <div
-      className={cn(
-        'bg-card rounded-lg shadow-sm border border-border transition-all duration-200',
-        onClick && 'cursor-pointer hover:shadow-md hover:bg-muted/30',
-        staggerIndex !== undefined && 'stagger-fade-in',
-        currentSize.padding,
-        className,
-      )}
-      style={staggerIndex !== undefined ? ({ '--stagger-index': staggerIndex } as React.CSSProperties) : undefined}
-      onClick={onClick}
-    >
-      <div className={cn('flex items-center justify-between gap-2 text-muted-foreground', currentSize.label)}>
-        <span className="flex items-center gap-1.5 font-medium">
-          {label}
-          {tooltip && (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Info className="w-3 h-3 cursor-help" />
-                </TooltipTrigger>
-                <TooltipContent side="top">{tooltip}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+    <div className={cn('relative', CARD, onClick && 'transition-colors hover:bg-muted/40', styles.card, className)}>
+      <div className={cn('flex items-center gap-1.5 font-medium text-muted-foreground', styles.label)}>
+        {label}
+        {tooltip && <InfoTip label={`About ${label.toLowerCase()}`}>{tooltip}</InfoTip>}
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <button
+          type="button"
+          onClick={onClick ?? copy}
+          className={cn(
+            'group/value cursor-pointer rounded-sm text-left font-semibold tracking-tight tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            tone === 'negative' ? 'text-danger-fg' : 'text-foreground',
+            // the figure's button covers the card, so the whole card opens it
+            onClick && 'after:absolute after:inset-0 after:rounded-lg',
+            styles.value,
           )}
-        </span>
-
-        {trend && (
-          <span
-            className={cn(
-              'flex items-center font-medium tabular-nums',
-              trendFlat ? 'text-muted-foreground' : trendDirection ? 'text-success-fg' : 'text-danger-fg',
-            )}
-          >
-            {trendFlat ? (
-              <Minus className="w-3.5 h-3.5" />
-            ) : trend.value > 0 ? (
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            ) : (
-              <ArrowDownRight className="w-3.5 h-3.5" />
-            )}
-            {Math.abs(trend.value).toFixed(1)}%
-            {trend.period && <span className="text-muted-foreground ml-1 font-normal">{trend.period}</span>}
-          </span>
-        )}
-      </div>
-
-      <div className={cn('mt-2', tone === 'negative' && 'text-danger-fg')}>
-        <CopyableValue
-          value={value}
-          format={format}
-          formatValue={formatValue}
-          sizeClass={currentSize.value}
-          staggerIndex={staggerIndex}
-          hasCardClick={!!onClick}
-        />
-      </div>
-
-      {(subtitle || subValue) && <div className={cn('text-muted-foreground mt-1', currentSize.sub)}>{subtitle || subValue}</div>}
-
-      {target && targetProgress !== null && (
-        <div className="mt-3">
-          <div className="flex justify-between text-xs text-muted-foreground mb-1">
-            <span>{target.label || 'Target'}</span>
-            <span>{formatValue(target.value)}</span>
-          </div>
-          <div className="w-full bg-muted rounded-full h-2">
-            <div
-              className={cn('h-2 rounded-full transition-all', targetProgress >= 100 ? 'bg-success' : 'bg-primary')}
-              style={{ width: `${targetProgress}%` }}
+        >
+          <span className="sr-only">{label}, </span>
+          <span className={cn(short !== exact && 'group-hover/value:hidden group-focus-visible/value:hidden')}>{short}</span>
+          {short !== exact && <span className="sr-only group-hover/value:not-sr-only group-focus-visible/value:not-sr-only"> {exact}</span>}
+          <span className="sr-only">. {onClick ? 'Open details' : copied ? 'Copied' : 'Copy'}</span>
+          {!onClick && (
+            <CopyIcon
+              className={cn('ml-1.5 size-3.5 text-muted-foreground', copied ? 'inline' : 'hidden group-hover/value:inline')}
+              aria-hidden
             />
-          </div>
-          <div className="text-xs text-muted-foreground mt-1 text-right">{targetProgress.toFixed(0)}% of target</div>
+          )}
+        </button>
+        {trend && <Trend {...trend} />}
+      </div>
+
+      {progress && typeof value === 'number' && (
+        <div className="relative mt-3 h-1.5 rounded-full bg-muted" aria-hidden>
+          <span className="absolute inset-y-0 left-0 rounded-full bg-primary" style={{ width: toPercent(value) }} />
+          {progress.previous !== undefined && (
+            <span
+              className="absolute -bottom-1 -top-1 w-0.5 rounded-full bg-foreground/60"
+              style={{ left: toPercent(progress.previous) }}
+            />
+          )}
         </div>
       )}
+
+      {subValue && <div className={cn('mt-1.5 text-muted-foreground', styles.sub)}>{subValue}</div>}
     </div>
   )
-}
-
-const isTruncated = (value: number | string, format: MetricCardProps['format']): boolean => {
-  if (typeof value === 'string') return false
-  if (format === 'compact') return true
-  if (format === 'currency' && value >= 10000) return true
-  return false
-}
-
-const CopyableValue: React.FC<{
-  value: number | string
-  format: MetricCardProps['format']
-  formatValue: (val: number | string) => string
-  sizeClass: string
-  staggerIndex?: number
-  hasCardClick?: boolean
-}> = ({ value, format, formatValue, sizeClass, staggerIndex, hasCardClick }) => {
-  const truncated = isTruncated(value, format)
-  const fullText = truncated ? formatFullValue(value, format) : null
-
-  const shortRef = useRef<HTMLSpanElement>(null)
-  const fullRef = useRef<HTMLSpanElement>(null)
-  const iconRef = useRef<HTMLSpanElement>(null)
-  const copyIconRef = useRef<SVGSVGElement>(null)
-  const checkIconRef = useRef<SVGSVGElement>(null)
-  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const isHoveredRef = useRef(false)
-
-  const handleEnter = useCallback(() => {
-    isHoveredRef.current = true
-    if (iconRef.current) iconRef.current.style.display = 'inline'
-    if (truncated && shortRef.current && fullRef.current) {
-      shortRef.current.style.display = 'none'
-      fullRef.current.style.display = 'inline'
-    }
-  }, [truncated])
-
-  const handleLeave = useCallback(() => {
-    isHoveredRef.current = false
-    if (iconRef.current) iconRef.current.style.display = 'none'
-    if (truncated && shortRef.current && fullRef.current) {
-      shortRef.current.style.display = 'inline'
-      fullRef.current.style.display = 'none'
-    }
-  }, [truncated])
-
-  const handleCopy = useCallback(
-    (e: React.MouseEvent | React.KeyboardEvent) => {
-      e.stopPropagation()
-      navigator.clipboard.writeText(formatFullValue(value, format))
-      if (copyIconRef.current) copyIconRef.current.style.display = 'none'
-      if (checkIconRef.current) checkIconRef.current.style.display = 'block'
-      clearTimeout(copyTimeoutRef.current)
-      copyTimeoutRef.current = setTimeout(() => {
-        if (copyIconRef.current) copyIconRef.current.style.display = 'block'
-        if (checkIconRef.current) checkIconRef.current.style.display = 'none'
-      }, 1500)
-    },
-    [value, format],
-  )
-
-  useEffect(() => {
-    return () => clearTimeout(copyTimeoutRef.current)
-  }, [])
-
-  return (
-    <div
-      className={cn('font-bold inline-flex items-center gap-1.5 cursor-pointer relative', sizeClass)}
-      onMouseEnter={handleEnter}
-      onMouseLeave={handleLeave}
-      onClick={handleCopy}
-      role="button"
-      tabIndex={hasCardClick ? -1 : 0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          handleCopy(e)
-        }
-      }}
-    >
-      <span ref={shortRef}>
-        {typeof value === 'number' ? (
-          <AnimatedValue value={value} format={format} formatValue={formatValue} staggerIndex={staggerIndex} />
-        ) : (
-          formatValue(value)
-        )}
-      </span>
-      {truncated && fullText && (
-        <span ref={fullRef} style={{ display: 'none', whiteSpace: 'nowrap' }}>
-          {fullText}
-        </span>
-      )}
-      <span ref={iconRef} className="flex-shrink-0" style={{ display: 'none' }}>
-        <Copy ref={copyIconRef} className="w-3.5 h-3.5 text-muted-foreground" />
-        <Check ref={checkIconRef} className="w-4 h-4 text-success" style={{ display: 'none' }} />
-      </span>
-    </div>
-  )
-}
-
-const AnimatedValue: React.FC<{
-  value: number
-  format: MetricCardProps['format']
-  formatValue: (val: number | string) => string
-  staggerIndex?: number
-}> = ({ value, formatValue, staggerIndex }) => {
-  const delay = staggerIndex !== undefined ? staggerIndex * 60 : 0
-  const animated = useCountUp(value, 600, delay)
-  const display = Number.isInteger(value) ? Math.round(animated) : animated
-  return <>{formatValue(display)}</>
 }

@@ -1,11 +1,12 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { CARD, NOTICE_INSET } from '@/lib/layout'
+import { cn } from '@/lib/utils'
 import { supabaseAuth, createSupabaseAuth, clearAuthStorage } from '@/lib/supabase'
 import { useAuth } from '@/contexts/auth'
 import { LoadingState } from '@/components/LoadingState'
 import { AlertCircle, CheckCircle } from 'lucide-react'
-import { BRAND } from '@/constants'
-import { Logo } from '@/components/Logo'
+import { Wordmark } from '@/components/Wordmark'
 
 type AuthStatus = 'loading' | 'success' | 'error'
 
@@ -288,16 +289,17 @@ export const AuthCallback = () => {
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center">
-      <div className="max-w-md w-full px-8">
-        <div className="bg-card rounded-xl shadow-sm border p-8">
+      <div className="w-full max-w-md px-4">
+        <div className={cn(CARD, NOTICE_INSET)}>
           <div className="flex items-center justify-center mb-6">
-            <Logo />
-            <h1 className="text-xl font-semibold text-foreground ml-3">{BRAND.name}</h1>
+            <h1>
+              <Wordmark className="w-60" />
+            </h1>
           </div>
 
           {status === 'loading' && (
             <div className="text-center">
-              <LoadingState message="Processing authentication..." />
+              <LoadingState message="Processing authentication" />
             </div>
           )}
 

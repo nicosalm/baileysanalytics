@@ -1,3 +1,4 @@
+import { Dot } from '@/components/Dot'
 import { useMemo, useState } from 'react'
 import { formatCurrency, formatPercentage } from '@/utils/formatters'
 import { getPlatformColor } from '@/lib/theme'
@@ -85,7 +86,7 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
                   focus && focus !== name && 'opacity-40',
                 )}
               >
-                <span className="h-2.5 w-3 rounded-sm" style={{ backgroundColor: color }} aria-hidden />
+                <Dot color={color} />
                 {name}
               </button>
             </li>
@@ -96,7 +97,10 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
 
       <div className="space-y-1">
         {rows.map((row) => (
-          <div key={row.id} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5.5rem] items-center gap-4 py-1.5">
+          <div
+            key={row.id}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-1.5 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5.5rem]"
+          >
             <button
               type="button"
               onClick={() => onPropertyClick?.(row.id, row.name)}
@@ -107,7 +111,10 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
               {row.name}
             </button>
 
-            <div className="flex h-5 gap-[2px]" style={{ width: mode === 'revenue' ? `${(row.total / max) * 100}%` : '100%' }}>
+            <div
+              className="order-last col-span-2 flex h-5 gap-[2px] sm:order-none sm:col-span-1"
+              style={{ width: mode === 'revenue' ? `${(row.total / max) * 100}%` : '100%' }}
+            >
               {row.segments.map((segment) => {
                 const share = (segment.revenue / row.total) * 100
                 return (

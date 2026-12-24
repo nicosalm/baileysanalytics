@@ -1,3 +1,4 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
@@ -19,7 +20,7 @@ const TaxChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
           <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.tax }} />
+            <Dot color={METRIC_COLORS.tax} />
             <span className="text-muted-foreground">Total tax:</span>
           </div>
           <span className="font-medium">{formatCurrency(data.totalTax)}</span>
@@ -27,7 +28,7 @@ const TaxChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps
         {data.ownerRemitted !== undefined && (
           <div className="flex justify-between gap-4">
             <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: resolveToken('--warning') }} />
+              <Dot color={resolveToken('--warning')} />
               <span className="text-muted-foreground">Paid by you:</span>
             </div>
             <span className="font-medium">{formatCurrency(data.ownerRemitted)}</span>
@@ -36,7 +37,7 @@ const TaxChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps
         {data.platformRemitted !== undefined && (
           <div className="flex justify-between gap-4">
             <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: resolveToken('--success') }} />
+              <Dot color={resolveToken('--success')} />
               <span className="text-muted-foreground">Paid by platforms:</span>
             </div>
             <span className="font-medium">{formatCurrency(data.platformRemitted)}</span>

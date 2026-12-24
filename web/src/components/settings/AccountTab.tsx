@@ -150,7 +150,7 @@ export const AccountTab = ({ onChangeEmail, onChangePassword }: AccountTabProps)
         tone="danger"
         action={
           <Button variant="destructive" size="sm" onClick={() => setDeleteModalOpen(true)}>
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="size-4" />
             Delete account
           </Button>
         }

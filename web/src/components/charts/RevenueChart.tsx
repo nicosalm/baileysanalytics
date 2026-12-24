@@ -1,3 +1,4 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
@@ -42,7 +43,7 @@ const RevenueChartTooltip = ({ active, payload, label, showProfit, showCompariso
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
           <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.revenue }} />
+            <Dot color={METRIC_COLORS.revenue} />
             <span className="text-muted-foreground">Revenue:</span>
           </div>
           <span className="font-medium">{formatCurrency(data.revenue)}</span>
@@ -50,7 +51,7 @@ const RevenueChartTooltip = ({ active, payload, label, showProfit, showCompariso
         {showComparison && data.previousRevenue !== undefined && (
           <div className="flex justify-between gap-4">
             <div className="flex items-center gap-1">
-              <div className="w-3 h-3 rounded-sm bg-chart-comparison" />
+              <Dot className="bg-chart-comparison" />
               <span className="text-muted-foreground">{comparisonLabel || 'Previous'}:</span>
             </div>
             <span className="font-medium">{formatCurrency(data.previousRevenue)}</span>
@@ -61,7 +62,7 @@ const RevenueChartTooltip = ({ active, payload, label, showProfit, showCompariso
             <div className="pt-1 mt-1 border-t border-border" />
             <div className="flex justify-between gap-4">
               <div className="flex items-center gap-1">
-                <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.profit }} />
+                <Dot color={METRIC_COLORS.profit} />
                 <span className="text-muted-foreground">Profit:</span>
               </div>
               <span className={`font-medium ${data.profit >= 0 ? 'text-foreground' : 'text-danger-fg'}`}>
@@ -77,7 +78,7 @@ const RevenueChartTooltip = ({ active, payload, label, showProfit, showCompariso
             {showComparison && data.previousProfit !== undefined && (
               <div className="flex justify-between gap-4">
                 <div className="flex items-center gap-1">
-                  <div className="w-3 h-3 rounded-sm bg-chart-comparison/70" />
+                  <Dot className="bg-chart-comparison/70" />
                   <span className="text-muted-foreground">{comparisonLabel || 'Previous'}:</span>
                 </div>
                 <span className="font-medium">{formatCurrency(data.previousProfit)}</span>

@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { formatCurrency, safeDivide } from '@baileys/utils'
+import { CARD, CARD_INSET } from '@/lib/layout'
+import { cn } from '@/lib/utils'
 import type { OccupancyByProperty } from '@/types/api'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -49,7 +51,7 @@ export const OpenNightsCalculator = ({ byProperty, dateRange }: OpenNightsCalcul
   }
 
   return (
-    <section className="bg-card rounded-lg shadow-sm border border-border p-6">
+    <section className={cn(CARD, CARD_INSET)}>
       <h2 className="text-lg font-semibold">What your open nights could earn</h2>
       <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
         <div className="space-y-4">
@@ -109,7 +111,7 @@ export const OpenNightsCalculator = ({ byProperty, dateRange }: OpenNightsCalcul
             />
           </div>
         </div>
-        <div className="rounded-lg bg-muted/50 p-5" aria-live="polite">
+        <div className="rounded-lg bg-muted/50 p-4" aria-live="polite">
           <p className="text-sm text-muted-foreground">You could earn</p>
           <p className="mt-1 text-3xl font-semibold tabular-nums">{formatCurrency(nightsFilled * rate)}</p>
         </div>

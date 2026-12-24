@@ -97,7 +97,7 @@ export const IntegrationsTab = () => {
   return (
     <div className="space-y-6">
       <SettingsSection
-        title={<OwnerRezLogo className="-ml-1" imgClassName="h-7 brightness-0 dark:invert group-hover:opacity-75" />}
+        title={<OwnerRezLogo className="-my-2 -ml-1.5" />}
         description="Your properties, bookings, guests, and inquiries update automatically from OwnerRez."
         action={
           isConnected ? (
@@ -109,7 +109,7 @@ export const IntegrationsTab = () => {
             </>
           ) : (
             <Button onClick={handleConnect}>
-              <Link2 className="w-4 h-4" />
+              <Link2 className="size-4" />
               Connect
             </Button>
           )
@@ -130,7 +130,7 @@ export const IntegrationsTab = () => {
             <SettingsRow label="Last full sync">
               {lastSync && <span className="text-muted-foreground font-normal">{formatDateDisplay(lastSync)}</span>}
               <Button variant="outline" size="sm" onClick={handleResync}>
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="size-3.5" />
                 Sync all data
               </Button>
             </SettingsRow>
@@ -149,7 +149,6 @@ export const IntegrationsTab = () => {
         title="Disconnect OwnerRez?"
         message="Your data will stay in Baileys, but it will not update until you reconnect."
         confirmText="Disconnect"
-        variant="danger"
         isLoading={isDisconnecting}
       />
     </div>

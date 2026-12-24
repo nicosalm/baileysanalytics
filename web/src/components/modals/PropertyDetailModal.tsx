@@ -1,23 +1,30 @@
-import { useMemo, useCallback, useState } from 'react'
-import { usePropertyDetail } from '@/hooks/use-api'
-import { formatCurrency, formatPercentage, formatCompactCurrency, formatDateDisplay } from '@baileys/utils'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Label } from 'recharts'
-import { ExternalLink } from 'lucide-react'
-import { EmptyMark } from '@/components/EmptyMark'
+import { useMemo, useState } from 'react'
+import { format, formatCurrency, formatPercentage, parseDate } from '@baileys/utils'
+import type { TooltipContentProps } from 'recharts'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { FigureTooltip } from '@/components/charts/FigureTooltip'
+import { RankedBars } from '@/components/charts/RankedBars'
+import { ShareBar } from '@/components/lead/LeadPanel'
+import { ResultShare } from '@/components/lead/ResultPanel'
+import { StatStrip } from '@/components/lead/StatStrip'
+import { RecordDialog } from '@/components/RecordDialog'
+import { OwnerRezLink } from '@/components/OwnerRezLink'
 import { StateWrapper } from '@/components/StateWrapper'
 import { StatusBadge } from '@/components/StatusBadge'
-import { MetricCard } from '@/components/MetricCard'
-import { Modal } from '@/components/Modal'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
-import { useModal } from '@/contexts/modal'
-import { useDashboard } from '@/contexts/dashboard'
-import { METRIC_COLORS, CHART_INFRA, getChartColor, resolveToken } from '@/lib/theme'
-import { Pagination } from '@/components/Pagination'
-
-const MODAL_PAGE_SIZE = 10
-import type { TooltipContentProps } from 'recharts'
-import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
+import { type Column, DataTable } from '@/components/tables/DataTable'
 import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useDashboard } from '@/contexts/dashboard'
+import { useModal } from '@/contexts/modal'
+import { usePropertyDetail } from '@/hooks/use-api'
+import { CARD_FLAT, CARD_INSET } from '@/lib/layout'
+import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
+import { CHART_INFRA, getPlatformColor, METRIC_COLORS } from '@/lib/theme'
+import { cn } from '@/lib/utils'
+import { chartFormatters } from '@/utils/chart-helpers'
+import { formatStay } from '@/utils/formatters'
+
+const PAGE_SIZE = 8
 
 interface PropertyMonthlyEntry {
   month: string
@@ -29,7 +36,6 @@ interface PropertyMonthlyEntry {
 interface PlatformRevenueEntry {
   platform: string
   revenue: number
-  percentage?: number
 }
 
 interface PropertyBooking {
@@ -49,430 +55,229 @@ interface PropertyDetailModalProps {
   to?: string
 }
 
-const PropertyPerformanceTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
+type Measure = 'revenue' | 'occupancy'
+
+const BOOKING_COLUMNS: Column<PropertyBooking>[] = [
+  {
+    key: 'guestName',
+    header: 'Guest',
+    render: (booking) => (
+      <>
+        <span className="block font-medium">{booking.guestName}</span>
+        <span className="block text-xs text-muted-foreground sm:hidden">{formatStay(booking.arrival, booking.departure)}</span>
+      </>
+    ),
+  },
+  {
+    key: 'arrival',
+    header: 'Dates',
+    hideOnPhone: true,
+    render: (booking) => <span className="whitespace-nowrap">{formatStay(booking.arrival, booking.departure)}</span>,
+  },
+  { key: 'status', header: 'Status', hideOnPhone: true, render: (booking) => <StatusBadge status={booking.status} /> },
+  {
+    key: 'totalAmount',
+    header: 'Amount',
+    align: 'right',
+    render: (booking) => <span className="font-medium tabular-nums">{formatCurrency(booking.totalAmount)}</span>,
+  },
+]
+
+const MonthTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
   if (!active || !payload?.length) return null
-  const data = payload![0].payload as { revenue: number; occupancy: number; bookings: number }
-
+  const { revenue, occupancy, bookings } = payload[0].payload as PropertyMonthlyEntry
   return (
-    <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-      <p className="font-semibold text-sm mb-2">{label}</p>
-      <div className="space-y-1 text-xs">
-        <div className="flex justify-between gap-4">
-          <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.revenue }} />
-            <span className="text-muted-foreground">Revenue:</span>
-          </div>
-          <span className="font-medium">{formatCurrency(data.revenue)}</span>
-        </div>
-        <div className="flex justify-between gap-4">
-          <div className="flex items-center gap-1">
-            <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.occupancy }} />
-            <span className="text-muted-foreground">Occupancy:</span>
-          </div>
-          <span className="font-medium">{formatPercentage(data.occupancy, 1)}</span>
-        </div>
-        <div className="pt-1 mt-1 border-t border-border">
-          <div className="flex justify-between gap-4">
-            <span className="text-muted-foreground">Bookings:</span>
-            <span className="font-medium">{data.bookings}</span>
-          </div>
-          {data.bookings > 0 && data.revenue > 0 && (
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Average booking value:</span>
-              <span className="font-medium">{formatCurrency(data.revenue / data.bookings)}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+    <FigureTooltip
+      label={String(label)}
+      figures={[
+        { name: 'Revenue', value: formatCurrency(revenue) },
+        { name: 'Occupancy', value: formatPercentage(occupancy, 1) },
+        { name: 'Bookings', value: bookings.toLocaleString() },
+      ]}
+    />
   )
-}
-
-const PlatformRevenueTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
-  if (active && payload?.length) {
-    const data = payload[0].payload as PlatformRevenueEntry
-    return (
-      <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-        <p className="font-semibold text-sm mb-2">{data.platform}</p>
-        <div className="space-y-1 text-xs">
-          <div className="flex justify-between gap-4">
-            <span className="text-muted-foreground">Revenue:</span>
-            <span className="font-medium text-foreground">{formatCurrency(data.revenue)}</span>
-          </div>
-          <div className="pt-1 mt-1 border-t border-border flex justify-between gap-4">
-            <span className="text-muted-foreground">Share:</span>
-            <span className="font-medium">{data.percentage?.toFixed(1) || '0.0'}%</span>
-          </div>
-        </div>
-      </div>
-    )
-  }
-  return null
 }
 
 export const PropertyDetailModal = ({ propertyId, propertyName, from, to }: PropertyDetailModalProps) => {
   const { closeModal, openModal } = useModal()
   const { filters } = useDashboard()
-  const [bookingsPage, setBookingsPage] = useState(1)
-
-  const effectiveFrom = from || filters.dateRange.from
-  const effectiveTo = to || filters.dateRange.to
+  const [measure, setMeasure] = useState<Measure>('revenue')
 
   const { data, isLoading, error } = usePropertyDetail(
     propertyId,
-    effectiveFrom,
-    effectiveTo,
+    from || filters.dateRange.from,
+    to || filters.dateRange.to,
     filters.selectedTags.map((t) => t.id),
   )
 
-  const subtitle = data
-    ? [
-        data.property.address,
-        `${data.property.bedrooms} bedrooms`,
-        `${data.property.bathrooms} bathrooms`,
-        `sleeps ${data.property.maxGuests}`,
-      ]
-        .filter(Boolean)
-        .join(', ')
-    : undefined
-  const [chartMeasure, setChartMeasure] = useState<'revenue' | 'occupancy'>('revenue')
-
-  const monthlyChartData = useMemo(
+  const months = useMemo(
     () =>
-      data?.monthlyData?.map((m: PropertyMonthlyEntry) => ({
-        month: new Date(m.month).toLocaleDateString('en-US', { month: 'short' }),
-        revenue: m.revenue,
-        bookings: m.bookings,
-        occupancy: Math.round(m.occupancy * 10) / 10,
-      })) || [],
+      data?.monthlyData?.map((entry: PropertyMonthlyEntry) => ({
+        ...entry,
+        month: format(parseDate(entry.month), 'MMM'),
+      })) ?? [],
     [data?.monthlyData],
   )
 
-  const platformData = useMemo(
-    () =>
-      data?.revenueByPlatform?.map((p: PlatformRevenueEntry, index: number) => ({
-        ...p,
-        color: getChartColor(index),
-      })) || [],
-    [data?.revenueByPlatform],
-  )
-
-  const [platformActiveIndex, setPlatformActiveIndex] = useState<number | null>(null)
-
-  const platformTotal = useMemo(() => platformData.reduce((sum, p) => sum + p.revenue, 0), [platformData])
-
-  // memoized guest click handler
-  const handleGuestClick = useCallback(
-    (guestId: string, guestName: string) => {
-      openModal({ type: 'guest', guestId, guestName })
-    },
-    [openModal],
-  )
+  const property = data?.property
+  const subtitle =
+    property &&
+    [property.address, `${property.bedrooms} bedrooms`, `${property.bathrooms} bathrooms`, `sleeps ${property.maxGuests}`]
+      .filter(Boolean)
+      .join(', ')
+  const platforms: PlatformRevenueEntry[] = data?.revenueByPlatform ?? []
+  const guests = data?.guestStats?.totalGuests ?? 0
+  const repeatGuests = data?.guestStats?.repeatGuests ?? 0
+  const lineColor = measure === 'revenue' ? METRIC_COLORS.revenue : METRIC_COLORS.occupancy
 
   return (
-    <Modal isOpen={true} onClose={closeModal} title={propertyName} subtitle={subtitle} size="xl">
+    <RecordDialog
+      onClose={closeModal}
+      title={propertyName}
+      lead={
+        data && (
+          <StatStrip
+            isBare
+            stats={[
+              { label: 'Revenue', value: formatCurrency(data.metrics.totalRevenue), tooltip: METRIC_DEFINITIONS.revenue },
+              {
+                label: 'Bookings',
+                value: data.metrics.totalBookings.toLocaleString(),
+                tooltip: METRIC_DEFINITIONS.bookings,
+                note: `${(data.metrics.avgStayLength || 0).toFixed(1)} nights on average`,
+              },
+              {
+                label: 'Occupancy',
+                value: formatPercentage(data.metrics.occupancyRate * 100, 1),
+                tooltip: METRIC_DEFINITIONS.occupancy,
+                note: `${data.metrics.totalNights || 0} of ${data.metrics.sellableDays ?? data.metrics.totalDays ?? 0} nights`,
+              },
+              { label: 'Average nightly rate', value: formatCurrency(data.metrics.avgNightlyRate), tooltip: METRIC_DEFINITIONS.adr },
+            ]}
+          />
+        )
+      }
+      subtitle={subtitle}
+      action={property?.ownerrezId && <OwnerRezLink record="properties" id={property.ownerrezId} withLabel />}
+      isTabbed
+    >
       <StateWrapper
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        loadingMessage="Loading property details..."
         errorMessage="Failed to load property details"
         emptyMessage="No property data available"
         minHeight={400}
       >
         {data && (
-          <div className="space-y-6">
-            {data.property.ownerrezId && (
-              <a
-                href={`https://app.ownerrez.com/properties/${data.property.ownerrezId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <ExternalLink className="w-3.5 h-3.5" aria-hidden />
-                Open in OwnerRez
-              </a>
-            )}
-
-            {/* Key Metrics */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <MetricCard
-                label="Revenue"
-                value={data.metrics.totalRevenue}
-                format="currency"
-                size="sm"
-                staggerIndex={0}
-                className="border border-border"
-                tooltip={METRIC_DEFINITIONS.revenue}
-              />
-              <MetricCard
-                label="Bookings"
-                value={data.metrics.totalBookings}
-                format="number"
-                subValue={`${(data.metrics.avgStayLength || 0).toFixed(1)} nights on average`}
-                size="sm"
-                staggerIndex={1}
-                className="border border-border"
-                tooltip={METRIC_DEFINITIONS.bookings}
-              />
-              <MetricCard
-                label="Occupancy"
-                value={data.metrics.occupancyRate * 100}
-                format="percent"
-                subValue={
-                  data.metrics.blockedNights
-                    ? `${data.metrics.totalNights || 0} of ${data.metrics.sellableDays ?? data.metrics.totalDays ?? 0} nights`
-                    : `${data.metrics.totalNights || 0} of ${data.metrics.totalDays || 0} nights`
-                }
-                size="sm"
-                staggerIndex={2}
-                className="border border-border"
-                tooltip={METRIC_DEFINITIONS.occupancy}
-              />
-              <MetricCard
-                label="Average nightly rate"
-                value={data.metrics.avgNightlyRate}
-                format="currency"
-                size="sm"
-                staggerIndex={3}
-                className="border border-border"
-                tooltip={METRIC_DEFINITIONS.adr}
-              />
-            </div>
-
-            {/* Cost Metrics */}
-            {(data.metrics.platformFees > 0 || data.metrics.taxes > 0 || data.metrics.operatingExpenses > 0) && (
-              <div className="bg-card rounded-lg border border-border p-4">
-                <h3 className="text-sm font-medium text-foreground mb-3">Costs and profit</h3>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                  {data.metrics.platformFees > 0 && (
-                    <div>
-                      <div className="text-xs text-muted-foreground">Platform fees (estimate)</div>
-                      <div className="text-lg font-semibold tabular-nums">-{formatCurrency(data.metrics.platformFees)}</div>
-                    </div>
-                  )}
-                  {data.metrics.taxes > 0 && (
-                    <div>
-                      <div className="text-xs text-muted-foreground">Taxes</div>
-                      <div className="text-lg font-semibold tabular-nums">-{formatCurrency(data.metrics.taxes)}</div>
-                    </div>
-                  )}
-                  {data.metrics.operatingExpenses > 0 && (
-                    <div>
-                      <div className="text-xs text-muted-foreground">Operating expenses</div>
-                      <div className="text-lg font-semibold tabular-nums">-{formatCurrency(data.metrics.operatingExpenses)}</div>
-                    </div>
-                  )}
-                  <div>
-                    <div className="text-xs text-muted-foreground">
-                      {data.metrics.operatingExpenses > 0 ? 'Operating profit' : 'Net revenue'}
-                    </div>
-                    <div className={`text-lg font-semibold tabular-nums ${data.metrics.netRevenue < 0 ? 'text-danger-fg' : ''}`}>
-                      {formatCurrency(data.metrics.netRevenue)}
-                    </div>
-                  </div>
-                </div>
+          <div className="space-y-4">
+            {data.metrics.totalRevenue > 0 && (
+              <div className={cn(CARD_FLAT, CARD_INSET)}>
+                <ResultShare
+                  result={{
+                    revenue: data.metrics.totalRevenue,
+                    platformFees: data.metrics.platformFees,
+                    taxes: data.metrics.taxes,
+                    operatingExpenses: data.metrics.operatingExpenses,
+                    netRevenue: data.metrics.netRevenue,
+                    operatingProfit: data.metrics.netRevenue,
+                  }}
+                />
               </div>
             )}
 
-            {/* Tabs */}
-            <Tabs defaultValue="overview">
+            <Tabs defaultValue="months">
               <TabsList>
-                <TabsTrigger value="overview">By month</TabsTrigger>
-                <TabsTrigger value="bookings">Recent bookings</TabsTrigger>
-                <TabsTrigger value="revenue">Bookings by platform</TabsTrigger>
+                <TabsTrigger value="months">By month</TabsTrigger>
+                <TabsTrigger value="bookings">Bookings</TabsTrigger>
+                <TabsTrigger value="guests">Guests</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="overview">
-                <div className="space-y-6">
-                  <div className="bg-card p-6 rounded-lg border border-border">
-                    <div className="flex items-center justify-between gap-3 mb-4">
-                      <h3 className="text-base font-semibold">Monthly {chartMeasure === 'revenue' ? 'revenue' : 'occupancy'}</h3>
-                      <SegmentedControl
-                        label="Measure"
-                        value={chartMeasure}
-                        onChange={setChartMeasure}
-                        options={[
-                          { value: 'revenue', label: 'Revenue' },
-                          { value: 'occupancy', label: 'Occupancy' },
-                        ]}
-                      />
-                    </div>
-                    <div className="h-64">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={monthlyChartData} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-                          <CartesianGrid vertical={false} stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
-                          <XAxis dataKey="month" tick={{ fill: CHART_INFRA.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
-                          <YAxis
-                            width={52}
-                            domain={chartMeasure === 'occupancy' ? [0, 100] : [0, 'auto']}
-                            tickFormatter={(value) => (chartMeasure === 'revenue' ? formatCompactCurrency(value) : `${value}%`)}
-                            tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <Tooltip content={<PropertyPerformanceTooltip />} isAnimationActive={false} />
-                          <Line
-                            type="monotone"
-                            dataKey={chartMeasure}
-                            stroke={chartMeasure === 'revenue' ? METRIC_COLORS.revenue : METRIC_COLORS.occupancy}
-                            name={chartMeasure === 'revenue' ? 'Revenue' : 'Occupancy'}
-                            strokeWidth={2}
-                            dot={false}
-                            activeDot={{ r: 4 }}
-                          />
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>
+              <TabsContent value="months">
+                <div className={cn(CARD_FLAT, CARD_INSET)}>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                    <h3 className="font-semibold">{measure === 'revenue' ? 'Revenue by month' : 'Occupancy by month'}</h3>
+                    <SegmentedControl
+                      label="Measure"
+                      value={measure}
+                      onChange={setMeasure}
+                      options={[
+                        { value: 'revenue', label: 'Revenue' },
+                        { value: 'occupancy', label: 'Occupancy' },
+                      ]}
+                    />
+                  </div>
+                  <div className="h-56">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={months} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+                        <CartesianGrid vertical={false} stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
+                        <XAxis dataKey="month" tick={{ fill: CHART_INFRA.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
+                        <YAxis
+                          width={52}
+                          domain={measure === 'occupancy' ? [0, 100] : [0, 'auto']}
+                          tickFormatter={measure === 'revenue' ? chartFormatters.currency : (value: number) => `${value}%`}
+                          tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <Tooltip content={<MonthTooltip />} isAnimationActive={false} />
+                        <Line
+                          type="monotone"
+                          dataKey={measure}
+                          stroke={lineColor}
+                          strokeWidth={2}
+                          dot={{ fill: lineColor, r: 4, strokeWidth: 0 }}
+                          activeDot={{ r: 6 }}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
                   </div>
                 </div>
               </TabsContent>
 
               <TabsContent value="bookings">
-                <div className="bg-card rounded-lg border border-border overflow-hidden">
-                  <div className="p-4 border-b border-border">
-                    <h3 className="font-semibold">Recent bookings</h3>
-                  </div>
-                  <div>
-                    <table className="w-full">
-                      <thead className="bg-muted/50">
-                        <tr>
-                          <th className="text-left p-4 text-sm font-medium text-foreground">Guest</th>
-                          <th className="text-left p-4 text-sm font-medium text-foreground">Check-in</th>
-                          <th className="text-left p-4 text-sm font-medium text-foreground">Check-out</th>
-                          <th className="text-left p-4 text-sm font-medium text-foreground">Amount</th>
-                          <th className="text-left p-4 text-sm font-medium text-foreground">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.recentBookings
-                          ?.slice((bookingsPage - 1) * MODAL_PAGE_SIZE, bookingsPage * MODAL_PAGE_SIZE)
-                          .map((booking: PropertyBooking) => (
-                            <tr
-                              key={booking.id}
-                              className="border-t border-border hover:bg-muted/50 cursor-pointer"
-                              onClick={() => booking.guestId && handleGuestClick(booking.guestId, booking.guestName)}
-                            >
-                              <td className="p-4">
-                                <div>
-                                  <div className="font-medium text-primary hover:underline">{booking.guestName}</div>
-                                </div>
-                              </td>
-                              <td className="p-4 text-sm">{formatDateDisplay(booking.arrival)}</td>
-                              <td className="p-4 text-sm">{formatDateDisplay(booking.departure)}</td>
-                              <td className="p-4 text-sm font-medium text-foreground">{formatCurrency(booking.totalAmount)}</td>
-                              <td className="p-4">
-                                <StatusBadge status={booking.status} />
-                              </td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                    {data.recentBookings && (
-                      <div className="px-4 pb-3">
-                        <Pagination
-                          currentPage={bookingsPage}
-                          totalPages={Math.ceil(data.recentBookings.length / MODAL_PAGE_SIZE)}
-                          totalItems={data.recentBookings.length}
-                          pageSize={MODAL_PAGE_SIZE}
-                          onPageChange={setBookingsPage}
-                        />
-                      </div>
-                    )}
-                  </div>
+                <div className={cn(CARD_FLAT, 'overflow-hidden')}>
+                  <DataTable
+                    bare
+                    data={data.recentBookings ?? []}
+                    columns={BOOKING_COLUMNS}
+                    getRowId={(booking) => booking.id}
+                    pageSize={PAGE_SIZE}
+                    emptyMessage="No bookings in these dates"
+                    onRowClick={(booking) =>
+                      booking.guestId && openModal({ type: 'guest', guestId: booking.guestId, guestName: booking.guestName })
+                    }
+                  />
                 </div>
               </TabsContent>
 
-              <TabsContent value="revenue">
-                <div className="space-y-6">
-                  <div className="bg-card p-6 rounded-lg border border-border">
-                    <h3 className="text-lg font-bold mb-4">Bookings by platform</h3>
-                    {platformData.length > 0 ? (
-                      <>
-                        <div className="h-56">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
-                              <Pie
-                                data={platformData}
-                                cx="50%"
-                                cy="50%"
-                                innerRadius="55%"
-                                outerRadius="80%"
-                                dataKey="revenue"
-                                stroke={resolveToken('--card')}
-                                strokeWidth={2}
-                                animationBegin={0}
-                                animationDuration={500}
-                                animationEasing="ease-out"
-                                onMouseEnter={(_: unknown, index: number) => setPlatformActiveIndex(index)}
-                                onMouseLeave={() => setPlatformActiveIndex(null)}
-                              >
-                                {platformData.map((entry, index) => (
-                                  <Cell
-                                    key={`cell-${index}`}
-                                    fill={entry.color}
-                                    opacity={platformActiveIndex === null || platformActiveIndex === index ? 1 : 0.3}
-                                    style={{ transition: 'opacity 0.2s ease' }}
-                                  />
-                                ))}
-                                <Label
-                                  content={({ viewBox }) => {
-                                    const { cx, cy } = viewBox as { cx: number; cy: number }
-                                    return (
-                                      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
-                                        <tspan x={cx} y={cy - 8} className="fill-foreground text-lg font-bold">
-                                          {formatCompactCurrency(platformTotal)}
-                                        </tspan>
-                                        <tspan x={cx} y={cy + 12} className="fill-muted-foreground text-xs">
-                                          Revenue
-                                        </tspan>
-                                      </text>
-                                    )
-                                  }}
-                                />
-                              </Pie>
-                              <Tooltip content={<PlatformRevenueTooltip />} isAnimationActive={false} />
-                            </PieChart>
-                          </ResponsiveContainer>
-                        </div>
-                        <div className="flex flex-wrap gap-3 justify-center text-xs px-4">
-                          {platformData.map((entry) => (
-                            <div key={entry.platform} className="flex items-center gap-1.5">
-                              <div className="w-3 h-2.5 rounded-sm" style={{ backgroundColor: entry.color }} />
-                              <span className="text-muted-foreground">{entry.platform}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </>
+              <TabsContent value="guests">
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className={cn(CARD_FLAT, CARD_INSET)}>
+                    <h3 className="mb-4 font-semibold">Revenue by platform</h3>
+                    {platforms.length > 0 ? (
+                      <RankedBars
+                        format={formatCurrency}
+                        rows={platforms.map(({ platform, revenue }, i) => ({
+                          name: platform,
+                          value: revenue,
+                          color: getPlatformColor(platform, i),
+                        }))}
+                      />
                     ) : (
-                      <div className="text-center py-8">
-                        <EmptyMark className="w-12 h-12 mx-auto mb-2" />
-                        <p className="text-muted-foreground">No bookings to show</p>
-                      </div>
+                      <p className="text-sm text-muted-foreground">No bookings in these dates</p>
                     )}
                   </div>
-
-                  <div className="bg-card p-6 rounded-lg border border-border">
-                    <h3 className="text-lg font-bold mb-4">Guests</h3>
-                    <div className="grid grid-cols-3 gap-4">
-                      <div>
-                        <div className="text-sm text-muted-foreground">Guests</div>
-                        <div className="text-2xl font-bold">{data.guestStats?.totalGuests || 0}</div>
-                      </div>
-                      <div>
-                        <div className="text-sm text-muted-foreground">Repeat guests</div>
-                        <div className="text-2xl font-bold">{data.guestStats?.repeatGuests || 0}</div>
-                      </div>
-                      <div>
-                        <div className="text-sm text-muted-foreground">Share who repeat</div>
-                        <div className="text-2xl font-bold">
-                          {formatPercentage(
-                            data.guestStats?.totalGuests ? (data.guestStats.repeatGuests / data.guestStats.totalGuests) * 100 : 0,
-                            1,
-                          )}
-                        </div>
-                      </div>
-                    </div>
+                  <div className={cn(CARD_FLAT, CARD_INSET, 'self-start')}>
+                    <h3 className="font-semibold">Guests</h3>
+                    <p className="mb-5 mt-3 text-3xl font-semibold tracking-tight tabular-nums">{guests.toLocaleString()}</p>
+                    <ShareBar
+                      fill="bg-metric-profit"
+                      parts={[
+                        { label: 'Repeat guests', value: repeatGuests, display: repeatGuests.toLocaleString() },
+                        { label: 'New guests', value: guests - repeatGuests, display: (guests - repeatGuests).toLocaleString() },
+                      ]}
+                    />
                   </div>
                 </div>
               </TabsContent>
@@ -480,6 +285,6 @@ export const PropertyDetailModal = ({ propertyId, propertyName, from, to }: Prop
           </div>
         )}
       </StateWrapper>
-    </Modal>
+    </RecordDialog>
   )
 }

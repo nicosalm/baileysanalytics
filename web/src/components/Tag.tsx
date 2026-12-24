@@ -1,3 +1,4 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { getTagColor } from '@/lib/theme'
 
@@ -27,7 +28,7 @@ export const Tag: React.FC<TagProps> = ({ tag, size = 'sm', onClick, onRemove, s
       onClick={onClick}
     >
       {/* the dot carries the tag's identity color; the text stays in the text color */}
-      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: getTagColor(tag) }} aria-hidden />
+      <Dot color={getTagColor(tag)} />
       <span className="truncate">{tag.name}</span>
       {onRemove && (
         <button

@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useState, useEffect } from 'react'
+import { CARD_X } from '@/lib/layout'
 import { useGoals, saveGoals } from '@/hooks/use-api'
 import { useToast } from '@/contexts/toast'
 import { LoadingState } from '@/components/LoadingState'
@@ -136,12 +137,12 @@ export const GoalManagementPanel: React.FC = () => {
       description="The goals you turn on appear on the Overview."
       flush
       action={
-        <Button size="sm" onClick={handleSave} loading={isSaving} loadingText="Saving..." disabled={!isDirty}>
+        <Button size="sm" onClick={handleSave} loading={isSaving} loadingText="Saving" disabled={!isDirty}>
           Save
         </Button>
       }
     >
-      <div className={`hidden sm:grid ${GRID} px-6 py-2.5 border-b border-border text-xs font-medium text-muted-foreground`}>
+      <div className={`hidden sm:grid ${GRID} ${CARD_X} py-2.5 border-b border-border text-xs font-medium text-muted-foreground`}>
         <span>Metric</span>
         <span>Target</span>
         <span>Period</span>

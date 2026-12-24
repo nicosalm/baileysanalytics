@@ -1,10 +1,12 @@
+import { Dot } from '@/components/Dot'
 import type React from 'react'
 import { useMemo, useState } from 'react'
-import { MetricCard } from '@/components/MetricCard'
+import { compareStat } from '@/components/lead/compare'
+import { StatStrip } from '@/components/lead/StatStrip'
 import { StateWrapper } from '@/components/StateWrapper'
 import { RevenueChart } from '@/components/charts/RevenueChart'
 import { GuestSpendChart } from '@/components/charts/GuestSpendChart'
-import { RevenueFlowSankey, RevenueFlowLegend } from '@/components/charts/RevenueFlowSankey'
+import { RevenueFlowList, RevenueFlowSankey } from '@/components/charts/RevenueFlowSankey'
 import { ChartWrapper } from '@/components/ChartWrapper'
 import { useGoalProgress } from '@/hooks/use-api'
 import { getMonthlyGoalValue } from '@/utils/goals'
@@ -16,6 +18,7 @@ import { useToast } from '@/contexts/toast'
 import { downloadCsv } from '@/utils/csv'
 import { formatPercentage, formatCurrency } from '@/utils/formatters'
 import { detectGranularity } from '@/utils/chart-helpers'
+import { isWholeMonth } from '@/utils/whole-months'
 import { useDashboard } from '@/contexts/dashboard'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
 
@@ -216,7 +219,9 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
       const monthKey = m.month.substring(0, 7)
       monthAgg.set(monthKey, (monthAgg.get(monthKey) || 0) + (m.revenue || 0))
     }
-    const monthEntries = Array.from(monthAgg.entries()).map(([month, revenue]) => ({ month, revenue }))
+    const monthEntries = Array.from(monthAgg.entries())
+      .map(([month, revenue]) => ({ month, revenue }))
+      .filter(({ month }) => isWholeMonth(month, filters.dateRange))
     const monthRevenues = monthEntries.map((m) => m.revenue)
     const avgMonthlyRevenue = monthRevenues.length > 0 ? monthRevenues.reduce((sum, r) => sum + r, 0) / monthRevenues.length : 0
     const bestMonthValue = monthRevenues.length > 0 ? Math.max(...monthRevenues) : 0
@@ -260,12 +265,22 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
         previousTaxes,
         previousOperatingProfit,
         previousProfitMargin,
-        periodLabel: comparisonLabel ? `vs ${comparisonLabel}` : '',
+        periodLabel: comparisonLabel,
         hasComparison: comparisonMode !== 'none' && previousPeriod && monthlyData.some((m) => m.previousRevenue !== undefined),
       },
       platforms: platformData,
       monthly: monthlyData,
       granularity,
+      revenueFlow: {
+        platforms: platformData.map((p) => ({ platform: p.name, grossRevenue: p.revenue })),
+        hostFees,
+        guestFees,
+        taxes,
+        operatingExpenses,
+        grossRevenue,
+        netRevenue,
+        operatingProfit,
+      },
       highlights: {
         avgMonthlyRevenue,
         bestMonthValue,
@@ -275,7 +290,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
         monthCount: monthEntries.length,
       },
     }
-  }, [data, comparisonMode, comparisonLabel])
+  }, [data, comparisonMode, comparisonLabel, filters.dateRange])
 
   if (loading || !processedData) {
     return (
@@ -283,7 +298,6 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
         loading={loading}
         error={null}
         empty={!data && !loading}
-        loadingMessage="Loading profit & loss data..."
         emptyMessage="No financial data"
         emptySubMessage="Choose dates to see your profit and loss"
         minHeight={300}
@@ -293,107 +307,83 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
     )
   }
 
-  const { revenue, profitability, comparison, platforms, monthly, granularity, highlights } = processedData
+  const { revenue, profitability, comparison, platforms, monthly, granularity, highlights, revenueFlow } = processedData
+  const hasExpenses = revenue.operatingExpenses.total > 0
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-        <MetricCard
-          label="Revenue"
-          value={revenue.gross}
-          format="currency"
-          tooltip={METRIC_DEFINITIONS.revenue}
-          subValue={
-            comparisonMode !== 'none' && comparison.previousRevenue > 0 ? (
-              <>
-                {comparison.periodLabel}: {formatCurrency(comparison.previousRevenue)}
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && comparison.previousRevenue > 0
-              ? {
-                  value: comparison.revenueGrowth,
-                  isPositive: comparison.revenueGrowth > 0,
-                }
-              : undefined
-          }
-          staggerIndex={0}
-        />
-        <MetricCard
-          label={revenue.operatingExpenses.total > 0 ? 'Fees and expenses' : 'Platform fees'}
-          value={revenue.totalCosts}
-          format="currency"
-          tooltip={METRIC_DEFINITIONS.costs}
-          subValue={
-            comparisonMode !== 'none' && comparison.previousTotalCosts > 0 ? (
-              <>
-                {comparison.periodLabel}: {formatCurrency(comparison.previousTotalCosts)}
-              </>
-            ) : revenue.operatingExpenses.total > 0 ? (
-              `${formatCurrency(revenue.hostFees)} in platform fees`
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && comparison.costsGrowth !== 0
-              ? {
-                  value: comparison.costsGrowth,
-                  isPositive: comparison.costsGrowth < 0,
-                }
-              : undefined
-          }
-          staggerIndex={1}
-        />
-        <MetricCard
-          label="Taxes"
-          value={revenue.taxes}
-          format="currency"
-          tooltip={METRIC_DEFINITIONS.taxCollected}
-          subValue={
-            comparisonMode !== 'none' && comparison.previousTaxes > 0 ? (
-              <>
-                {comparison.periodLabel}: {formatCurrency(comparison.previousTaxes)}
-              </>
-            ) : (
-              `${formatPercentage(data?.effectiveTaxRate ?? (revenue.gross > 0 ? (revenue.taxes / revenue.gross) * 100 : 0), 1)} tax rate`
+      <StatStrip
+        stats={[
+          {
+            label: 'Revenue',
+            value: formatCurrency(revenue.gross),
+            tooltip: METRIC_DEFINITIONS.revenue,
+            ...compareStat({
+              value: revenue.gross,
+              previous: comparison.previousRevenue,
+              label: comparison.periodLabel,
+              format: formatCurrency,
+            }),
+          },
+          {
+            label: hasExpenses ? 'Fees and expenses' : 'Platform fees',
+            value: formatCurrency(revenue.totalCosts),
+            tooltip: METRIC_DEFINITIONS.costs,
+            ...compareStat({
+              value: revenue.totalCosts,
+              previous: comparison.previousTotalCosts,
+              label: comparison.periodLabel,
+              format: formatCurrency,
+              isLowerBetter: true,
+            }),
+          },
+          {
+            label: 'Taxes',
+            value: formatCurrency(revenue.taxes),
+            tooltip: METRIC_DEFINITIONS.taxCollected,
+            ...compareStat({
+              value: revenue.taxes,
+              previous: comparison.previousTaxes,
+              label: comparison.periodLabel,
+              format: formatCurrency,
+            }),
+          },
+          {
+            label: hasExpenses ? 'Operating profit' : 'Net revenue',
+            value: formatCurrency(revenue.operatingProfit),
+            tooltip: hasExpenses ? METRIC_DEFINITIONS.operatingProfit : METRIC_DEFINITIONS.netRevenue,
+            isNegative: revenue.operatingProfit < 0,
+            ...compareStat({
+              value: revenue.operatingProfit,
+              previous: comparison.previousOperatingProfit,
+              label: comparison.periodLabel,
+              format: formatCurrency,
+            }),
+          },
+        ]}
+      />
+
+      {platforms.length > 0 && (
+        <ChartWrapper
+          title="Where your revenue goes"
+          height="auto"
+          responsive={false}
+          actions={
+            revenue.operatingProfit > 0 && (
+              <p className="text-right text-sm text-muted-foreground">
+                You kept <span className="font-semibold text-foreground">{formatPercentage(profitability.operatingMargin, 0)}</span>
+              </p>
             )
           }
-          trend={
-            comparisonMode !== 'none' && comparison.taxesGrowth !== 0
-              ? {
-                  value: comparison.taxesGrowth,
-                  isPositive: comparison.taxesGrowth > 0,
-                }
-              : undefined
-          }
-          staggerIndex={2}
-        />
-        <MetricCard
-          label={revenue.operatingExpenses.total > 0 ? 'Operating profit' : 'Net revenue'}
-          value={revenue.operatingProfit}
-          format="currency"
-          tooltip={revenue.operatingExpenses.total > 0 ? METRIC_DEFINITIONS.operatingProfit : METRIC_DEFINITIONS.netRevenue}
-          tone={profitability.operatingMargin < 0 ? 'negative' : undefined}
-          subValue={
-            comparisonMode !== 'none' && comparison.previousOperatingProfit > 0 ? (
-              <>
-                {comparison.periodLabel}: {formatCurrency(comparison.previousOperatingProfit)}
-              </>
-            ) : (
-              `${formatPercentage(profitability.operatingMargin, 1)} margin`
-            )
-          }
-          trend={
-            comparisonMode !== 'none' && comparison.operatingProfitGrowth !== 0
-              ? {
-                  value: comparison.operatingProfitGrowth,
-                  isPositive: comparison.operatingProfitGrowth > 0,
-                }
-              : undefined
-          }
-          staggerIndex={3}
-        />
-      </div>
+        >
+          <div className="hidden md:block" style={{ height: Math.max(360, platforms.length * 50 + 100) }}>
+            <RevenueFlowSankey data={revenueFlow} />
+          </div>
+          <div className="md:hidden">
+            <RevenueFlowList data={revenueFlow} />
+          </div>
+        </ChartWrapper>
+      )}
 
       {/* P&L Chart - Direct without wrapper */}
       <RevenueChart
@@ -407,51 +397,14 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
         revenueGoal={revenueGoal}
       />
 
-      {/* Revenue highlights — summarize the trend above */}
       {highlights.monthCount > 1 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-          <MetricCard label="Average month" value={highlights.avgMonthlyRevenue} format="currency" size="sm" staggerIndex={4} />
-          <MetricCard
-            label="Best month"
-            value={highlights.bestMonthValue}
-            format="currency"
-            size="sm"
-            subValue={highlights.bestMonthLabel}
-            staggerIndex={5}
-          />
-          <MetricCard
-            label="Slowest month"
-            value={highlights.lowestMonthValue}
-            format="currency"
-            size="sm"
-            subValue={highlights.lowestMonthLabel}
-            staggerIndex={6}
-          />
-        </div>
-      )}
-
-      {/* Revenue Flow Sankey */}
-      {platforms.length > 0 && (
-        <ChartWrapper title="Where your revenue goes" height={Math.max(360, platforms.length * 50 + 100)} responsive={false}>
-          {/* a flow diagram can't compress below this width; the wrapper scrolls instead */}
-          <div className="h-full flex flex-col min-w-[640px]">
-            <div className="flex-1">
-              <RevenueFlowSankey
-                data={{
-                  platforms: platforms.map((p) => ({ platform: p.name, grossRevenue: p.revenue })),
-                  hostFees: revenue.hostFees,
-                  guestFees: revenue.guestFees,
-                  taxes: revenue.taxes,
-                  operatingExpenses: revenue.operatingExpenses,
-                  grossRevenue: revenue.gross,
-                  netRevenue: revenue.net,
-                  operatingProfit: revenue.operatingProfit,
-                }}
-              />
-            </div>
-            <RevenueFlowLegend hasOpex={revenue.operatingExpenses.total > 0} />
-          </div>
-        </ChartWrapper>
+        <StatStrip
+          stats={[
+            { label: 'Average month', value: formatCurrency(highlights.avgMonthlyRevenue) },
+            { label: 'Best month', value: formatCurrency(highlights.bestMonthValue), note: highlights.bestMonthLabel },
+            { label: 'Slowest month', value: formatCurrency(highlights.lowestMonthValue), note: highlights.lowestMonthLabel },
+          ]}
+        />
       )}
 
       {/* guest charges */}
@@ -463,7 +416,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
           byChannel={data.chargeComposition.byChannel}
           actions={
             <Button variant="ghost" size="sm" onClick={handleDownloadCharges} className="text-muted-foreground hover:text-foreground">
-              <Download className="w-4 h-4" />
+              <Download className="size-4" />
               Export
             </Button>
           }
@@ -481,11 +434,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
               <ul className="mt-3 divide-y divide-border/60">
                 {data.chargeComposition.details.map((detail: ChargeDetail) => (
                   <li key={`${detail.type}-${detail.description}`} className="flex items-center gap-2 py-2 text-sm">
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: getChargeColor(chargeKindFor(detail.type)) }}
-                      aria-hidden
-                    />
+                    <Dot color={getChargeColor(chargeKindFor(detail.type))} />
                     <span className="min-w-0 truncate">{detail.description}</span>
                     <span className="mr-auto shrink-0 text-xs text-muted-foreground">
                       {detail.count.toLocaleString()} {detail.count === 1 ? 'booking' : 'bookings'}

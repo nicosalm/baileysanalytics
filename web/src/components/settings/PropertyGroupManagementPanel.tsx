@@ -149,7 +149,7 @@ const GroupRow: React.FC<{
 
       <div className="flex shrink-0 items-center gap-1">
         <Button variant="ghost" size="icon-sm" onClick={() => onEdit(group)} aria-label={`Edit ${group.name}`}>
-          <Edit2 className="w-4 h-4" />
+          <Edit2 className="size-4" />
         </Button>
         <Button
           variant="ghost"
@@ -158,7 +158,7 @@ const GroupRow: React.FC<{
           aria-label={`Delete ${group.name}`}
           className="text-muted-foreground hover:text-destructive"
         >
-          <Trash2 className="w-4 h-4" />
+          <Trash2 className="size-4" />
         </Button>
       </div>
     </div>
@@ -237,7 +237,7 @@ export const PropertyGroupManagementPanel: React.FC = () => {
           !isAddingNew &&
           !editingGroupId && (
             <Button size="sm" onClick={() => setIsAddingNew(true)}>
-              <Plus className="w-4 h-4" />
+              <Plus className="size-4" />
               Add group
             </Button>
           )
@@ -279,7 +279,6 @@ export const PropertyGroupManagementPanel: React.FC = () => {
         title="Delete group?"
         message={`"${deleteConfirm?.name}" will be deleted. Its properties are not affected.`}
         confirmText="Delete"
-        variant="danger"
       />
     </>
   )

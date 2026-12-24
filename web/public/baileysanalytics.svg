@@ -1,26 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 3 56 56">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Baileys Analytics</title>
-  <style>
-  .fg {
-    fill: #1d3b5c;
-  }
-  .water {
-    fill: #86a5c3;
-  }
-  @media (prefers-color-scheme: dark) {
-    .fg {
-      fill: #e9eef4;
-    }
-    .water {
-      fill: #6f8fb0;
-    }
-  }
-  </style>
-  <clipPath id="sun"><circle cx="32" cy="31" r="27" /></clipPath>
-  <g clip-path="url(#sun)">
-    <rect class="fg" x="5" y="27" width="15" height="14" />
-    <rect class="fg" x="24.5" y="17" width="15" height="24" />
-    <rect class="fg" x="44" y="0" width="15" height="41" />
-    <rect class="water" x="0" y="45.5" width="64" height="12" />
-  </g>
+  <rect width="64" height="64" rx="13" fill="#1d3b5c" />
+  <path
+    fill="#fff"
+    d="M17.65 53H24.24V50.72C26.48 52.16 29.14 53 32 53C39.93 53 46.35 46.57 46.35 38.65C46.35 30.72 39.93 24.29 32 24.29C29.14 24.29 26.48 25.13 24.24 26.57V11H17.65ZM40.29 42.15H23.71C23.71 37.57 27.42 33.86 32 33.86C36.58 33.86 40.29 37.57 40.29 42.15Z"
+  />
 </svg>

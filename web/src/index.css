@@ -79,6 +79,16 @@
   }
 }
 
+/* icons keep one line weight at every size, instead of growing heavier as they get larger */
+@layer base {
+  .lucide {
+    stroke-width: 1.5px;
+  }
+  .lucide * {
+    vector-effect: non-scaling-stroke;
+  }
+}
+
 @layer utilities {
   .scrollbar-hide {
     -ms-overflow-style: none;
@@ -88,29 +98,16 @@
     display: none;
   }
 
-  .animate-delay-100 {
-    animation-delay: 100ms;
-  }
-  .animate-delay-200 {
-    animation-delay: 200ms;
-  }
-  .animate-delay-300 {
-    animation-delay: 300ms;
-  }
-
-  .hover-lift {
-    transition:
-      transform 0.2s ease,
-      box-shadow 0.2s ease;
-  }
-  .hover-lift:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.1);
-  }
-
-  .stagger-fade-in {
-    animation: staggerFadeIn 0.4s ease-out both;
-    animation-delay: calc(var(--stagger-index, 0) * 60ms);
+  /* a shadow at whichever edge still has content to scroll to. the covers move with the content
+     and hide the shadows once an end is reached */
+  .scroll-cue {
+    --cue-ground: var(--scroll-ground, var(--card));
+    --cue-shade: color-mix(in oklab, var(--foreground) 18%, transparent);
+    background:
+      linear-gradient(to right, var(--cue-ground) 40%, transparent) left / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--cue-ground) 40%, transparent) right / 2.5rem 100% no-repeat local,
+      linear-gradient(to right, var(--cue-shade), transparent) left / 0.75rem 100% no-repeat scroll,
+      linear-gradient(to left, var(--cue-shade), transparent) right / 0.75rem 100% no-repeat scroll;
   }
 
   .status-pulse {
@@ -120,7 +117,7 @@
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0 1000px var(--input) inset;
+    -webkit-box-shadow: 0 0 0 1000px var(--card) inset;
     -webkit-text-fill-color: var(--foreground);
     caret-color: var(--foreground);
     transition: background-color 5000s ease-in-out 0s;
@@ -137,151 +134,6 @@
   }
 }
 
-@keyframes staggerFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes heroFadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.hero-stagger {
-  opacity: 0;
-  animation: heroFadeUp 0.6s ease-out forwards;
-  animation-delay: calc(var(--hero-index, 0) * 120ms + 200ms);
-}
-
-@keyframes tourProgress {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
-}
-
-.tour-progress {
-  animation: tourProgress linear forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tour-progress {
-    animation: none;
-  }
-}
-
-/* logo sunrise: the columns sink below the horizon and rise back out while the water ripples */
-@keyframes logoRise {
-  0% {
-    transform: none;
-    animation-timing-function: cubic-bezier(0.3, 0.5, 0.4, 1);
-  }
-  24% {
-    transform: translateY(44px);
-  }
-  27% {
-    transform: translateY(44px);
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  100% {
-    transform: none;
-  }
-}
-
-@keyframes logoRipple {
-  0%,
-  100% {
-    transform: none;
-  }
-  30% {
-    transform: translateX(-2px);
-  }
-  65% {
-    transform: translateX(1.5px);
-  }
-}
-
-.logo-rising .logo-column {
-  animation: logoRise 1.8s both;
-}
-
-.logo-rising .logo-water {
-  animation: logoRipple 1.8s ease-in-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logo-rising .logo-column,
-  .logo-rising .logo-water {
-    animation: none;
-  }
-}
-
-/* landing page tokens: daylight, or night over the harbor */
-:root {
-  --landing-bg: oklch(0.972 0.003 250);
-  --landing-bg-alt: oklch(0.95 0.005 250);
-  --landing-card: oklch(1 0 0);
-  --landing-fg: oklch(0.252 0.028 251);
-  --landing-body: oklch(0.42 0.02 250);
-  --landing-body-bright: oklch(0.38 0.022 250);
-  --landing-caption: oklch(0.5 0.02 250);
-  --landing-sky: oklch(0.985 0.002 250);
-  --landing-haze: oklch(0.88 0.04 240 / 0.6);
-}
-
-.dark {
-  --landing-bg: oklch(0.19 0.028 251);
-  --landing-bg-alt: oklch(0.214 0.029 251);
-  --landing-card: oklch(0.235 0.032 252);
-  --landing-fg: oklch(1 0 0);
-  --landing-body: oklch(0.75 0.01 250);
-  --landing-body-bright: oklch(0.78 0.01 250);
-  --landing-caption: oklch(0.65 0.01 250);
-  --landing-sky: oklch(0.155 0.026 252);
-  --landing-haze: oklch(0.45 0.09 245 / 0.45);
-}
-
-/* landing page sections; the hero has a harbor-blue haze behind the product tour */
-.landing-hero > *,
-.landing-section-primary > *,
-.landing-section-secondary > * {
-  position: relative;
-  z-index: 2;
-}
-
-.landing-hero {
-  background:
-    radial-gradient(ellipse 100% 55% at 50% 88%, var(--landing-haze), transparent 75%),
-    linear-gradient(to bottom, var(--landing-sky), var(--landing-bg) 45%);
-}
-
-.landing-section-primary {
-  background: var(--landing-bg);
-}
-
-.landing-section-secondary {
-  background: var(--landing-bg-alt);
-}
-
-/* serif headings on the landing page */
-.landing-serif {
-  font-family: "Newsreader", "Georgia", serif;
-}
-
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -291,18 +143,21 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
   --color-background: var(--background);
+  --color-tint: var(--tint);
+  --color-scrim: var(--scrim);
+  --color-harbor: var(--harbor);
+  --color-harbor-deep: var(--harbor-deep);
+  --shadow-float: var(--float);
+  --shadow-lifted: var(--lifted);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
-  --color-landing-bg: var(--landing-bg);
-  --color-landing-fg: var(--landing-fg);
-  --color-landing-caption: var(--landing-caption);
-  --color-landing-card: var(--landing-card);
-  --color-landing-body: var(--landing-body);
-  --color-landing-body-bright: var(--landing-body-bright);
+  --color-primary-hover: var(--primary-hover);
+  --shadow-raised: var(--raised);
+  --shadow-raised-quiet: var(--raised-quiet);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -314,14 +169,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 /* domain tokens — change values here to retheme the entire dashboard */
@@ -339,12 +186,6 @@
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
   --color-info-fg: var(--info-fg);
-
-  /* extra icon accent colors for MetricCard */
-  --color-purple-subtle: var(--purple-subtle);
-  --color-purple-fg: var(--purple-fg);
-  --color-orange-subtle: var(--orange-subtle);
-  --color-orange-fg: var(--orange-fg);
 
   /* occupancy heatmap scale (6 levels: empty → excellent) */
   --color-occ-low: var(--occ-low);
@@ -366,8 +207,6 @@
   /* metric series colors (chart lines/bars and legend swatches) */
   --color-metric-revenue: var(--metric-revenue);
   --color-metric-occupancy: var(--metric-occupancy);
-  --color-metric-bookings: var(--metric-bookings);
-  --color-metric-expenses: var(--metric-expenses);
   --color-metric-profit: var(--metric-profit);
   --color-metric-tax: var(--metric-tax);
 
@@ -386,32 +225,38 @@
   color-scheme: light;
   --radius: 0.625rem;
   --background: oklch(0.972 0.003 250);
+  /* public pages: the ground a page opens on, the navy it closes on, and the lift under product pictures */
+  --tint: oklch(0.948 0.015 249);
+  --harbor: oklch(0.3 0.06 252);
+  --harbor-deep: oklch(0.255 0.052 252);
+  --float: 0 1px 2px oklch(0.25 0.03 251 / 8%), 0 12px 24px -8px oklch(0.3 0.06 252 / 14%), 0 32px 56px -20px oklch(0.3 0.06 252 / 28%);
+  /* open menus stand between a card and a dialog */
+  --lifted: 0 1px 2px oklch(0.25 0.03 251 / 8%), 0 8px 20px -6px oklch(0.3 0.06 252 / 22%);
+  /* the navy laid over the page behind a dialog */
+  --scrim: oklch(0.255 0.052 252 / 50%);
   --foreground: oklch(0.252 0.028 251);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.252 0.028 251);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.252 0.028 251);
   --primary: oklch(0.346 0.068 252);
+  --primary-hover: oklch(0.4 0.08 252);
+  /* buttons and other controls: a lit top edge, a firm lower one, and a short shadow */
+  --raised: inset 0 1px 0 oklch(1 0 0 / 18%), inset 0 -2px 0 oklch(0 0 0 / 22%), 0 1px 2px oklch(0.3 0.06 252 / 30%);
+  --raised-quiet: inset 0 -2px 0 oklch(0.3 0.06 252 / 6%), 0 1px 2px oklch(0.3 0.06 252 / 10%);
   --primary-foreground: oklch(0.99 0.002 250);
   --secondary: oklch(0.95 0.005 250);
   --secondary-foreground: oklch(0.252 0.028 251);
   --muted: oklch(0.95 0.005 250);
   --muted-foreground: oklch(0.5 0.023 246);
-  --accent: oklch(0.94 0.006 250);
+  /* the row under the pointer, and chosen days in the calendar */
+  --accent: oklch(0.942 0.018 249);
   --accent-foreground: oklch(0.252 0.028 251);
   /* one red: shadcn's destructive is the app's danger */
   --destructive: var(--danger);
   --border: oklch(0.905 0.007 250);
-  --input: oklch(0.905 0.007 250);
+  --input: oklch(0.86 0.014 250);
   --ring: oklch(0.346 0.068 252);
-  --sidebar: oklch(0.96 0.004 250);
-  --sidebar-foreground: oklch(0.252 0.028 251);
-  --sidebar-primary: oklch(0.346 0.068 252);
-  --sidebar-primary-foreground: oklch(0.99 0.002 250);
-  --sidebar-accent: oklch(0.94 0.006 250);
-  --sidebar-accent-foreground: oklch(0.252 0.028 251);
-  --sidebar-border: oklch(0.905 0.007 250);
-  --sidebar-ring: oklch(0.346 0.068 252);
   --logo-fg: oklch(0.346 0.068 252);
   --logo-water: oklch(0.709 0.056 248);
 
@@ -431,58 +276,57 @@
   --info-subtle: oklch(0.958 0.02 245);
   --info-fg: oklch(0.4 0.08 248);
 
-  /* extra icon accents */
-  --purple-subtle: oklch(0.969 0.021 300);
-  --purple-fg: oklch(0.44 0.191 300);
-  --orange-subtle: oklch(0.985 0.021 51);
-  --orange-fg: oklch(0.467 0.152 45);
-
   /* occupancy heatmap scale */
-  --occ-low: oklch(0.95 0.02 195);
-  --occ-low-border: oklch(0.88 0.04 195);
-  --occ-fair: oklch(0.9 0.04 195);
-  --occ-fair-border: oklch(0.82 0.07 195);
-  --occ-good: oklch(0.83 0.07 195);
-  --occ-good-border: oklch(0.74 0.09 195);
-  --occ-great: oklch(0.75 0.1 195);
-  --occ-great-border: oklch(0.67 0.11 195);
-  --occ-excellent: oklch(0.66 0.12 195);
-  --occ-excellent-border: oklch(0.58 0.12 195);
+  --occ-low: oklch(0.935 0.03 195);
+  --occ-low-border: oklch(0.87 0.045 195);
+  --occ-fair: oklch(0.875 0.052 195);
+  --occ-fair-border: oklch(0.8 0.07 195);
+  --occ-good: oklch(0.805 0.072 195);
+  --occ-good-border: oklch(0.72 0.09 195);
+  --occ-great: oklch(0.73 0.09 195);
+  --occ-great-border: oklch(0.65 0.1 195);
+  --occ-excellent: oklch(0.655 0.105 195);
+  --occ-excellent-border: oklch(0.57 0.095 195);
 
   /* chart infrastructure */
-  --chart-reference: oklch(0.707 0.023 264);
-  --chart-goal: oklch(0.585 0.233 277.1);
-  --chart-comparison: oklch(0.704 0.04 264);
+  --chart-reference: oklch(0.65 0.02 250);
+  --chart-goal: oklch(0.5 0.025 250);
+  --chart-comparison: oklch(0.66 0.035 250);
 
   /* metric series colors */
-  --metric-revenue: oklch(0.588 0.19 240);
-  --metric-occupancy: oklch(0.6 0.12 195);
-  --metric-bookings: oklch(0.795 0.184 78);
-  --metric-expenses: oklch(0.606 0.22 300);
-  --metric-profit: oklch(0.6 0.16 162.5);
-  --metric-tax: oklch(0.637 0.237 25.3);
+  --metric-revenue: oklch(0.412 0.081 250);
+  --metric-occupancy: oklch(0.58 0.095 195);
+  --metric-profit: oklch(0.56 0.12 156);
+  --metric-tax: oklch(0.6 0.16 20);
 
-  /* chart series palette (lightness normalized to ~0.62-0.68 for even visual weight) */
-  /* categorical slots, validated for CVD separation and contrast on --card */
-  --chart-series-1: oklch(0.6 0.19 240);
-  --chart-series-2: oklch(0.6 0.23 27.3);
-  --chart-series-3: oklch(0.6 0.12 195);
-  --chart-series-4: oklch(0.62 0.2 47.6);
-  --chart-series-5: oklch(0.6 0.22 310);
-  --chart-series-6: oklch(0.6 0.16 162.5);
-  --chart-series-7: oklch(0.62 0.16 70.08);
-  --chart-series-8: oklch(0.6 0.23 354.3);
+  /* chart series palette. lib/palette.test.ts holds it to its rules: any two apart in every kind of
+     color vision, 3:1 on cards, inside sRGB. lightness differs on purpose, so hue is not the only cue */
+  --chart-series-1: oklch(0.585 0.135 253);
+  --chart-series-2: oklch(0.659 0.175 13);
+  --chart-series-3: oklch(0.638 0.109 188);
+  --chart-series-4: oklch(0.674 0.153 64);
+  --chart-series-5: oklch(0.453 0.161 301);
+  --chart-series-6: oklch(0.469 0.093 162);
+  --chart-series-7: oklch(0.552 0.108 91);
+  --chart-series-8: oklch(0.545 0.166 343);
 }
 
 .dark {
   color-scheme: dark;
   --background: oklch(0.214 0.029 251);
+  --tint: oklch(0.19 0.028 251);
+  --float: 0 1px 2px oklch(0 0 0 / 30%), 0 12px 24px -8px oklch(0 0 0 / 40%), 0 32px 56px -20px oklch(0 0 0 / 60%);
+  --lifted: 0 1px 2px oklch(0 0 0 / 30%), 0 8px 20px -6px oklch(0 0 0 / 55%);
+  --scrim: oklch(0.12 0.02 251 / 65%);
   --foreground: oklch(0.955 0.005 250);
   --card: oklch(0.256 0.034 253);
   --card-foreground: oklch(0.955 0.005 250);
   --popover: oklch(0.256 0.034 253);
   --popover-foreground: oklch(0.955 0.005 250);
   --primary: oklch(0.876 0.027 250);
+  --primary-hover: oklch(0.93 0.018 250);
+  --raised: inset 0 1px 0 oklch(1 0 0 / 60%), inset 0 -2px 0 oklch(0.3 0.06 252 / 22%), 0 1px 2px oklch(0 0 0 / 40%);
+  --raised-quiet: inset 0 1px 0 oklch(1 0 0 / 7%), inset 0 -2px 0 oklch(0 0 0 / 18%), 0 1px 2px oklch(0 0 0 / 30%);
   --primary-foreground: oklch(0.214 0.029 251);
   --secondary: oklch(0.3 0.032 252);
   --secondary-foreground: oklch(0.955 0.005 250);
@@ -492,16 +336,8 @@
   --accent-foreground: oklch(0.955 0.005 250);
   --destructive: var(--danger);
   --border: oklch(0.33 0.035 252);
-  --input: oklch(0.36 0.035 252);
+  --input: oklch(0.42 0.037 252);
   --ring: oklch(0.876 0.027 250);
-  --sidebar: oklch(0.19 0.028 251);
-  --sidebar-foreground: oklch(0.955 0.005 250);
-  --sidebar-primary: oklch(0.876 0.027 250);
-  --sidebar-primary-foreground: oklch(0.214 0.029 251);
-  --sidebar-accent: oklch(0.3 0.032 252);
-  --sidebar-accent-foreground: oklch(0.955 0.005 250);
-  --sidebar-border: oklch(0.33 0.035 252);
-  --sidebar-ring: oklch(0.876 0.027 250);
   --logo-fg: oklch(0.94 0.01 250);
   --logo-water: oklch(0.55 0.05 250);
 
@@ -519,44 +355,48 @@
   --info-subtle: oklch(0.3 0.045 248);
   --info-fg: oklch(0.85 0.065 245);
 
-  /* extra icon accents */
-  --purple-subtle: oklch(0.22 0.04 300);
-  --purple-fg: oklch(0.82 0.18 300);
-  --orange-subtle: oklch(0.22 0.04 51);
-  --orange-fg: oklch(0.82 0.14 45);
-
   /* occupancy heatmap scale */
-  --occ-low: oklch(0.27 0.03 195);
-  --occ-low-border: oklch(0.36 0.05 195);
-  --occ-fair: oklch(0.32 0.05 195);
-  --occ-fair-border: oklch(0.42 0.07 195);
-  --occ-good: oklch(0.38 0.07 195);
-  --occ-good-border: oklch(0.48 0.09 195);
-  --occ-great: oklch(0.45 0.09 195);
-  --occ-great-border: oklch(0.55 0.11 195);
-  --occ-excellent: oklch(0.53 0.11 195);
-  --occ-excellent-border: oklch(0.63 0.12 195);
+  --occ-low: oklch(0.3 0.035 195);
+  --occ-low-border: oklch(0.38 0.05 195);
+  --occ-fair: oklch(0.35 0.05 195);
+  --occ-fair-border: oklch(0.44 0.065 195);
+  --occ-good: oklch(0.405 0.065 195);
+  --occ-good-border: oklch(0.5 0.08 195);
+  --occ-great: oklch(0.46 0.077 195);
+  --occ-great-border: oklch(0.56 0.093 195);
+  --occ-excellent: oklch(0.515 0.086 195);
+  --occ-excellent-border: oklch(0.62 0.103 195);
 
   /* chart infrastructure */
-  --chart-reference: oklch(0.6 0.03 264);
-  --chart-goal: oklch(0.64 0.23 277.1);
-  --chart-comparison: oklch(0.66 0.05 264);
+  --chart-reference: oklch(0.6 0.03 250);
+  --chart-goal: oklch(0.72 0.025 250);
+  --chart-comparison: oklch(0.6 0.04 250);
 
   /* metric series colors */
-  --metric-revenue: oklch(0.65 0.19 240);
-  --metric-occupancy: oklch(0.665 0.12 195);
-  --metric-bookings: oklch(0.79 0.18 78);
-  --metric-expenses: oklch(0.68 0.22 300);
-  --metric-profit: oklch(0.665 0.15 162.5);
-  --metric-tax: oklch(0.65 0.22 25.3);
+  --metric-revenue: oklch(0.829 0.079 248);
+  --metric-occupancy: oklch(0.72 0.11 192);
+  --metric-profit: oklch(0.7 0.135 156);
+  --metric-tax: oklch(0.7 0.15 20);
 
-  /* chart series palette (lightness normalized to ~0.68-0.74 for even visual weight) */
-  --chart-series-1: oklch(0.65 0.17 240);
-  --chart-series-2: oklch(0.65 0.21 27.3);
-  --chart-series-3: oklch(0.665 0.12 195);
-  --chart-series-4: oklch(0.665 0.18 47.6);
-  --chart-series-5: oklch(0.65 0.2 310);
-  --chart-series-6: oklch(0.665 0.15 162.5);
-  --chart-series-7: oklch(0.665 0.15 70.08);
-  --chart-series-8: oklch(0.64 0.21 354.3);
+  /* chart series palette */
+  --chart-series-1: oklch(0.656 0.149 249);
+  --chart-series-2: oklch(0.707 0.153 13);
+  --chart-series-3: oklch(0.749 0.119 191);
+  --chart-series-4: oklch(0.802 0.145 66);
+  --chart-series-5: oklch(0.563 0.156 296);
+  --chart-series-6: oklch(0.575 0.135 148);
+  --chart-series-7: oklch(0.682 0.131 98);
+  --chart-series-8: oklch(0.582 0.168 347);
+}
+
+/* the dark theme's lines, quiet text and badges are tuned for a darker ground than the navy */
+.on-harbor {
+  --border: oklch(0.44 0.055 252);
+  --input: oklch(0.5 0.055 252);
+  --muted-foreground: oklch(0.79 0.025 250);
+  --muted: oklch(0.385 0.055 252);
+  --accent: oklch(0.385 0.055 252);
+  --success-subtle: oklch(0.4 0.06 165);
+  --warning-subtle: oklch(0.41 0.055 80);
+  --danger-subtle: oklch(0.4 0.075 22);
 }

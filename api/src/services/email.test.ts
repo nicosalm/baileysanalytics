@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { tierChangeEmail, welcomeEmail, type TierChangeNotice } from './email';
-import { EMAIL_COLORS, EMAIL_COLORS_DARK, renderEmail, renderText, SITE_URL } from './email-layout';
+import { EMAIL_COLORS, EMAIL_COLORS_DARK, EMAIL_WORDMARK, renderEmail, renderText, SITE_URL } from './email-layout';
 
 const base: TierChangeNotice = {
 	propertyCount: 12,
@@ -70,8 +70,10 @@ describe('renderEmail', () => {
 		after: ['Small print.'],
 	});
 
-	it('uses the harbor mark and palette', () => {
-		expect(html).toContain(`${SITE_URL}/apple-touch-icon.png`);
+	it('opens on the navy with the wordmark, and names the brand when images are blocked', () => {
+		expect(html).toContain(EMAIL_WORDMARK.src);
+		expect(html).toContain('alt="Baileys Analytics"');
+		expect(html).toContain(EMAIL_COLORS.harbor);
 		expect(html).toContain(EMAIL_COLORS.primary);
 		expect(html).toContain(EMAIL_COLORS.background);
 		expect(html).not.toMatch(/#3b82f6|#f9fafb|#111827/i);

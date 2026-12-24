@@ -1,26 +1,30 @@
+import { Dot } from '@/components/Dot'
 import { useState, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
+import { LeadChange, ShareBar } from '@/components/lead/LeadPanel'
+import { compareStat } from '@/components/lead/compare'
+import { StatItem } from '@/components/lead/StatStrip'
+import { RankedBars } from '@/components/charts/RankedBars'
+import { CARD, CARD_HEADER, CARD_INSET } from '@/lib/layout'
 import { useDashboardBatch } from '@/hooks/use-api'
 import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
-import { formatCurrency, formatDateDisplay, formatPercentage, parseISO } from '@baileys/utils'
+import { formatCurrency, formatDateDisplay, parseISO } from '@baileys/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label as FormLabel } from '@/components/ui/label'
+import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
-import { Loader2, ChevronDown, Download } from 'lucide-react'
+import { ChevronDown, Download } from 'lucide-react'
 import { api } from '@/lib/api'
 import { DataTable } from '@/components/tables/DataTable'
-import { MetricCard } from '@/components/MetricCard'
 import { ChartWrapper } from '@/components/ChartWrapper'
+import { LoadingState } from '@/components/LoadingState'
 import { StateWrapper } from '@/components/StateWrapper'
 import { CollapsibleTags } from '@/components/CollapsibleTags'
 import { useModal } from '@/contexts/modal'
 import { useDashboard } from '@/contexts/dashboard'
 import { useTheme } from '@/contexts/theme'
-import { getPlatformColor, getTagColor, resolveToken } from '@/lib/theme'
+import { getPlatformColor, getTagColor } from '@/lib/theme'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import type { GuestListItem, GuestSourceData, GuestTagDistribution } from '@/types/api'
-import type { TooltipContentProps } from 'recharts'
-import { PieChart, Pie, Cell, Label, Tooltip, ResponsiveContainer } from 'recharts'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { downloadCsv, toCsv } from '@/utils/csv'
@@ -44,35 +48,7 @@ interface TagChartItem {
   color: string
 }
 
-const GuestSourceTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
-  if (active && payload?.length) {
-    const data = payload[0].payload
-    const total = data.totalGuests || 0
-    const percent = total > 0 ? ((data.count / total) * 100).toFixed(1) : '0.0'
-    return (
-      <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-        <p className="font-semibold text-sm mb-2">{data.source}</p>
-        <div className="space-y-1 text-xs">
-          <div className="flex justify-between gap-4">
-            <span className="text-muted-foreground">Guests:</span>
-            <span className="font-medium">{data.count}</span>
-          </div>
-          {data.revenue !== undefined && data.revenue > 0 && (
-            <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Revenue:</span>
-              <span className="font-medium text-foreground">{formatCurrency(data.revenue)}</span>
-            </div>
-          )}
-          <div className="pt-1 mt-1 border-t border-border flex justify-between gap-4">
-            <span className="text-muted-foreground">Share:</span>
-            <span className="font-medium">{percent}%</span>
-          </div>
-        </div>
-      </div>
-    )
-  }
-  return null
-}
+const formatNights = (nights: number) => `${nights.toFixed(1)} nights`
 
 export const GuestsDashboard = () => {
   const { openModal } = useModal()
@@ -350,10 +326,8 @@ export const GuestsDashboard = () => {
 
   const sourceChartData = useMemo(() => {
     const sources = data?.metrics?.guestsBySource || []
-    const totalGuests = sources.reduce((sum: number, s: GuestSourceData) => sum + s.count, 0)
     return sources.map((source: GuestSourceData, index: number) => ({
       ...source,
-      totalGuests,
       color: getPlatformColor(source.source, index),
     }))
   }, [data?.metrics?.guestsBySource, resolvedTheme])
@@ -397,22 +371,11 @@ export const GuestsDashboard = () => {
     [tagDistribution, resolvedTheme],
   )
 
-  const [guestSourceActiveIndex, setGuestSourceActiveIndex] = useState<number | null>(null)
-  const handleSourceMouseEnter = useCallback((_: unknown, index: number) => setGuestSourceActiveIndex(index), [])
-  const handleSourceMouseLeave = useCallback(() => setGuestSourceActiveIndex(null), [])
-
   // memoized pie chart totals
   const sourceChartTotal = useMemo(
     () => sourceChartData.reduce((sum: number, item: GuestSourceData) => sum + (item.count || 0), 0),
     [sourceChartData],
   )
-
-  // memoized tag chart derived values
-  const tagChartDerived = useMemo(() => {
-    const maxCount = tagChartData.length > 0 ? Math.max(...tagChartData.map((t: TagChartItem) => t.value)) : 0
-    const totalTags = tagDistribution.reduce((sum: number, t: GuestTagDistribution) => sum + t.count, 0)
-    return { maxCount, totalTags }
-  }, [tagChartData, tagDistribution])
 
   const headerCard = <SegmentedControl value={subTab} onChange={setSubTab} options={GUEST_VIEWS} label="Guest view" size="default" />
 
@@ -420,13 +383,7 @@ export const GuestsDashboard = () => {
     return (
       <div className="space-y-6">
         {headerCard}
-        <Suspense
-          fallback={
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-            </div>
-          }
-        >
+        <Suspense fallback={<LoadingState />}>
           <CancelledGuestsTab />
         </Suspense>
       </div>
@@ -437,13 +394,7 @@ export const GuestsDashboard = () => {
     return (
       <div className="space-y-6">
         {headerCard}
-        <Suspense
-          fallback={
-            <div className="flex items-center justify-center py-12">
-              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-            </div>
-          }
-        >
+        <Suspense fallback={<LoadingState />}>
           <InquiriesTab />
         </Suspense>
       </div>
@@ -458,7 +409,6 @@ export const GuestsDashboard = () => {
           loading={isLoading}
           error={error}
           empty={!data && !isLoading && !error}
-          loadingMessage="Loading guest analytics..."
           emptyMessage="No guest data"
           emptySubMessage="Guests will appear after your bookings sync from OwnerRez"
           onRetry={() => window.location.reload()}
@@ -471,174 +421,76 @@ export const GuestsDashboard = () => {
     )
   }
 
+  const { metrics } = data
+  const previousMetrics = comparisonMode !== 'none' ? previousData?.metrics : null
+  const newGuests = metrics.totalGuests - metrics.repeatGuests
+
   return (
     <div className="space-y-6">
       {headerCard}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
-        <MetricCard
-          label="Guests"
-          value={data.metrics.totalGuests}
-          format="number"
-          tooltip={METRIC_DEFINITIONS.guests}
-          subValue={
-            comparisonMode !== 'none' && previousData?.metrics ? (
-              <>
-                {comparisonLabel}: {previousData.metrics.totalGuests}
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousData?.metrics
-              ? {
-                  value:
-                    previousData.metrics.totalGuests > 0
-                      ? ((data.metrics.totalGuests - previousData.metrics.totalGuests) / previousData.metrics.totalGuests) * 100
-                      : data.metrics.totalGuests > 0
-                        ? 100
-                        : 0,
-                  isPositive: data.metrics.totalGuests > previousData.metrics.totalGuests,
-                }
-              : undefined
-          }
-          staggerIndex={0}
-        />
-        <MetricCard
-          label="Repeat guests"
-          value={data.metrics.repeatRate * 100}
-          format="percent"
-          tooltip={METRIC_DEFINITIONS.repeatGuests}
-          subValue={
-            comparisonMode !== 'none' && previousData?.metrics ? (
-              <>
-                {comparisonLabel}: {formatPercentage(previousData.metrics.repeatRate * 100, 1)}
-              </>
-            ) : (
-              `${data.metrics.repeatGuests} of ${data.metrics.totalGuests} guests`
-            )
-          }
-          trend={
-            comparisonMode !== 'none' && previousData?.metrics
-              ? {
-                  value:
-                    previousData.metrics.repeatRate > 0
-                      ? ((data.metrics.repeatRate - previousData.metrics.repeatRate) / previousData.metrics.repeatRate) * 100
-                      : data.metrics.repeatRate > 0
-                        ? 100
-                        : 0,
-                  isPositive: data.metrics.repeatRate > previousData.metrics.repeatRate,
-                }
-              : undefined
-          }
-          staggerIndex={1}
-        />
-        <MetricCard
-          label="Average stay"
-          value={`${data.metrics.avgStayLength.toFixed(1)} nights`}
-          format="custom"
-          tooltip={METRIC_DEFINITIONS.avgStay}
-          subValue={
-            comparisonMode !== 'none' && previousData?.metrics ? (
-              <>
-                {comparisonLabel}: {previousData.metrics.avgStayLength.toFixed(1)} nights
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousData?.metrics
-              ? {
-                  value:
-                    previousData.metrics.avgStayLength > 0
-                      ? ((data.metrics.avgStayLength - previousData.metrics.avgStayLength) / previousData.metrics.avgStayLength) * 100
-                      : data.metrics.avgStayLength > 0
-                        ? 100
-                        : 0,
-                  isPositive: data.metrics.avgStayLength > previousData.metrics.avgStayLength,
-                }
-              : undefined
-          }
-          staggerIndex={2}
-        />
-        <MetricCard
-          label="Average revenue per guest"
-          value={data.metrics.avgSpend}
-          format="currency"
-          subValue={
-            comparisonMode !== 'none' && previousData?.metrics ? (
-              <>
-                {comparisonLabel}: {formatCurrency(previousData.metrics.avgSpend)}
-              </>
-            ) : undefined
-          }
-          trend={
-            comparisonMode !== 'none' && previousData?.metrics && previousData.metrics.avgSpend > 0
-              ? {
-                  value: ((data.metrics.avgSpend - previousData.metrics.avgSpend) / previousData.metrics.avgSpend) * 100,
-                  isPositive: data.metrics.avgSpend > previousData.metrics.avgSpend,
-                }
-              : undefined
-          }
-          tooltip={METRIC_DEFINITIONS.revenuePerGuest}
-          staggerIndex={3}
-        />
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChartWrapper title="Guests by platform" height="auto" noData={sourceChartData.length === 0} responsive={false}>
-          <div style={{ height: 280 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={sourceChartData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius="55%"
-                  outerRadius="80%"
-                  dataKey="count"
-                  stroke={resolveToken('--card')}
-                  strokeWidth={2}
-                  animationBegin={0}
-                  animationDuration={500}
-                  animationEasing="ease-out"
-                  onMouseEnter={handleSourceMouseEnter}
-                  onMouseLeave={handleSourceMouseLeave}
-                >
-                  {sourceChartData.map((entry: GuestSourceData & { color: string }, index: number) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={entry.color}
-                      opacity={guestSourceActiveIndex === null || guestSourceActiveIndex === index ? 1 : 0.3}
-                      style={{ transition: 'opacity 0.2s ease' }}
-                    />
-                  ))}
-                  <Label
-                    content={({ viewBox }) => {
-                      const { cx, cy } = viewBox as { cx: number; cy: number }
-                      return (
-                        <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
-                          <tspan x={cx} y={cy - 8} className="fill-foreground text-lg font-bold">
-                            {sourceChartTotal}
-                          </tspan>
-                          <tspan x={cx} y={cy + 12} className="fill-muted-foreground text-xs">
-                            Guests
-                          </tspan>
-                        </text>
-                      )
-                    }}
-                  />
-                </Pie>
-                <Tooltip content={<GuestSourceTooltip />} isAnimationActive={false} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <div className="flex flex-wrap gap-3 justify-center text-xs px-4">
-            {sourceChartData.map((entry: GuestSourceData & { color: string }) => (
-              <div key={entry.source} className="flex items-center gap-1.5">
-                <div className="w-3 h-2.5 rounded-sm" style={{ backgroundColor: entry.color }} />
-                <span className="text-muted-foreground">{entry.source}</span>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <section className={cn(CARD, CARD_INSET, 'flex flex-col')}>
+          <h2 className="text-lg font-semibold">Guests</h2>
+          <p className="mt-4 text-4xl font-semibold tracking-tight tabular-nums">{metrics.totalGuests.toLocaleString()}</p>
+          <p className="mb-6 mt-1 min-h-5 text-sm text-muted-foreground">
+            {previousMetrics?.totalGuests > 0 && (
+              <LeadChange
+                value={metrics.totalGuests}
+                previous={{ value: previousMetrics.totalGuests, label: comparisonLabel }}
+                format={(count) => count.toLocaleString()}
+              />
+            )}
+          </p>
+          <ShareBar
+            fill="bg-metric-profit"
+            parts={[
+              { label: 'Repeat guests', value: metrics.repeatGuests, display: metrics.repeatGuests.toLocaleString() },
+              { label: 'New guests', value: newGuests, display: newGuests.toLocaleString() },
+            ]}
+          />
+          <div className="mt-auto pt-6">
+            <dl className="grid grid-cols-2 gap-4 border-t border-border pt-5">
+              <div>
+                <StatItem
+                  label="Average stay"
+                  tooltip={METRIC_DEFINITIONS.avgStay}
+                  value={formatNights(metrics.avgStayLength)}
+                  {...compareStat({
+                    value: metrics.avgStayLength,
+                    previous: previousMetrics?.avgStayLength,
+                    label: comparisonLabel,
+                    format: formatNights,
+                  })}
+                />
               </div>
-            ))}
+              <div>
+                <StatItem
+                  label="Revenue per guest"
+                  tooltip={METRIC_DEFINITIONS.revenuePerGuest}
+                  value={formatCurrency(metrics.avgSpend)}
+                  {...compareStat({
+                    value: metrics.avgSpend,
+                    previous: previousMetrics?.avgSpend,
+                    label: comparisonLabel,
+                    format: formatCurrency,
+                  })}
+                />
+              </div>
+            </dl>
           </div>
+        </section>
+
+        <ChartWrapper title="Guests by platform" height="auto" noData={sourceChartData.length === 0} responsive={false}>
+          <RankedBars
+            format={(count) => `${count.toLocaleString()} ${count === 1 ? 'guest' : 'guests'}`}
+            rows={sourceChartData.map(({ source, count, color, revenue }: GuestSourceData & { color: string }) => ({
+              name: source,
+              value: count,
+              color,
+              detail: revenue ? `${formatCurrency(revenue)} in revenue` : undefined,
+            }))}
+          />
         </ChartWrapper>
 
         <ChartWrapper
@@ -648,10 +500,9 @@ export const GuestsDashboard = () => {
           noDataMessage="No tags"
           responsive={false}
         >
-          <div className="space-y-1 overflow-y-auto max-h-[280px] pr-1">
+          <div className="-mx-2 max-h-[280px] space-y-1 overflow-y-auto">
             {tagChartData.map((tag: TagChartItem) => {
-              const percentage = tagChartDerived.maxCount > 0 ? (tag.value / tagChartDerived.maxCount) * 100 : 0
-              const overallPercent = tagChartDerived.totalTags > 0 ? ((tag.value / tagChartDerived.totalTags) * 100).toFixed(0) : '0'
+              const share = sourceChartTotal > 0 ? Math.min(100, (tag.value / sourceChartTotal) * 100) : 0
               const isActive = filters.selectedTags.some((t) => t.id === tag.id)
 
               return (
@@ -667,15 +518,15 @@ export const GuestsDashboard = () => {
                   <div className="flex-1">
                     <div className="flex items-center justify-between gap-3 mb-1.5">
                       <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground">
-                        <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: getTagColor(tag) }} aria-hidden />
+                        <Dot color={getTagColor(tag)} />
                         <span className="truncate">{tag.name}</span>
                       </span>
                       <span className="shrink-0 text-sm tabular-nums">
-                        {tag.value} guests<span className="ml-2 text-xs text-muted-foreground">{overallPercent}%</span>
+                        {tag.value} guests<span className="ml-2 text-xs text-muted-foreground">{share.toFixed(0)}%</span>
                       </span>
                     </div>
                     <div className="w-full bg-muted rounded-full h-1.5">
-                      <div className="h-1.5 rounded-full bg-primary transition-all" style={{ width: `${percentage}%` }} />
+                      <div className="h-1.5 rounded-full bg-primary transition-all" style={{ width: `${share}%` }} />
                     </div>
                   </div>
                 </button>
@@ -687,8 +538,8 @@ export const GuestsDashboard = () => {
 
       <RecurringDateSearch />
 
-      <div className="bg-card rounded-lg shadow-sm border border-border">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-border">
+      <div className={CARD}>
+        <div className={cn('flex flex-wrap items-center justify-between gap-3 border-b border-border', CARD_HEADER)}>
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-semibold">Guest list</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{sortedGuests.length}</span>
@@ -718,7 +569,7 @@ export const GuestsDashboard = () => {
               disabled={sortedGuests.length === 0}
               className="text-muted-foreground hover:text-foreground"
             >
-              <Download className="w-4 h-4" />
+              <Download className="size-4" />
               Export
             </Button>
           </div>
@@ -825,7 +676,7 @@ const RecurringDateSearch = () => {
   )
 
   return (
-    <section className="bg-card rounded-lg shadow-sm border border-border">
+    <section className={CARD}>
       <button
         type="button"
         onClick={() => {
@@ -833,33 +684,33 @@ const RecurringDateSearch = () => {
           if (isOpen) setResults(null)
         }}
         aria-expanded={isOpen}
-        className="w-full flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 text-left cursor-pointer"
+        className={cn('flex w-full cursor-pointer flex-wrap items-center gap-x-6 gap-y-2 text-left', CARD_HEADER)}
       >
         <span className="flex items-center gap-2 mr-auto">
           <span className="font-semibold">Find guests who come back on the same dates</span>
         </span>
-        <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform', !isOpen && '-rotate-90')} aria-hidden />
+        <ChevronDown className={cn('size-4 text-muted-foreground transition-transform', !isOpen && '-rotate-90')} aria-hidden />
       </button>
 
       {isOpen && (
-        <div className="border-t border-border px-5 py-5 space-y-4">
+        <div className={cn('space-y-4 border-t border-border', CARD_INSET)}>
           <div className="flex flex-wrap items-end gap-4">
             <div>
-              <FormLabel htmlFor="repeat-from" className="mb-1.5 text-xs text-muted-foreground">
+              <Label htmlFor="repeat-from" className="mb-1.5 text-xs text-muted-foreground">
                 From
-              </FormLabel>
+              </Label>
               {dateField('repeat-from', startMonth, setStartMonth, startDay, setStartDay)}
             </div>
             <div>
-              <FormLabel htmlFor="repeat-to" className="mb-1.5 text-xs text-muted-foreground">
+              <Label htmlFor="repeat-to" className="mb-1.5 text-xs text-muted-foreground">
                 To
-              </FormLabel>
+              </Label>
               {dateField('repeat-to', endMonth, setEndMonth, endDay, setEndDay)}
             </div>
             <div>
-              <FormLabel htmlFor="repeat-years" className="mb-1.5 text-xs text-muted-foreground">
+              <Label htmlFor="repeat-years" className="mb-1.5 text-xs text-muted-foreground">
                 Years to search
-              </FormLabel>
+              </Label>
               <Select value={yearsBack} onValueChange={setYearsBack}>
                 <SelectTrigger id="repeat-years" className="h-8 w-20 text-sm">
                   <SelectValue />
@@ -873,7 +724,7 @@ const RecurringDateSearch = () => {
                 </SelectContent>
               </Select>
             </div>
-            <Button onClick={handleSearch} loading={loading} loadingText="Searching..." size="sm">
+            <Button onClick={handleSearch} loading={loading} loadingText="Searching" size="sm">
               Search
             </Button>
           </div>

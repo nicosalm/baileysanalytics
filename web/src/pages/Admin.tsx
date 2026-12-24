@@ -1,7 +1,9 @@
+import { Dot } from '@/components/Dot'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, RefreshCw, X } from 'lucide-react'
 import { formatCurrency, formatDateDisplay } from '@baileys/utils'
+import { APP_MAIN } from '@/lib/layout'
 import { useAuth } from '@/contexts/auth'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { useToast } from '@/contexts/toast'
@@ -111,7 +113,7 @@ const columns = (now: number): Column<AdminUserRow>[] => [
         className="inline-flex items-center gap-2 whitespace-nowrap"
         title={u.last_data_at ? `Last data ${timeAgo(u.last_data_at, now)}` : undefined}
       >
-        <span className={cn('size-2 rounded-full', HEALTH_DOT[u.health])} aria-hidden />
+        <Dot className={HEALTH_DOT[u.health]} />
         {label(HEALTH, u.health)}
       </span>
     ),
@@ -274,19 +276,19 @@ export const Admin = () => {
       <AppHeader title="Admin Dashboard">
         <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
           <Link to="/dashboard/overview">
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="size-4" />
             <span className="hidden sm:inline">Dashboard</span>
           </Link>
         </Button>
       </AppHeader>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 py-6 md:px-6 md:py-8 space-y-6">
+      <main className={cn(APP_MAIN, 'space-y-6')}>
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             {rows.length} {rows.length === 1 ? 'user' : 'users'}, updated {timeAgo(data.generatedAt, Date.now())}
           </p>
           <Button variant="outline" size="sm" onClick={handleRefresh} loading={refreshing} loadingText="Refreshing">
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="size-4" />
             Refresh
           </Button>
         </div>
@@ -321,7 +323,7 @@ export const Admin = () => {
                 className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-primary/20 bg-primary/5 px-2 py-0.5 text-xs text-foreground hover:bg-primary/10"
               >
                 {filterLabel(f)}
-                <X className="w-3 h-3" aria-hidden />
+                <X className="size-3.5" aria-hidden />
               </button>
             ))}
             {filters.length > 0 && (

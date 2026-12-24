@@ -2,8 +2,10 @@ import type React from 'react'
 import { useMemo, useState, useCallback, memo } from 'react'
 import { Sankey, Tooltip, ResponsiveContainer } from 'recharts'
 import type { SankeyNodeProps as NodeProps, SankeyLinkProps as LinkProps, SankeyData } from 'recharts'
-import { formatCurrency, formatPercentage } from '@/utils/formatters'
-import { getPlatformColor, resolveToken, METRIC_COLORS } from '@/lib/theme'
+import { sumBy } from '@baileys/utils'
+import { formatCompactCurrency, formatCurrency, formatPercentage } from '@/utils/formatters'
+import { CHART_INFRA, METRIC_COLORS, getPlatformColor } from '@/lib/theme'
+import { cn } from '@/lib/utils'
 import { EmptyMark } from '@/components/EmptyMark'
 
 interface PlatformEntry {
@@ -11,7 +13,7 @@ interface PlatformEntry {
   grossRevenue: number
 }
 
-interface RevenueFlowData {
+export interface RevenueFlowData {
   platforms: PlatformEntry[]
   hostFees: number
   guestFees: number
@@ -26,142 +28,80 @@ interface RevenueFlowSankeyProps {
   data: RevenueFlowData
 }
 
-interface LinkMeta {
+interface Flow {
   title: string
   value: number
   pctOfGross: number
-  flowType: 'inflow' | 'deduction' | 'profit'
+  type: 'inflow' | 'deduction' | 'profit'
+  color: string
 }
 
 const categoryLabel = (cat: string) => cat.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
-// resolve semantic colors at render time so they track light/dark mode
-function getSemanticColors() {
-  return {
-    warning: resolveToken('--warning'), // platform fees
-    info: resolveToken('--info'), // taxes
-    danger: resolveToken('--danger'), // operating expenses
-    success: resolveToken('--success'), // profit / net revenue
-  }
+// every stream of money: what comes in from each platform, then what goes out and what is kept
+const buildFlows = (data: RevenueFlowData): Flow[] => {
+  const { grossRevenue, operatingExpenses } = data
+  const flow = (type: Flow['type'], title: string, value: number, color: string): Flow => ({
+    type,
+    title,
+    value,
+    color,
+    pctOfGross: grossRevenue > 0 ? (value / grossRevenue) * 100 : 0,
+  })
+  // money that leaves stays neutral, so the profit that is kept stands out
+  const cost = (title: string, value: number) => flow('deduction', title, value, CHART_INFRA.comparison)
+
+  const inflows = data.platforms
+    .filter((p) => p.grossRevenue > 0)
+    .map((p, i) => flow('inflow', p.platform || 'Unassigned', p.grossRevenue, getPlatformColor(p.platform, i)))
+  if (inflows.length === 0) return []
+
+  const hasExpenses = operatingExpenses.total > 0
+  const categories = Object.entries(operatingExpenses.byCategory)
+    .filter(([, amount]) => amount > 0)
+    .sort(([, a], [, b]) => b - a)
+    .map(([category, amount]) => cost(categoryLabel(category), amount))
+
+  const outflows = [
+    cost('Platform fees', data.hostFees),
+    cost('Taxes', data.taxes),
+    ...(categories.length > 0 ? categories : [cost('Operating expenses', operatingExpenses.total)]),
+    hasExpenses
+      ? flow('profit', 'Operating profit', data.operatingProfit, METRIC_COLORS.profit)
+      : flow('profit', 'Net revenue', data.netRevenue, METRIC_COLORS.profit),
+  ].filter(({ value }) => value > 0)
+
+  return [...inflows, ...outflows]
 }
 
-function buildSankeyData(data: RevenueFlowData): {
-  sankeyData: SankeyData
-  nodeColors: string[]
-  linkMeta: LinkMeta[]
-} {
-  const nodes: { name: string }[] = []
-  const links: { source: number; target: number; value: number }[] = []
-  const linkMeta: LinkMeta[] = []
-  const nodeColors: string[] = []
-  const gross = data.grossRevenue
-  const colors = getSemanticColors()
+// each bar's own amount. the chart library's figure for a bar is its larger side, which in a loss is the costs
+type NodeLabel = Pick<Flow, 'value' | 'color'>
 
-  const platforms = data.platforms.filter((p) => p.grossRevenue > 0)
-  if (platforms.length === 0) return { sankeyData: { nodes: [], links: [] }, nodeColors: [], linkMeta: [] }
-
-  // column 1: platforms
-  platforms.forEach((p, i) => {
-    nodes.push({ name: p.platform || 'Unassigned' })
-    nodeColors.push(getPlatformColor(p.platform, i))
-  })
-
-  // column 2: gross revenue
-  const grossIdx = nodes.length
-  nodes.push({ name: 'Revenue' })
-  nodeColors.push(METRIC_COLORS.revenue)
-
-  // platform → gross revenue
-  platforms.forEach((p, i) => {
-    links.push({ source: i, target: grossIdx, value: Math.max(p.grossRevenue, 1) })
-    linkMeta.push({
-      title: p.platform || 'Unassigned',
-      value: p.grossRevenue,
-      pctOfGross: gross > 0 ? (p.grossRevenue / gross) * 100 : 0,
-      flowType: 'inflow',
-    })
-  })
-
-  // column 3: deductions + profit
-  if (data.hostFees > 0) {
-    const idx = nodes.length
-    nodes.push({ name: 'Platform fees' })
-    nodeColors.push(colors.warning)
-    links.push({ source: grossIdx, target: idx, value: Math.max(data.hostFees, 1) })
-    linkMeta.push({
-      title: 'Platform fees',
-      value: data.hostFees,
-      pctOfGross: gross > 0 ? (data.hostFees / gross) * 100 : 0,
-      flowType: 'deduction',
-    })
+// the platforms on the left, revenue in the middle, and where it goes on the right. links keep the order of flows
+const toSankey = (flows: Flow[], grossRevenue: number): { data: SankeyData; labels: NodeLabel[] } => {
+  const inflows = flows.filter(({ type }) => type === 'inflow')
+  const outflows = flows.filter(({ type }) => type !== 'inflow')
+  const revenue = inflows.length
+  return {
+    data: {
+      nodes: [...inflows.map(({ title }) => ({ name: title })), { name: 'Revenue' }, ...outflows.map(({ title }) => ({ name: title }))],
+      links: flows.map(({ type, value }, i) => ({
+        source: type === 'inflow' ? i : revenue,
+        target: type === 'inflow' ? revenue : i + 1,
+        value: Math.max(value, 1),
+      })),
+    },
+    labels: [...inflows, { value: grossRevenue, color: METRIC_COLORS.revenue }, ...outflows],
   }
-
-  if (data.taxes > 0) {
-    const idx = nodes.length
-    nodes.push({ name: 'Taxes' })
-    nodeColors.push(colors.info)
-    links.push({ source: grossIdx, target: idx, value: Math.max(data.taxes, 1) })
-    linkMeta.push({
-      title: 'Taxes',
-      value: data.taxes,
-      pctOfGross: gross > 0 ? (data.taxes / gross) * 100 : 0,
-      flowType: 'deduction',
-    })
-  }
-
-  // operating expense categories — all use danger (red)
-  const opexCategories = Object.entries(data.operatingExpenses.byCategory)
-    .filter(([, amount]) => (amount as number) > 0)
-    .sort((a, b) => (b[1] as number) - (a[1] as number))
-
-  if (opexCategories.length > 0) {
-    opexCategories.forEach(([cat, amount]) => {
-      const idx = nodes.length
-      nodes.push({ name: categoryLabel(cat) })
-      nodeColors.push(colors.danger)
-      links.push({ source: grossIdx, target: idx, value: Math.max(amount as number, 1) })
-      linkMeta.push({
-        title: categoryLabel(cat),
-        value: amount as number,
-        pctOfGross: gross > 0 ? ((amount as number) / gross) * 100 : 0,
-        flowType: 'deduction',
-      })
-    })
-  } else if (data.operatingExpenses.total > 0) {
-    const idx = nodes.length
-    nodes.push({ name: 'Operating expenses' })
-    nodeColors.push(colors.danger)
-    links.push({ source: grossIdx, target: idx, value: Math.max(data.operatingExpenses.total, 1) })
-    linkMeta.push({
-      title: 'Operating expenses',
-      value: data.operatingExpenses.total,
-      pctOfGross: gross > 0 ? (data.operatingExpenses.total / gross) * 100 : 0,
-      flowType: 'deduction',
-    })
-  }
-
-  // profit node
-  const profit = data.operatingExpenses.total > 0 ? data.operatingProfit : data.netRevenue
-  const profitLabel = data.operatingExpenses.total > 0 ? 'Operating profit' : 'Net revenue'
-
-  if (profit > 0) {
-    const profitIdx = nodes.length
-    nodes.push({ name: profitLabel })
-    nodeColors.push(colors.success)
-    links.push({ source: grossIdx, target: profitIdx, value: profit })
-    linkMeta.push({
-      title: profitLabel,
-      value: profit,
-      pctOfGross: gross > 0 ? (profit / gross) * 100 : 0,
-      flowType: 'profit',
-    })
-  }
-
-  return { sankeyData: { nodes, links }, nodeColors, linkMeta }
 }
 
 const LABEL_GAP = 8
-const CHART_MARGIN = { top: 24, right: 140, bottom: 10, left: 120 }
+const LABEL_SIZE = 12
+// average width of a character at LABEL_SIZE, enough to reserve room before the labels are drawn
+const CHARACTER_WIDTH = 6.6
+
+const labelFor = (name: string, value: number) => `${name} ${formatCompactCurrency(value)}`
+const labelRoom = (labels: string[]) => Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * CHARACTER_WIDTH) + LABEL_GAP
 
 // sources are labeled to the left, gross revenue above its bar, and outflows to the right
 const getLabelPosition = (depth: number | undefined, x: number, y: number, width: number, height: number) => {
@@ -170,8 +110,7 @@ const getLabelPosition = (depth: number | undefined, x: number, y: number, width
   return { x: x + width + LABEL_GAP, y: y + height / 2, textAnchor: 'start' as const }
 }
 
-const SankeyNodeRenderer = memo<NodeProps & { nodeColors: string[] }>(({ x, y, width, height, index, payload, nodeColors }) => {
-  const color = nodeColors[index] || resolveToken('--chart-comparison')
+const SankeyNodeRenderer = memo<NodeProps & NodeLabel>(({ x, y, width, height, payload, value, color }) => {
   const name = payload?.name || ''
 
   return (
@@ -181,10 +120,12 @@ const SankeyNodeRenderer = memo<NodeProps & { nodeColors: string[] }>(({ x, y, w
         {...getLabelPosition(payload?.depth, x, y, width, height)}
         dominantBaseline="central"
         className="fill-foreground"
-        fontSize={12}
-        fontWeight={name === 'Revenue' ? 600 : 400}
+        fontSize={LABEL_SIZE}
       >
         {name}
+        <tspan dx={5} fontWeight={600} className="tabular-nums">
+          {formatCompactCurrency(value)}
+        </tspan>
       </text>
     </g>
   )
@@ -192,16 +133,13 @@ const SankeyNodeRenderer = memo<NodeProps & { nodeColors: string[] }>(({ x, y, w
 
 const LINK_TRANSITION = { transition: 'stroke-opacity 0.2s ease' } as const
 
-const SankeyLinkRenderer = memo<LinkProps & { activeIndex: number | null; linkIndex: number }>(
-  ({ sourceX, targetX, sourceY, targetY, sourceControlX, targetControlX, linkWidth, payload, activeIndex, linkIndex }) => {
-    const sourceColor = (payload?.source as unknown as { color?: string })?.color || resolveToken('--chart-comparison')
-    const isActive = activeIndex === null || activeIndex === linkIndex
-
+const SankeyLinkRenderer = memo<LinkProps & { color: string; isActive: boolean }>(
+  ({ sourceX, targetX, sourceY, targetY, sourceControlX, targetControlX, linkWidth, color, isActive }) => {
     return (
       <path
         d={`M${sourceX},${sourceY} C${sourceControlX},${sourceY} ${targetControlX},${targetY} ${targetX},${targetY}`}
         fill="none"
-        stroke={sourceColor}
+        stroke={color}
         strokeWidth={linkWidth}
         strokeOpacity={isActive ? 0.35 : 0.08}
         style={LINK_TRANSITION}
@@ -210,43 +148,40 @@ const SankeyLinkRenderer = memo<LinkProps & { activeIndex: number | null; linkIn
   },
 )
 
-const FlowTooltip = memo<{
-  activeLinkIndex: number | null
-  linkMeta: LinkMeta[]
-}>(({ activeLinkIndex, linkMeta }) => {
-  if (activeLinkIndex === null || activeLinkIndex >= linkMeta.length) return null
-  const meta = linkMeta[activeLinkIndex]
+const FlowTooltip = ({ flow }: { flow: Flow | null }) => {
+  if (!flow) return null
 
   return (
     <div className="bg-card p-3 rounded-lg shadow-lg border border-border min-w-[200px]">
-      <p className="font-semibold text-sm mb-2">{meta.title}</p>
+      <p className="font-semibold text-sm mb-2">{flow.title}</p>
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">{meta.flowType === 'inflow' ? 'Revenue:' : 'Amount:'}</span>
+          <span className="text-muted-foreground">{flow.type === 'inflow' ? 'Revenue:' : 'Amount:'}</span>
           <span
-            className={`font-medium ${meta.flowType === 'profit' ? 'text-success-fg' : meta.flowType === 'deduction' ? 'text-warning-fg' : ''}`}
+            className={`font-medium ${flow.type === 'profit' ? 'text-success-fg' : flow.type === 'deduction' ? 'text-warning-fg' : ''}`}
           >
-            {meta.flowType === 'deduction' ? '-' : ''}
-            {formatCurrency(meta.value)}
+            {flow.type === 'deduction' ? '-' : ''}
+            {formatCurrency(flow.value)}
           </span>
         </div>
         <div className="pt-1 mt-1 border-t border-border flex justify-between gap-4">
           <span className="text-muted-foreground">Share of revenue:</span>
-          <span className="font-medium">{formatPercentage(meta.pctOfGross, 1)}</span>
+          <span className="font-medium">{formatPercentage(flow.pctOfGross, 1)}</span>
         </div>
       </div>
     </div>
   )
-})
+}
 
 export const RevenueFlowSankey: React.FC<RevenueFlowSankeyProps> = ({ data }) => {
   const [activeLink, setActiveLink] = useState<number | null>(null)
 
-  const { sankeyData, nodeColors, linkMeta } = useMemo(() => buildSankeyData(data), [data])
-
-  const coloredNodes = useMemo(() => sankeyData.nodes.map((n, i) => ({ ...n, color: nodeColors[i] })), [sankeyData.nodes, nodeColors])
-
-  const sankeyInput = useMemo(() => ({ nodes: coloredNodes, links: sankeyData.links }), [coloredNodes, sankeyData.links])
+  const { flows, sankey, margin } = useMemo(() => {
+    const flows = buildFlows(data)
+    const room = (inflow: boolean) =>
+      labelRoom(flows.filter(({ type }) => (type === 'inflow') === inflow).map((f) => labelFor(f.title, f.value)))
+    return { flows, sankey: toSankey(flows, data.grossRevenue), margin: { top: 24, right: room(false), bottom: 10, left: room(true) } }
+  }, [data])
 
   const handleMouseEnter = useCallback((_item: NodeProps | LinkProps, type: string, _e: React.MouseEvent) => {
     if (type === 'link') {
@@ -256,14 +191,16 @@ export const RevenueFlowSankey: React.FC<RevenueFlowSankeyProps> = ({ data }) =>
 
   const handleMouseLeave = useCallback(() => setActiveLink(null), [])
 
-  const renderNode = useCallback((props: NodeProps) => <SankeyNodeRenderer {...props} nodeColors={nodeColors} />, [nodeColors])
+  const renderNode = useCallback((props: NodeProps) => <SankeyNodeRenderer {...props} {...sankey.labels[props.index]} />, [sankey])
 
   const renderLink = useCallback(
-    (props: LinkProps) => <SankeyLinkRenderer {...props} activeIndex={activeLink} linkIndex={props.index} />,
-    [activeLink],
+    (props: LinkProps) => (
+      <SankeyLinkRenderer {...props} color={flows[props.index].color} isActive={activeLink === null || activeLink === props.index} />
+    ),
+    [flows, activeLink],
   )
 
-  if (sankeyData.nodes.length === 0) {
+  if (flows.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
         <EmptyMark className="w-12 h-12 mb-2" />
@@ -275,46 +212,66 @@ export const RevenueFlowSankey: React.FC<RevenueFlowSankeyProps> = ({ data }) =>
   return (
     <ResponsiveContainer width="100%" height="100%">
       <Sankey
-        data={sankeyInput}
+        data={sankey.data}
         nodeWidth={14}
         nodePadding={16}
         linkCurvature={0.5}
         iterations={64}
-        margin={CHART_MARGIN}
+        margin={margin}
         node={renderNode}
         link={renderLink}
         onMouseEnter={handleMouseEnter as never}
         onMouseLeave={handleMouseLeave as never}
       >
-        <Tooltip content={<FlowTooltip activeLinkIndex={activeLink} linkMeta={linkMeta} />} isAnimationActive={false} />
+        <Tooltip content={<FlowTooltip flow={activeLink === null ? null : (flows[activeLink] ?? null)} />} isAnimationActive={false} />
       </Sankey>
     </ResponsiveContainer>
   )
 }
 
-export const RevenueFlowLegend: React.FC<{ hasOpex: boolean }> = ({ hasOpex }) => {
-  const colors = useMemo(() => getSemanticColors(), [])
+const FLOW_GROUPS = [
+  { type: 'inflow', title: 'Revenue' },
+  { type: 'deduction', title: 'Fees, taxes and expenses' },
+  { type: 'profit', title: null },
+] as const
+
+// the same flow as rows, for screens too narrow for the diagram
+export const RevenueFlowList: React.FC<RevenueFlowSankeyProps> = ({ data }) => {
+  const flows = useMemo(() => buildFlows(data), [data])
 
   return (
-    <div className="flex flex-wrap gap-3 justify-center text-xs mt-3 px-4">
-      <div className="flex items-center gap-1.5">
-        <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.warning }} />
-        <span className="text-muted-foreground">Platform fees</span>
-      </div>
-      <div className="flex items-center gap-1.5">
-        <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.info }} />
-        <span className="text-muted-foreground">Taxes</span>
-      </div>
-      {hasOpex && (
-        <div className="flex items-center gap-1.5">
-          <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.danger }} />
-          <span className="text-muted-foreground">Operating expenses</span>
-        </div>
-      )}
-      <div className="flex items-center gap-1.5">
-        <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.success }} />
-        <span className="text-muted-foreground">{hasOpex ? 'Operating profit' : 'Net revenue'}</span>
-      </div>
+    <div className="space-y-5">
+      {FLOW_GROUPS.map(({ type, title }) => {
+        const rows = flows.filter((flow) => flow.type === type).sort((a, b) => b.value - a.value)
+        if (rows.length === 0) return null
+        const total = sumBy(rows, (row) => row.value)
+        return (
+          <section key={type} className={title ? undefined : 'border-t border-border pt-4'}>
+            {title && (
+              <h3 className="mb-2.5 flex justify-between gap-4 text-sm font-semibold">
+                {title}
+                <span className="tabular-nums">{formatCurrency(total)}</span>
+              </h3>
+            )}
+            <ul className="space-y-2.5">
+              {rows.map((row) => (
+                <li key={row.title} className={cn('text-sm', !title && 'font-semibold')}>
+                  <div className="flex justify-between gap-4">
+                    <span className={title ? 'text-muted-foreground' : undefined}>{row.title}</span>
+                    <span className="tabular-nums">{formatCurrency(row.value)}</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${Math.min(100, row.pctOfGross)}%`, backgroundColor: row.color }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }

@@ -5,7 +5,8 @@ import { formatDateISO, getYear, getMonth } from '@baileys/utils'
 import { MS_PER_DAY } from '@baileys/constants'
 import { isValidDateString, filterValidUUIDs } from '@/utils/validation'
 import type { Season } from '@/types/season'
-import { useSeasons } from '@/hooks/use-api'
+import { useEarliestBookingDate, useSeasons } from '@/hooks/use-api'
+import { openingComparison } from '@/utils/comparison'
 import { getCurrentSeasonDates, getPreviousSeasonDates, hasSeasonStartedThisYear } from '@/utils/season-dates'
 
 type DashboardContextValue = {
@@ -218,10 +219,25 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
   // year-to-date range that a season is about to replace
   const { data: seasons, isLoading: seasonsLoading } = useSeasons()
   const [periodSettled, setPeriodSettled] = useState(() => filters.dateRange.from !== initialFilters.dateRange.from)
-  if (!periodSettled && !seasonsLoading) {
-    setPeriodSettled(true)
-    const seasonRange = seasonOpeningRange(seasons)
-    if (seasonRange) setFilters((prev) => ({ ...prev, dateRange: seasonRange }))
+  const { data: earliestBooking, isLoading: earliestLoading } = useEarliestBookingDate()
+  const [comparisonSettled, setComparisonSettled] = useState(false)
+  if (!comparisonSettled && !seasonsLoading && !earliestLoading) {
+    const dateRange = (!periodSettled && seasonOpeningRange(seasons)) || filters.dateRange
+    if (!periodSettled) {
+      setPeriodSettled(true)
+      setFilters((prev) => ({ ...prev, dateRange }))
+    }
+    setComparisonSettled(true)
+    const comparison = openingComparison(
+      dateRange,
+      seasons?.find((s) => s.isActive),
+      earliestBooking,
+    )
+    if (comparison) {
+      setComparisonRange(comparison.range)
+      setComparisonLabel(comparison.label)
+      setComparisonMode('previous-year')
+    }
   }
 
   useEffect(() => {

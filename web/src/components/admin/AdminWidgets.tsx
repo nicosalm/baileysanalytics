@@ -1,5 +1,7 @@
+import { Dot } from '@/components/Dot'
 import type { ReactNode } from 'react'
 import { formatCurrency, formatDateDisplay } from '@baileys/utils'
+import { CARD, CARD_INSET } from '@/lib/layout'
 import { cn } from '@/lib/utils'
 import {
   HEALTH,
@@ -18,7 +20,7 @@ export interface FilterProps {
   onToggle: (filter: AdminFilter) => void
 }
 
-const card = 'bg-card rounded-lg border border-border shadow-sm p-5'
+const card = cn(CARD, CARD_INSET)
 
 const WidgetTitle = ({ title, caption, action }: { title: string; caption?: string; action?: ReactNode }) => (
   <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -76,7 +78,8 @@ export const KpiTiles = ({ summary, isActive, onToggle }: { summary: AdminSummar
             aria-pressed={active}
             onClick={() => onToggle(tile.filter)}
             className={cn(
-              'cursor-pointer rounded-lg border border-border bg-card px-4 py-3 text-left shadow-sm transition-colors hover:bg-muted/40',
+              CARD,
+              'cursor-pointer px-4 py-3 text-left transition-colors hover:bg-muted/40',
               active && 'border-primary/40 ring-1 ring-primary/25',
             )}
           >
@@ -151,7 +154,7 @@ export const HealthWidget = ({ summary, isActive, onToggle }: { summary: AdminSu
           <FilterRow key={id} active={isActive(filter)} onClick={() => onToggle(filter)}>
             <div className="flex items-center justify-between gap-2">
               <span className="flex min-w-0 items-center gap-2">
-                <span className={cn('size-2 shrink-0 rounded-full', HEALTH_DOT[id])} aria-hidden />
+                <Dot className={HEALTH_DOT[id]} />
                 <span className="text-xs text-foreground">{label}</span>
                 <span className="truncate text-xs text-muted-foreground">{hint}</span>
               </span>

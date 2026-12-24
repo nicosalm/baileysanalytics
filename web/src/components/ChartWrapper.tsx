@@ -1,8 +1,10 @@
 import type React from 'react'
+import { CARD, CARD_INSET, NOTICE_INSET } from '@/lib/layout'
 import { cn } from '@/lib/utils'
-import { Loader2, AlertCircle, Info } from 'lucide-react'
+import { AlertCircle, Info } from 'lucide-react'
 import { ResponsiveContainer } from 'recharts'
 import { ChartErrorBoundary } from './ChartErrorBoundary'
+import { LoadingState } from '@/components/LoadingState'
 import { EmptyMark } from '@/components/EmptyMark'
 
 export interface ChartWrapperProps {
@@ -42,12 +44,12 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
 }) => {
   const paddingClasses = {
     sm: 'p-4',
-    md: 'p-6',
-    lg: 'p-8',
+    md: CARD_INSET,
+    lg: NOTICE_INSET,
   }
 
   const heightValue = typeof height === 'number' ? `${height}px` : height
-  const baseCard = cn('bg-card rounded-lg shadow-sm border border-border', paddingClasses[padding], className)
+  const baseCard = cn(CARD, paddingClasses[padding], className)
 
   if (loading) {
     return (
@@ -58,7 +60,7 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
           </div>
         </div>
         <div className="flex items-center justify-center" style={{ height: heightValue }}>
-          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground/70" />
+          <LoadingState />
         </div>
       </div>
     )
@@ -73,7 +75,7 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
           </div>
         </div>
         <div className="flex flex-col items-center justify-center text-danger-fg" style={{ height: heightValue }}>
-          <AlertCircle className="w-8 h-8 mb-2" />
+          <AlertCircle className="size-6 mb-2" />
           <p className="text-sm font-medium">Error loading chart</p>
           <p className="text-xs mt-1">{error}</p>
         </div>
@@ -115,7 +117,7 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
       {info && (
         <div className="bg-info-subtle border border-info/30 rounded-lg p-3 mb-4">
           <div className="flex items-start">
-            <Info className="w-4 h-4 text-info mr-2 mt-0.5" />
+            <Info className="size-4 text-info mr-2 mt-0.5" />
             <div className="text-sm text-info-fg">{info}</div>
           </div>
         </div>

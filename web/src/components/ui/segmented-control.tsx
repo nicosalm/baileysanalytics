@@ -49,7 +49,7 @@ export function SegmentedControl<T extends string | number>({
               'inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2.5 font-medium transition-all cursor-pointer',
               size === 'sm' ? 'text-xs' : 'text-sm',
               active
-                ? 'bg-card text-foreground shadow-sm dark:bg-input/30 dark:border-input'
+                ? 'bg-card text-foreground shadow-raised-quiet dark:border-input dark:bg-input/30'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >

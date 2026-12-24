@@ -1,7 +1,7 @@
+import { Dot } from '@/components/Dot'
 import { useEffect, useState, type ReactNode } from 'react'
 import { formatCurrency, formatDateDisplay } from '@baileys/utils'
 import { api } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { HEALTH, PLANS, STAGES, type AdminError, type AdminUserRow } from '@/lib/admin-overview'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
@@ -94,7 +94,7 @@ export const AdminUserSheet = ({
                 </Fact>
                 <Fact name="Sync health">
                   <span className="inline-flex items-center gap-2">
-                    <span className={cn('size-2 rounded-full', HEALTH_DOT[user.health])} aria-hidden />
+                    <Dot className={HEALTH_DOT[user.health]} />
                     {label(HEALTH, user.health)}
                   </span>
                   {user.last_data_at && (
@@ -113,12 +113,10 @@ export const AdminUserSheet = ({
                     {detail.syncStatus.map((s) => (
                       <li key={s.sync_type} className="flex items-baseline justify-between gap-3 text-xs">
                         <span className="flex items-center gap-2 text-foreground">
-                          <span
-                            className={cn(
-                              'size-1.5 rounded-full',
-                              s.status === 'success' ? 'bg-success' : s.status === 'pending' ? 'bg-muted-foreground/50' : 'bg-danger',
-                            )}
-                            aria-hidden
+                          <Dot
+                            className={
+                              s.status === 'success' ? 'bg-success' : s.status === 'pending' ? 'bg-muted-foreground/50' : 'bg-danger'
+                            }
                           />
                           {s.sync_type.replace(/_/g, ' ')}
                         </span>

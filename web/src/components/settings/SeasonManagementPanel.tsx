@@ -179,7 +179,7 @@ const SeasonRow: React.FC<{
         {season.isActive ? 'Deactivate' : 'Activate'}
       </Button>
       <Button variant="ghost" size="icon-sm" onClick={() => onEdit(season)} aria-label={`Edit ${season.name}`}>
-        <Edit2 className="w-4 h-4" />
+        <Edit2 className="size-4" />
       </Button>
       <Button
         variant="ghost"
@@ -188,7 +188,7 @@ const SeasonRow: React.FC<{
         aria-label={`Delete ${season.name}`}
         className="text-muted-foreground hover:text-destructive"
       >
-        <Trash2 className="w-4 h-4" />
+        <Trash2 className="size-4" />
       </Button>
     </div>
   </div>
@@ -277,7 +277,7 @@ export const SeasonManagementPanel: React.FC = () => {
           !isAddingNew &&
           !editingSeasonId && (
             <Button size="sm" onClick={() => setIsAddingNew(true)}>
-              <Plus className="w-4 h-4" />
+              <Plus className="size-4" />
               Add season
             </Button>
           )
@@ -321,7 +321,6 @@ export const SeasonManagementPanel: React.FC = () => {
         title="Delete season?"
         message={`"${deleteConfirm?.name}" will be deleted.`}
         confirmText="Delete"
-        variant="danger"
       />
     </>
   )

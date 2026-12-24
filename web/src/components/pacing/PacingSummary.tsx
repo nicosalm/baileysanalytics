@@ -1,5 +1,7 @@
 import { ChevronRight } from 'lucide-react'
 import { formatPercentage } from '@baileys/utils'
+import { CARD, CARD_HEADER } from '@/lib/layout'
+import { cn } from '@/lib/utils'
 import { usePacing } from '@/hooks/use-api'
 import { PaceSentence } from './PaceSentence'
 import { hasPriorYear, splitQuietMonths } from './summary'
@@ -14,7 +16,7 @@ export function PacingSummary({ tagIds, propertyIds, onOpen }: { tagIds?: string
   // nothing booked this year or last year at this point, so there is nothing to compare or open
   if (splitQuietMonths(months).active.length === 0) {
     return (
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 bg-card px-5 py-4 rounded-lg border border-border shadow-sm">
+      <div className={cn('flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1', CARD, CARD_HEADER)}>
         <span className="text-sm font-semibold">Booking pace</span>
         <span className="text-sm text-muted-foreground">Nothing booked for {data?.window.label} yet</span>
       </div>
@@ -25,7 +27,11 @@ export function PacingSummary({ tagIds, propertyIds, onOpen }: { tagIds?: string
     <button
       type="button"
       onClick={onOpen}
-      className="group w-full flex flex-wrap items-center gap-x-8 gap-y-4 bg-card px-5 py-4 rounded-lg border border-border shadow-sm text-left transition-[background-color,box-shadow] duration-200 hover:shadow-md hover:bg-muted/30 cursor-pointer"
+      className={cn(
+        CARD,
+        CARD_HEADER,
+        'group flex w-full cursor-pointer flex-wrap items-center gap-x-8 gap-y-4 text-left transition-[background-color,box-shadow] duration-200 hover:bg-muted/30 hover:shadow-md',
+      )}
     >
       <span className="mr-auto">
         <span className="block text-sm font-medium text-muted-foreground">Booking pace</span>
@@ -54,7 +60,7 @@ export function PacingSummary({ tagIds, propertyIds, onOpen }: { tagIds?: string
         })}
       </span>
 
-      <ChevronRight className="w-4 h-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+      <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
     </button>
   )
 }

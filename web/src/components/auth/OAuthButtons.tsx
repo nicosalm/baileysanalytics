@@ -29,13 +29,10 @@ export const OAuthButtons = () => {
 
   return (
     <>
-      <div className="relative my-6">
-        <div className="absolute inset-0 flex items-center">
-          <Separator />
-        </div>
-        <div className="relative flex justify-center text-sm">
-          <span className="px-2 bg-background text-muted-foreground">or continue with</span>
-        </div>
+      <div className="my-6 flex items-center gap-3 text-sm text-muted-foreground">
+        <Separator className="flex-1" />
+        or continue with
+        <Separator className="flex-1" />
       </div>
       <div className="flex gap-3">
         <Button
@@ -43,7 +40,8 @@ export const OAuthButtons = () => {
           variant="outline"
           onClick={() => start('Google', signInWithGoogle)}
           loading={pending === 'Google'}
-          className="flex-1 h-11"
+          size="lg"
+          className="flex-1"
         >
           <svg aria-hidden className="w-5 h-5" viewBox="0 0 24 24">
             <path
@@ -70,7 +68,8 @@ export const OAuthButtons = () => {
           variant="outline"
           onClick={() => start('Microsoft', signInWithMicrosoft)}
           loading={pending === 'Microsoft'}
-          className="flex-1 h-11"
+          size="lg"
+          className="flex-1"
         >
           <svg aria-hidden className="w-5 h-5" viewBox="0 0 21 21">
             <rect x="1" y="1" width="9" height="9" fill="#f25022" />

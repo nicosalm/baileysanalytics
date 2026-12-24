@@ -1,7 +1,7 @@
 import { Resend } from 'resend';
-import { emailLink, renderEmail, renderText, SITE_URL, type EmailContent } from './email-layout';
+import { emailLink, renderEmail, renderText, SITE_URL, SUPPORT_EMAIL, type EmailContent } from './email-layout';
 
-export const OPS_EMAIL = 'support@baileysanalytics.com';
+export const OPS_EMAIL = SUPPORT_EMAIL;
 
 export type BillingCycle = 'monthly' | 'yearly';
 

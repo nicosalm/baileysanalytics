@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "capture-tour": "node scripts/capture-tour.mjs",
-    "render-share-image": "node scripts/render-share-image.mjs"
+    "render-brand-images": "node scripts/render-brand-images.mjs"
   },
   "dependencies": {
     "@baileys/constants": "workspace:*",

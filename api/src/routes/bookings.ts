@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { authMiddleware } from '../middleware/auth';
 import { createSupabaseClient } from '../services/supabase';
+import { normalizePlatform } from '../utils/platform';
 import type { AppEnv } from '../types';
 
 const bookings = new Hono<AppEnv>();
@@ -148,6 +149,7 @@ bookings.get('/:id', async (c) => {
 	return c.json({
 		booking: {
 			...booking,
+			platform: normalizePlatform(booking.platform),
 			guest_email: guestContact?.email || booking.guest_email || null,
 			guest_phone: guestContact?.phone || booking.guest_phone || null,
 			property_name: booking.properties?.name,
