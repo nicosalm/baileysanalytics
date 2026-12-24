@@ -68,7 +68,7 @@ function buildSankeyData(data: RevenueFlowData): {
 
   // column 2: gross revenue
   const grossIdx = nodes.length
-  nodes.push({ name: 'Gross Revenue' })
+  nodes.push({ name: 'Revenue' })
   nodeColors.push(METRIC_COLORS.revenue)
 
   // platform → gross revenue
@@ -85,11 +85,11 @@ function buildSankeyData(data: RevenueFlowData): {
   // column 3: deductions + profit
   if (data.hostFees > 0) {
     const idx = nodes.length
-    nodes.push({ name: 'Host Fees' })
+    nodes.push({ name: 'Platform fees' })
     nodeColors.push(colors.warning)
     links.push({ source: grossIdx, target: idx, value: Math.max(data.hostFees, 1) })
     linkMeta.push({
-      title: 'Host Fees',
+      title: 'Platform fees',
       value: data.hostFees,
       pctOfGross: gross > 0 ? (data.hostFees / gross) * 100 : 0,
       flowType: 'deduction',
@@ -129,11 +129,11 @@ function buildSankeyData(data: RevenueFlowData): {
     })
   } else if (data.operatingExpenses.total > 0) {
     const idx = nodes.length
-    nodes.push({ name: 'Operating Expenses' })
+    nodes.push({ name: 'Operating expenses' })
     nodeColors.push(colors.danger)
     links.push({ source: grossIdx, target: idx, value: Math.max(data.operatingExpenses.total, 1) })
     linkMeta.push({
-      title: 'Operating Expenses',
+      title: 'Operating expenses',
       value: data.operatingExpenses.total,
       pctOfGross: gross > 0 ? (data.operatingExpenses.total / gross) * 100 : 0,
       flowType: 'deduction',
@@ -142,7 +142,7 @@ function buildSankeyData(data: RevenueFlowData): {
 
   // profit node
   const profit = data.operatingExpenses.total > 0 ? data.operatingProfit : data.netRevenue
-  const profitLabel = data.operatingExpenses.total > 0 ? 'Operating Profit' : 'Net Revenue'
+  const profitLabel = data.operatingExpenses.total > 0 ? 'Operating profit' : 'Net revenue'
 
   if (profit > 0) {
     const profitIdx = nodes.length
@@ -182,7 +182,7 @@ const SankeyNodeRenderer = memo<NodeProps & { nodeColors: string[] }>(({ x, y, w
         dominantBaseline="central"
         className="fill-foreground"
         fontSize={12}
-        fontWeight={name === 'Gross Revenue' ? 600 : 400}
+        fontWeight={name === 'Revenue' ? 600 : 400}
       >
         {name}
       </text>
@@ -222,7 +222,7 @@ const FlowTooltip = memo<{
       <p className="font-semibold text-sm mb-2">{meta.title}</p>
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">{meta.flowType === 'inflow' ? 'Platform Revenue:' : 'Amount:'}</span>
+          <span className="text-muted-foreground">{meta.flowType === 'inflow' ? 'Revenue:' : 'Amount:'}</span>
           <span
             className={`font-medium ${meta.flowType === 'profit' ? 'text-success-fg' : meta.flowType === 'deduction' ? 'text-warning-fg' : ''}`}
           >
@@ -231,7 +231,7 @@ const FlowTooltip = memo<{
           </span>
         </div>
         <div className="pt-1 mt-1 border-t border-border flex justify-between gap-4">
-          <span className="text-muted-foreground">{meta.flowType === 'inflow' ? 'Share of Gross:' : 'Of Gross Revenue:'}</span>
+          <span className="text-muted-foreground">Share of revenue:</span>
           <span className="font-medium">{formatPercentage(meta.pctOfGross, 1)}</span>
         </div>
       </div>
@@ -267,7 +267,7 @@ export const RevenueFlowSankey: React.FC<RevenueFlowSankeyProps> = ({ data }) =>
     return (
       <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
         <EmptyMark className="w-12 h-12 mb-2" />
-        <p className="text-sm font-medium">No revenue flow data</p>
+        <p className="text-sm font-medium">No revenue in the selected dates</p>
       </div>
     )
   }
@@ -299,7 +299,7 @@ export const RevenueFlowLegend: React.FC<{ hasOpex: boolean }> = ({ hasOpex }) =
     <div className="flex flex-wrap gap-3 justify-center text-xs mt-3 px-4">
       <div className="flex items-center gap-1.5">
         <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.warning }} />
-        <span className="text-muted-foreground">Host Fees</span>
+        <span className="text-muted-foreground">Platform fees</span>
       </div>
       <div className="flex items-center gap-1.5">
         <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.info }} />
@@ -308,12 +308,12 @@ export const RevenueFlowLegend: React.FC<{ hasOpex: boolean }> = ({ hasOpex }) =
       {hasOpex && (
         <div className="flex items-center gap-1.5">
           <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.danger }} />
-          <span className="text-muted-foreground">Operating Expenses</span>
+          <span className="text-muted-foreground">Operating expenses</span>
         </div>
       )}
       <div className="flex items-center gap-1.5">
         <div className="w-3 h-2.5 rounded-sm" style={{ background: colors.success }} />
-        <span className="text-muted-foreground">{hasOpex ? 'Operating Profit' : 'Net Revenue'}</span>
+        <span className="text-muted-foreground">{hasOpex ? 'Operating profit' : 'Net revenue'}</span>
       </div>
     </div>
   )

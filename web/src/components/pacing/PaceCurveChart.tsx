@@ -13,7 +13,7 @@ type CurveMode = 'nights' | 'revenue' | 'adr'
 const MODES: { key: CurveMode; label: string }[] = [
   { key: 'nights', label: 'Nights' },
   { key: 'revenue', label: 'Revenue' },
-  { key: 'adr', label: 'Avg rate' },
+  { key: 'adr', label: 'Average rate' },
 ]
 
 interface CurveRow {

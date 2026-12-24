@@ -78,12 +78,7 @@ export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) =
     if (!currentMonthDays.length) return null
     const totalBooked = currentMonthDays.reduce((sum: number, d: DailyOccupancy) => sum + d.bookedProperties, 0)
     const totalAvailable = currentMonthDays.reduce((sum: number, d: DailyOccupancy) => sum + d.totalProperties, 0)
-    const avgOccupancy = currentMonthDays.reduce((sum: number, d: DailyOccupancy) => sum + d.occupancyRate, 0) / currentMonthDays.length
-    return {
-      avgOccupancy: Math.round(avgOccupancy * 100),
-      totalBooked,
-      utilizationRate: totalAvailable ? Math.round((totalBooked / totalAvailable) * 100) : 0,
-    }
+    return { occupancy: totalAvailable ? Math.round((totalBooked / totalAvailable) * 100) : 0 }
   }, [currentMonthDays])
 
   const getColor = (rate: number) => {
@@ -114,8 +109,8 @@ export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) =
     return (
       <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
         <EmptyMark className="w-12 h-12 mb-2" />
-        <p className="text-sm font-medium">No occupancy data available</p>
-        <p className="text-xs text-muted-foreground/70 mt-1">Data will appear once bookings are synced</p>
+        <p className="text-sm font-medium">No occupancy data</p>
+        <p className="text-xs text-muted-foreground/70 mt-1">Data will appear after your bookings sync from OwnerRez</p>
       </div>
     )
 
@@ -123,33 +118,21 @@ export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) =
     <div className="space-y-3">
       {/* Navigation + Stats */}
       <div className="flex justify-between items-center">
-        <Button variant="ghost" size="icon-xs" onClick={() => setCurrentMonthIndex((i) => Math.max(0, i - 1))} disabled={validIndex === 0}>
+        <Button
+          aria-label="Previous month"
+          variant="ghost"
+          size="icon-xs"
+          onClick={() => setCurrentMonthIndex((i) => Math.max(0, i - 1))}
+          disabled={validIndex === 0}
+        >
           <ChevronLeft className="w-4 h-4" />
         </Button>
-        <div className="flex items-center gap-6">
-          <div className="text-center">
-            <h4 className="text-sm font-semibold">
-              {monthName} {year}
-            </h4>
-            <p className="text-xs text-muted-foreground">
-              {validIndex + 1} of {monthsData.length}
-            </p>
-          </div>
-          {monthStats && (
-            <div className="flex items-center gap-4 text-xs text-muted-foreground">
-              <span>
-                <span className="font-semibold text-foreground">{monthStats.avgOccupancy}%</span> avg
-              </span>
-              <span>
-                <span className="font-semibold text-foreground">{monthStats.totalBooked}</span> booked
-              </span>
-              <span>
-                <span className="font-semibold text-foreground">{monthStats.utilizationRate}%</span> used
-              </span>
-            </div>
-          )}
-        </div>
+        <h3 className="text-sm font-semibold">
+          {monthName} {year}
+          {monthStats && <span className="ml-2 font-normal text-muted-foreground">{monthStats.occupancy}% occupied</span>}
+        </h3>
         <Button
+          aria-label="Next month"
           variant="ghost"
           size="icon-xs"
           onClick={() => setCurrentMonthIndex((i) => Math.min(monthsData.length - 1, i + 1))}
@@ -207,9 +190,9 @@ export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) =
                         </div>
                         <div>{Math.round(day.occupancyRate * 100)}% occupied</div>
                         <div className="opacity-70">
-                          {day.bookedProperties} of {day.totalProperties} props
+                          {day.bookedProperties} of {day.totalProperties} properties booked
                         </div>
-                        <div className="opacity-50 mt-1 border-t border-background/20 pt-1">Click to view details</div>
+                        <div className="opacity-50 mt-1 border-t border-background/20 pt-1">Click for details</div>
                       </div>
                       <div className="absolute left-1/2 transform -translate-x-1/2 -bottom-1 w-2 h-2 bg-foreground/90 rotate-45"></div>
                     </div>

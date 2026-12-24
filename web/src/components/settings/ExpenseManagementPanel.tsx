@@ -24,8 +24,8 @@ const EXPENSE_CATEGORIES = [
 ] as const
 
 const VIEW_OPTIONS = [
-  { value: 'templates', label: 'Templates' },
-  { value: 'overrides', label: 'Overrides' },
+  { value: 'templates', label: 'Every month' },
+  { value: 'overrides', label: 'One month' },
 ] as const
 
 type ExpenseView = (typeof VIEW_OPTIONS)[number]['value']
@@ -107,9 +107,9 @@ const TemplateGrid = ({ properties }: TemplateGridProps) => {
           }),
         ),
       )
-      addToast('success', dirtyIds.length === 1 ? 'Template saved' : `${dirtyIds.length} templates saved`)
+      addToast('success', dirtyIds.length === 1 ? 'Monthly costs saved' : `${dirtyIds.length} properties saved`)
     } catch {
-      addToast('error', 'Failed to save templates')
+      addToast('error', 'Could not save monthly costs')
     } finally {
       setIsSaving(false)
     }
@@ -227,18 +227,18 @@ const PropertyOverrideRow = ({ property, month, onOverride }: PropertyOverrideRo
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
           {hasOverride ? (
             <>
-              <Badge variant="info">Override</Badge>
+              <Badge variant="info">Changed</Badge>
               {formatCurrency(overrideTotal)}
             </>
           ) : hasTemplate ? (
-            `Template, ${formatCurrency(templateTotal)}`
+            `${formatCurrency(templateTotal)} every month`
           ) : (
-            'No template'
+            'No costs entered'
           )}
         </p>
       </div>
       <Button onClick={handleOverride} size="sm" variant="outline">
-        {hasOverride ? 'Edit' : hasTemplate ? 'Override' : 'Add expenses'}
+        {hasOverride ? 'Edit' : hasTemplate ? 'Change' : 'Add costs'}
       </Button>
     </div>
   )
@@ -264,14 +264,14 @@ export const ExpenseManagementPanel = () => {
   return (
     <SettingsSection
       title="Operating expenses"
-      description="Templates set each property's monthly costs. An override replaces the template for one month."
+      description="Enter what each property costs you every month. If one month was different, you can change that month only."
       flush
       action={<SegmentedControl label="Expense view" size="default" value={activeView} onChange={setActiveView} options={VIEW_OPTIONS} />}
     >
       <StateWrapper
         loading={isLoading}
         empty={!isLoading && properties.length === 0}
-        emptyMessage="No properties. Connect OwnerRez under Integrations to sync them."
+        emptyMessage="You have no properties yet. Connect OwnerRez in Integrations to import them."
         minHeight={240}
       >
         {activeView === 'templates' ? (

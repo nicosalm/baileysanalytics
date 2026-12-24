@@ -5,6 +5,7 @@ import { hasAccount, isDemoSession } from '@/lib/session'
 import { Footer } from '@/components/Footer'
 import { ProductTour } from '@/components/landing/ProductTour'
 import { PricingTable } from '@/components/landing/PricingTable'
+import { LandingLines } from '@/components/landing/LandingLines'
 import { ArrowRight, Menu, Moon, Sun } from 'lucide-react'
 import { useTheme } from '@/contexts/theme'
 import { useState, useEffect, useCallback } from 'react'
@@ -27,7 +28,7 @@ const STEPS = [
   { title: 'Connect OwnerRez', body: 'Authorize Baileys from OwnerRez. Your OwnerRez password is never shared with us.' },
   {
     title: 'Import your history',
-    body: 'Four years of bookings, properties, and guests import in a few minutes. Webhooks keep everything current after that.',
+    body: 'Four years of bookings, properties, and guests import in a few minutes. New bookings then appear automatically.',
   },
   { title: 'Read your numbers', body: 'Filter every dashboard by date range, property, group, or tag, and compare any two periods.' },
 ]
@@ -223,6 +224,7 @@ export const Landing = () => {
       </div>
 
       <main className="relative">
+        <LandingLines />
         {/* hero: soft haze behind the product tour */}
         <section className="landing-hero relative flex items-center justify-center pt-[4.5rem]">
           <div className="w-full max-w-6xl mx-auto px-4 md:px-6 pt-16 pb-20 md:pt-24 md:pb-24 text-center relative z-10">

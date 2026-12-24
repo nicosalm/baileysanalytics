@@ -133,11 +133,11 @@ export class ErrorBoundary extends Component<Props, State> {
                 <div className="flex gap-3">
                   <Button variant="secondary" onClick={() => (window.location.href = '/')}>
                     <Home className="w-4 h-4" />
-                    Go to Dashboard
+                    Go to dashboard
                   </Button>
                   <Button onClick={() => window.location.reload()}>
                     <RefreshCw className="w-4 h-4" />
-                    Refresh Page
+                    Refresh page
                   </Button>
                 </div>
               </div>
@@ -190,7 +190,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="p-4 bg-danger-subtle border border-danger/30 rounded-lg">
           <div className="flex items-center gap-2 text-danger-fg">
             <AlertTriangle className="w-5 h-5" />
-            <span className="font-medium">Component Error</span>
+            <span className="font-medium">Component error</span>
           </div>
           <p className="text-sm text-danger-fg mt-1">This component failed to render properly.</p>
           <Button

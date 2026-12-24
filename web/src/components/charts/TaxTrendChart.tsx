@@ -20,7 +20,7 @@ const TaxChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps
         <div className="flex justify-between gap-4">
           <div className="flex items-center gap-1">
             <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: METRIC_COLORS.tax }} />
-            <span className="text-muted-foreground">Total Tax:</span>
+            <span className="text-muted-foreground">Total tax:</span>
           </div>
           <span className="font-medium">{formatCurrency(data.totalTax)}</span>
         </div>
@@ -28,7 +28,7 @@ const TaxChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps
           <div className="flex justify-between gap-4">
             <div className="flex items-center gap-1">
               <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: resolveToken('--warning') }} />
-              <span className="text-muted-foreground">Owner Remitted:</span>
+              <span className="text-muted-foreground">Paid by you:</span>
             </div>
             <span className="font-medium">{formatCurrency(data.ownerRemitted)}</span>
           </div>
@@ -37,7 +37,7 @@ const TaxChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps
           <div className="flex justify-between gap-4">
             <div className="flex items-center gap-1">
               <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: resolveToken('--success') }} />
-              <span className="text-muted-foreground">Platform Remitted:</span>
+              <span className="text-muted-foreground">Paid by platforms:</span>
             </div>
             <span className="font-medium">{formatCurrency(data.platformRemitted)}</span>
           </div>
@@ -50,7 +50,7 @@ const TaxChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps
             </div>
           </div>
         )}
-        <p className="text-muted-foreground/70 pt-1 mt-1 border-t border-border">Click to view details</p>
+        <p className="text-muted-foreground/70 pt-1 mt-1 border-t border-border">Click for details</p>
       </div>
     </div>
   )
@@ -84,7 +84,7 @@ export const TAX_COLORS = {
 export const TaxTrendChart: React.FC<TaxTrendChartProps> = ({ data, title = 'Monthly tax', height = 320, onPeriodClick }) => {
   if (!data || data.length === 0) {
     return (
-      <ChartWrapper title={title} height={height} noData noDataMessage="No tax data available">
+      <ChartWrapper title={title} height={height} noData noDataMessage="No tax data">
         <div />
       </ChartWrapper>
     )
@@ -165,8 +165,8 @@ export const TaxTrendChart: React.FC<TaxTrendChartProps> = ({ data, title = 'Mon
           className="mt-2"
           items={[
             { label: 'Total tax', color: TAX_COLORS.total },
-            ...(data[0]?.ownerRemitted !== undefined ? [{ label: 'You remit', color: TAX_COLORS.owner, dashed: true }] : []),
-            ...(data[0]?.platformRemitted !== undefined ? [{ label: 'Platforms remit', color: TAX_COLORS.platform, dashed: true }] : []),
+            ...(data[0]?.ownerRemitted !== undefined ? [{ label: 'Paid by you', color: TAX_COLORS.owner, dashed: true }] : []),
+            ...(data[0]?.platformRemitted !== undefined ? [{ label: 'Paid by platforms', color: TAX_COLORS.platform, dashed: true }] : []),
           ]}
         />
       </div>

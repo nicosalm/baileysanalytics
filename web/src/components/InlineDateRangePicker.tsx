@@ -283,11 +283,11 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
         {/* Quick Select & Info */}
         <div>
           <div className="mb-4">
-            <h3 className="text-sm font-medium text-foreground mb-3">Quick Select</h3>
+            <h3 className="text-sm font-medium text-foreground mb-3">Quick select</h3>
             <div className="space-y-3">
               {commonPeriods.length > 0 && (
                 <div>
-                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Common Periods</p>
+                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Common periods</p>
                   <div className="grid grid-cols-2 gap-2">
                     {commonPeriods.map((period) => (
                       <Button
@@ -314,7 +314,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
 
                   return (
                     <div>
-                      <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Season Periods</p>
+                      <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Seasons</p>
                       <div className="grid grid-cols-2 gap-2">
                         {seasonStarted && (
                           <Button
@@ -340,7 +340,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                             handleQuickSelect(range.from, range.to)
                           }}
                         >
-                          Last Season
+                          Last season
                         </Button>
                       </div>
                     </div>
@@ -348,7 +348,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                 })()
               ) : (
                 <div>
-                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Year Periods</p>
+                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase">Years</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       type="button"
@@ -360,7 +360,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                         handleQuickSelect(formatDateISO(startOfYear(today)), formatDateISO(today))
                       }}
                     >
-                      Year to Date
+                      Year to date
                     </Button>
                     <Button
                       type="button"
@@ -373,7 +373,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                         handleQuickSelect(formatDateISO(startOfYear(lastYear)), formatDateISO(new Date(getYear(lastYear), 11, 31)))
                       }}
                     >
-                      Last Year
+                      Last year
                     </Button>
                     <Button
                       type="button"
@@ -387,7 +387,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                         const fiscalYearStart = currentMonth >= 9 ? new Date(currentYear, 9, 1) : new Date(currentYear - 1, 9, 1)
                         handleQuickSelect(formatDateISO(fiscalYearStart), formatDateISO(today))
                       }}
-                      title="Fiscal Year to Date (Oct 1 - Sep 30)"
+                      title="Fiscal Year to date (Oct 1 - Sep 30)"
                     >
                       Fiscal YTD
                     </Button>
@@ -406,7 +406,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
                       }}
                       title="Previous Fiscal Year (Oct 1 - Sep 30)"
                     >
-                      Last Fiscal Year
+                      Last fiscal year
                     </Button>
                   </div>
                 </div>
@@ -417,7 +417,7 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
           {/* Selected range display */}
           {localRange.from && (
             <div className="p-4 bg-primary/10 rounded-lg">
-              <h3 className="text-sm font-medium text-foreground mb-2">Selected Range</h3>
+              <h3 className="text-sm font-medium text-foreground mb-2">Selected dates</h3>
               <div className="text-sm text-foreground">
                 {localRange.to ? (
                   <>

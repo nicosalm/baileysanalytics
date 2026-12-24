@@ -70,7 +70,7 @@ const RevenueChartTooltip = ({ active, payload, label, showProfit, showCompariso
             </div>
             {data.revenue > 0 && (
               <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Margin:</span>
+                <span className="text-muted-foreground">Profit margin:</span>
                 <span className="font-medium">{((data.profit / data.revenue) * 100).toFixed(1)}%</span>
               </div>
             )}
@@ -85,7 +85,7 @@ const RevenueChartTooltip = ({ active, payload, label, showProfit, showCompariso
             )}
           </>
         )}
-        <p className="text-muted-foreground pt-1 mt-1 border-t border-border">Click to view details</p>
+        <p className="text-muted-foreground pt-1 mt-1 border-t border-border">Click for details</p>
       </div>
     </div>
   )
@@ -93,7 +93,7 @@ const RevenueChartTooltip = ({ active, payload, label, showProfit, showCompariso
 
 export const RevenueChart: React.FC<RevenueChartProps> = ({
   data,
-  title = 'Revenue Trend',
+  title = 'Revenue',
   subtitle,
   height = 320,
   showProfit = false,
@@ -104,7 +104,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
 }) => {
   if (!data || data.length === 0) {
     return (
-      <ChartWrapper title={title} height={height} noData noDataMessage="No data available">
+      <ChartWrapper title={title} height={height} noData noDataMessage="No data">
         <div />
       </ChartWrapper>
     )
@@ -156,7 +156,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
                 dot={{ fill: METRIC_COLORS.revenue, r: 4 }}
                 activeDot={{ r: 6 }}
                 cursor={onPeriodClick ? 'pointer' : undefined}
-                name="Gross revenue"
+                name="Revenue"
               />
               {showProfit && (
                 <Line
@@ -216,8 +216,8 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
         <ChartLegend
           className="mt-3"
           items={[
-            { label: 'Gross revenue', color: METRIC_COLORS.revenue },
-            ...(showProfit ? [{ label: 'Net profit', color: METRIC_COLORS.profit }] : []),
+            { label: 'Revenue', color: METRIC_COLORS.revenue },
+            ...(showProfit ? [{ label: 'Profit', color: METRIC_COLORS.profit }] : []),
             ...(showComparison
               ? [
                   {

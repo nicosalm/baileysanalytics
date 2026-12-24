@@ -53,7 +53,7 @@ export const PLANS: ReadonlyArray<{ id: Plan; label: string }> = [
   { id: 'legacy', label: 'Early supporter' },
   { id: 'exempt', label: 'Complimentary' },
   { id: 'past_due', label: 'Past due' },
-  { id: 'cancelled', label: 'Cancelled' },
+  { id: 'cancelled', label: 'Canceled' },
   { id: 'none', label: 'No plan' },
 ]
 

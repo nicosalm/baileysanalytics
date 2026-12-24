@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react'
 import { useDashboardBatch } from '@/hooks/use-api'
-import { useTagIds, usePropertyIds, useErrorToast, useComparisonDateRange } from '@/hooks/use-dashboard-utils'
+import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import { useDashboard } from '@/contexts/dashboard'
 import { useModal } from '@/contexts/modal'
 import { detectGranularity, formatChartDate } from '@/utils/chart-helpers'
@@ -75,8 +75,6 @@ export const FinancialDashboard = () => {
         : null,
     [data],
   )
-
-  const comparisonDateRange = useComparisonDateRange()
 
   useErrorToast(error, 'Failed to load financial data')
 
@@ -209,7 +207,7 @@ export const FinancialDashboard = () => {
         error={error}
         empty={!data && !isLoading && !error}
         loadingMessage="Loading financial data..."
-        emptyMessage="No financial data available"
+        emptyMessage="No financial data"
         onRetry={() => window.location.reload()}
         minHeight={400}
         className="py-12"
@@ -224,27 +222,15 @@ export const FinancialDashboard = () => {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="w-full sm:w-fit">
           <TabsTrigger value="pl">P&L</TabsTrigger>
-          <TabsTrigger value="cashflow">Cash Flow</TabsTrigger>
+          <TabsTrigger value="cashflow">Cash flow</TabsTrigger>
           <TabsTrigger value="tax_center">Taxes</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pl" className="mt-6">
-          <PLView
-            data={financialData}
-            loading={isLoading}
-            onPeriodClick={handlePeriodClick}
-            comparisonMode={comparisonMode}
-            comparisonDateRange={comparisonDateRange}
-          />
+          <PLView data={financialData} loading={isLoading} onPeriodClick={handlePeriodClick} comparisonMode={comparisonMode} />
         </TabsContent>
         <TabsContent value="cashflow" className="mt-6">
-          <CashFlowView
-            data={cashFlowData}
-            loading={isLoading}
-            onPeriodClick={handlePeriodClick}
-            comparisonMode={comparisonMode}
-            comparisonDateRange={comparisonDateRange}
-          />
+          <CashFlowView data={cashFlowData} loading={isLoading} onPeriodClick={handlePeriodClick} comparisonMode={comparisonMode} />
         </TabsContent>
         <TabsContent value="tax_center" className="mt-6">
           <TaxCenter
@@ -253,7 +239,6 @@ export const FinancialDashboard = () => {
             onPropertyClick={handlePropertyClick}
             onPeriodClick={handlePeriodClick}
             comparisonMode={comparisonMode}
-            comparisonDateRange={comparisonDateRange}
           />
         </TabsContent>
       </Tabs>

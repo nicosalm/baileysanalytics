@@ -35,7 +35,7 @@ function getPeriodRange(period: GoalPeriod): PeriodRange {
 		case 'yearly': {
 			const start = new Date(now.getFullYear(), 0, 1);
 			from = start.toISOString().split('T')[0];
-			label = 'Year to date';
+			label = 'year to date';
 			break;
 		}
 	}

@@ -63,7 +63,7 @@ const COLUMNS: { key: SortKey; label: string; align: 'left' | 'right' }[] = [
   { key: 'bookings', label: 'Bookings', align: 'right' },
   { key: 'nights', label: 'Nights', align: 'right' },
   { key: 'gaps', label: 'Gaps', align: 'right' },
-  { key: 'rate', label: 'Avg rate', align: 'right' },
+  { key: 'rate', label: 'Average rate', align: 'right' },
   { key: 'occupancy', label: 'Occupancy', align: 'right' },
 ]
 
@@ -308,7 +308,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
       <StateWrapper
         empty={true}
         emptyMessage="No properties found"
-        emptySubMessage="Properties will appear once bookings are synced"
+        emptySubMessage="Properties will appear after your bookings sync from OwnerRez"
         minHeight={300}
         className="py-12"
       >
@@ -343,12 +343,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
             onChange={setLookAhead}
             options={([30, 60, 90] as LookAhead[]).map((days) => ({
               value: days,
-              label: (
-                <>
-                  <span className="hidden sm:inline">Next </span>
-                  {days} days
-                </>
-              ),
+              label: `${days} days`,
             }))}
           />
         </div>
@@ -530,7 +525,7 @@ function GapRow({ entry, showProperty }: { entry: Extract<ListEntry, { type: 'ga
         </span>
       </span>
       {entry.estimatedLoss > 0 && (
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">about {formatCurrency(entry.estimatedLoss)} at avg rate</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">worth about {formatCurrency(entry.estimatedLoss)}</span>
       )}
     </div>
   )

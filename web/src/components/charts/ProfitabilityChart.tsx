@@ -32,11 +32,11 @@ const ProfitabilityTooltip = ({ active, payload }: Partial<TooltipContentProps<n
       <p className="font-semibold text-sm mb-2">{d.fullName}</p>
       <div className="space-y-1 text-xs">
         <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">Gross Revenue:</span>
+          <span className="text-muted-foreground">Revenue:</span>
           <span className="font-medium">{formatCurrency(d.grossRevenue)}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">Platform Fees (est.):</span>
+          <span className="text-muted-foreground">Platform fees (estimate):</span>
           <span className="font-medium">-{formatCurrency(d.platformFees)}</span>
         </div>
         <div className="flex justify-between gap-4">
@@ -45,18 +45,18 @@ const ProfitabilityTooltip = ({ active, payload }: Partial<TooltipContentProps<n
         </div>
         {d.operatingExpenses > 0 && (
           <div className="flex justify-between gap-4">
-            <span className="text-muted-foreground">Operating Expenses:</span>
+            <span className="text-muted-foreground">Operating expenses:</span>
             <span className="font-medium">-{formatCurrency(d.operatingExpenses)}</span>
           </div>
         )}
         <div className="pt-1 mt-1 border-t border-border flex justify-between gap-4">
-          <span className="text-muted-foreground">Net Revenue:</span>
+          <span className="text-muted-foreground">{d.operatingExpenses > 0 ? 'Operating profit:' : 'Net revenue:'}</span>
           <span className={`font-semibold ${d.netRevenue >= 0 ? 'text-foreground' : 'text-danger-fg'}`}>
             {formatCurrency(d.netRevenue)}
           </span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">Margin:</span>
+          <span className="text-muted-foreground">Profit margin:</span>
           <span className={`font-medium ${margin < 0 ? 'text-danger-fg' : 'text-foreground'}`}>{margin.toFixed(1)}%</span>
         </div>
       </div>
@@ -191,7 +191,7 @@ export const ProfitabilityLegend: React.FC = () => (
   <ChartLegend
     className="mt-3"
     items={[
-      { label: 'Net revenue', color: METRIC_COLORS.revenue, shape: 'square' },
+      { label: 'Profit', color: METRIC_COLORS.revenue, shape: 'square' },
       { label: 'Fees, taxes and expenses', color: CHART_INFRA.comparison, shape: 'square' },
     ]}
   />

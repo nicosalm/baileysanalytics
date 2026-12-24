@@ -14,7 +14,7 @@ import { validatePassword } from '@/utils/password'
 import { usePageTitle } from '@/hooks/use-page-title'
 
 export const Signup = () => {
-  usePageTitle('Sign Up')
+  usePageTitle('Sign up')
   const { signup, logout, state } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')

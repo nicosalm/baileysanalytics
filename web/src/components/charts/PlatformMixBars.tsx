@@ -20,8 +20,8 @@ interface PlatformMixBarsProps {
 type Mode = 'revenue' | 'share'
 
 const MODE_OPTIONS = [
-  { value: 'revenue', label: 'Revenue' },
-  { value: 'share', label: 'Share' },
+  { value: 'revenue', label: 'Dollars' },
+  { value: 'share', label: 'Percent' },
 ] as const
 
 // one stacked bar per property; every row stacks platforms in the same order so segments line up
@@ -65,7 +65,7 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
   }, [data])
 
   if (rows.length === 0) {
-    return <p className="py-12 text-center text-sm text-muted-foreground">No platform revenue in this range</p>
+    return <p className="py-12 text-center text-sm text-muted-foreground">No revenue in the selected dates</p>
   }
 
   return (

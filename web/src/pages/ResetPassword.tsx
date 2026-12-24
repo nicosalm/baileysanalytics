@@ -11,7 +11,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { validatePassword } from '@/utils/password'
 
 export const ResetPassword = () => {
-  usePageTitle('Reset Password')
+  usePageTitle('Reset password')
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')

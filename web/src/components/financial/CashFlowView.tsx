@@ -59,7 +59,6 @@ interface CashFlowViewProps {
   loading: boolean
   onPeriodClick?: (period: string) => void
   comparisonMode?: string
-  comparisonDateRange?: string
 }
 
 export const CashFlowView: React.FC<CashFlowViewProps> = ({ data, loading, onPeriodClick }) => {
@@ -85,8 +84,8 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ data, loading, onPer
         loading={loading}
         empty={!data && !loading}
         loadingMessage="Loading cash flow data..."
-        emptyMessage="No cash flow data available"
-        emptySubMessage="Select a date range to view cash flow"
+        emptyMessage="No cash flow data"
+        emptySubMessage="Choose dates to see your cash flow"
         minHeight={300}
       >
         <div />
@@ -102,19 +101,19 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ data, loading, onPer
           value={data.collected}
           format="currency"
           staggerIndex={0}
-          subValue={`${data.collectionRate.toFixed(1)}% of period revenue`}
+          subValue={`${data.collectionRate.toFixed(1)}% of revenue`}
           tooltip={METRIC_DEFINITIONS.collected}
         />
         <MetricCard label="Pending" value={data.pending} format="currency" staggerIndex={1} tooltip={METRIC_DEFINITIONS.pending} />
         <MetricCard
-          label="Next 30 Days"
+          label="Next 30 days"
           value={data.upcoming.next30Days}
           format="currency"
           staggerIndex={2}
           tooltip={METRIC_DEFINITIONS.pipeline30}
         />
         <MetricCard
-          label="Next 90 Days"
+          label="Next 90 days"
           value={data.upcoming.next90Days}
           format="currency"
           staggerIndex={3}
@@ -124,10 +123,10 @@ export const CashFlowView: React.FC<CashFlowViewProps> = ({ data, loading, onPer
 
       <ChartWrapper
         responsive={false}
-        title={`${detectGranularity(monthlyData, 'month')} revenue, collected and pending`}
+        title={`${detectGranularity(monthlyData, 'month')} revenue`}
         height={360}
         noData={monthlyData.length === 0}
-        noDataMessage="No revenue data for this period"
+        noDataMessage="No revenue in the selected dates"
       >
         <div className="h-full flex flex-col">
           <div className="flex-1 min-h-0">

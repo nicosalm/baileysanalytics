@@ -1,6 +1,6 @@
 import { useMemo, useCallback } from 'react'
 import { formatCurrency, formatPercentage, sumBy } from '@baileys/utils'
-import { useTagIds, usePropertyIds, useErrorToast, useComparisonDateRange } from '@/hooks/use-dashboard-utils'
+import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import type { PropertyMetrics } from '@/types/api'
 import { useDashboard } from '@/contexts/dashboard'
 import { useDashboardBatch } from '@/hooks/use-api'
@@ -35,7 +35,6 @@ interface PropertyPlatformMix {
 export const PropertiesDashboard = () => {
   const { filters, comparisonRange, comparisonMode, comparisonLabel } = useDashboard()
   const { openModal } = useModal()
-  const comparisonDateRange = useComparisonDateRange()
 
   const tagIds = useTagIds()
   const propertyIds = usePropertyIds()
@@ -135,7 +134,7 @@ export const PropertiesDashboard = () => {
           error={error}
           empty={validProperties.length === 0 && !isLoading && !error}
           loadingMessage="Loading property data..."
-          emptyMessage="No Properties Found"
+          emptyMessage="No properties"
           emptySubMessage="Properties will appear here once they're synced from your booking platform."
           onRetry={() => window.location.reload()}
           minHeight={300}
@@ -156,18 +155,17 @@ export const PropertiesDashboard = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <MetricCard
-          label="Total Revenue"
+          label="Revenue"
           value={totalRevenue}
           format="currency"
           tooltip={METRIC_DEFINITIONS.revenue}
           subValue={
             comparisonMode !== 'none' && previousProperties && prevTotalRevenue > 0 ? (
               <>
-                vs {comparisonLabel}: {formatCurrency(prevTotalRevenue)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {formatCurrency(prevTotalRevenue)}
               </>
             ) : (
-              `${totalBookings} bookings · All properties`
+              `${totalBookings} bookings`
             )
           }
           trend={
@@ -182,40 +180,26 @@ export const PropertiesDashboard = () => {
         />
         {profitability.length > 0 ? (
           <MetricCard
-            label="Operating Profit"
+            label="Operating profit"
             value={totalNetRevenue}
             format="currency"
             tooltip={METRIC_DEFINITIONS.operatingProfit}
-            subValue={
-              comparisonMode !== 'none' && previousProperties && prevTotalRevenue > 0 ? (
-                <>
-                  vs {comparisonLabel}
-                  {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
-                </>
-              ) : totalRevenue > 0 ? (
-                `${formatPercentage((totalNetRevenue / totalRevenue) * 100, 1)} margin`
-              ) : (
-                '0% margin'
-              )
-            }
+            subValue={totalRevenue > 0 ? `${formatPercentage((totalNetRevenue / totalRevenue) * 100, 1)} margin` : '0% margin'}
             tone={totalNetRevenue < 0 ? 'negative' : undefined}
             staggerIndex={1}
           />
         ) : (
           <MetricCard
-            label="Avg RevPAN"
+            label="Revenue per available night"
             value={avgRevPAN}
             format="currency"
             tooltip={METRIC_DEFINITIONS.revpan}
             subValue={
               comparisonMode !== 'none' && previousProperties && prevAvgRevPAN > 0 ? (
                 <>
-                  vs {comparisonLabel}: {formatCurrency(prevAvgRevPAN)}
-                  {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                  {comparisonLabel}: {formatCurrency(prevAvgRevPAN)}
                 </>
-              ) : (
-                'Across all properties'
-              )
+              ) : undefined
             }
             trend={
               comparisonMode !== 'none' && previousProperties && prevAvgRevPAN > 0
@@ -229,19 +213,16 @@ export const PropertiesDashboard = () => {
           />
         )}
         <MetricCard
-          label="Occupancy Rate"
+          label="Occupancy"
           value={avgOccupancy * 100}
           format="percent"
           tooltip={METRIC_DEFINITIONS.propertyOccupancy}
           subValue={
             comparisonMode !== 'none' && previousProperties && prevAvgOccupancy > 0 ? (
               <>
-                vs {comparisonLabel}: {formatPercentage(prevAvgOccupancy * 100, 1)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {formatPercentage(prevAvgOccupancy * 100, 1)}
               </>
-            ) : (
-              'Across all properties'
-            )
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && previousProperties && prevAvgOccupancy > 0
@@ -254,7 +235,7 @@ export const PropertiesDashboard = () => {
           staggerIndex={2}
         />
         <MetricCard
-          label={profitability.length > 0 ? 'Avg RevPAN' : 'Total Bookings'}
+          label={profitability.length > 0 ? 'Revenue per available night' : 'Bookings'}
           value={profitability.length > 0 ? avgRevPAN : totalBookings}
           format={profitability.length > 0 ? 'currency' : 'number'}
           tooltip={profitability.length > 0 ? METRIC_DEFINITIONS.revpan : METRIC_DEFINITIONS.bookings}
@@ -262,17 +243,13 @@ export const PropertiesDashboard = () => {
             comparisonMode !== 'none' && previousProperties ? (
               profitability.length > 0 && prevAvgRevPAN > 0 ? (
                 <>
-                  vs {comparisonLabel}: {formatCurrency(prevAvgRevPAN)}
-                  {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                  {comparisonLabel}: {formatCurrency(prevAvgRevPAN)}
                 </>
               ) : prevTotalBookings > 0 ? (
                 <>
-                  vs {comparisonLabel}: {prevTotalBookings}
-                  {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                  {comparisonLabel}: {prevTotalBookings}
                 </>
               ) : undefined
-            ) : profitability.length > 0 ? (
-              'Across all properties'
             ) : undefined
           }
           trend={
@@ -292,7 +269,7 @@ export const PropertiesDashboard = () => {
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-foreground">Property performance</h2>
+        <h2 className="text-lg font-semibold text-foreground">All properties</h2>
         <PropertyTable
           properties={validProperties}
           previousProperties={previousProperties}
@@ -306,12 +283,11 @@ export const PropertiesDashboard = () => {
         {/* Net Profitability */}
         <ChartWrapper
           className="h-full"
-          title="Net Profitability"
-          subtitle="Revenue after fees, taxes, and expenses"
+          title="Profit by property"
           height={profitabilityCappedHeight}
           responsive={false}
           noData={profitability.length === 0}
-          noDataMessage="No profitability data for this period"
+          noDataMessage="No profit data for the selected dates"
         >
           <div className="h-full flex flex-col">
             <div className={`flex-1 min-h-0 ${profitabilityNeedsScroll ? 'overflow-y-auto' : ''}`}>
@@ -326,12 +302,11 @@ export const PropertiesDashboard = () => {
         {/* Performance Matrix */}
         <ChartWrapper
           className="h-full"
-          title="Performance Matrix"
-          subtitle="Revenue vs. occupancy by property"
+          title="Revenue and occupancy"
           height={400}
           responsive={false}
           noData={validProperties.length === 0}
-          noDataMessage="No property data for this period"
+          noDataMessage="No property data for the selected dates"
         >
           <PropertyPerformanceScatter properties={validProperties} onPropertyClick={handleScatterClick} />
         </ChartWrapper>

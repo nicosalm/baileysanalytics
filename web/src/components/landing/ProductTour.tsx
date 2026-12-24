@@ -3,15 +3,19 @@ import { cn } from '@/lib/utils'
 import { useTheme } from '@/contexts/theme'
 
 const SLIDES = [
-  { id: 'overview', label: 'Overview', caption: 'Revenue, bookings, occupancy, and guests for any date range, against your goals.' },
+  {
+    id: 'overview',
+    label: 'Overview',
+    caption: 'See revenue, bookings, occupancy, and guests for any dates, and compare them with your goals.',
+  },
   {
     id: 'financials',
     label: 'Financials',
-    caption: 'P&L by property and month, with platform fees, taxes, and operating costs broken out.',
+    caption: 'See your profit after platform fees, taxes, and expenses.',
   },
-  { id: 'properties', label: 'Properties', caption: 'Every property ranked by revenue, margin, RevPAN, and occupancy.' },
-  { id: 'occupancy', label: 'Occupancy', caption: 'Occupancy by month and property, with booking pace against last year.' },
-  { id: 'guests', label: 'Guests', caption: 'Every guest with contact details, tags, sources, and full stay history.' },
+  { id: 'properties', label: 'Properties', caption: 'Compare your properties by revenue, profit, and occupancy.' },
+  { id: 'occupancy', label: 'Occupancy', caption: 'See which nights are booked and whether you are ahead of last year.' },
+  { id: 'guests', label: 'Guests', caption: 'Find any guest, their contact details, and every stay they have booked.' },
 ] as const
 
 const INTERVAL_MS = 7000

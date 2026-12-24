@@ -129,7 +129,7 @@ export const BillingTab = () => {
       <div className="space-y-6">
         <SettingsSection
           title="Plan"
-          description="Subscribe to keep using the dashboards. Your plan is set by your active OwnerRez properties."
+          description="Subscribe to use the dashboards. Your plan depends on how many active properties you have in OwnerRez."
           action={<Badge variant="warning">No active subscription</Badge>}
         />
         <PlanStep className="max-w-md" />

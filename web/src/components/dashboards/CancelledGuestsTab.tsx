@@ -59,7 +59,7 @@ export const CancelledGuestsTab = () => {
         error={error}
         empty={!data && !isLoading && !error}
         loadingMessage="Loading cancellations..."
-        emptyMessage="No cancellation data available"
+        emptyMessage="No cancellations"
         onRetry={() => window.location.reload()}
         minHeight={300}
         className="py-12"
@@ -76,12 +76,12 @@ export const CancelledGuestsTab = () => {
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-semibold">Cancellations ({data.bookings?.length || 0})</h2>
           </div>
-          <span className="text-xs text-muted-foreground">All-time · sorted by cancellation date</span>
+          <span className="text-xs text-muted-foreground">All dates</span>
         </div>
       </div>
       <DataTable
         data={data.bookings}
-        emptyMessage="No cancellations in this period"
+        emptyMessage="No cancellations"
         columns={[
           {
             key: 'guestName',
@@ -145,7 +145,7 @@ export const CancelledGuestsTab = () => {
           },
           {
             key: 'canceledUtc',
-            header: 'Cancelled',
+            header: 'Canceled',
             sortable: true,
             width: 110,
             render: (b: CancelledBooking) => (

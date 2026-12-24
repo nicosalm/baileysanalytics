@@ -8,7 +8,7 @@ import { EmailField } from '@/components/auth/EmailField'
 import { usePageTitle } from '@/hooks/use-page-title'
 
 export const ForgotPassword = () => {
-  usePageTitle('Reset Password')
+  usePageTitle('Reset password')
   const [email, setEmail] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')

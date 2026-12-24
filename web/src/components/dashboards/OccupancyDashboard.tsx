@@ -5,9 +5,9 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, R
 import { Calendar, List } from 'lucide-react'
 import { useDashboard } from '@/contexts/dashboard'
 import { useDashboardBatch, useGoalProgress } from '@/hooks/use-api'
-import { useTagIds, usePropertyIds, useErrorToast, useComparisonDateRange } from '@/hooks/use-dashboard-utils'
+import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import { MetricCard } from '@/components/MetricCard'
-import { WhatIfCalculator } from '@/components/WhatIfCalculator'
+import { OpenNightsCalculator } from '@/components/OpenNightsCalculator'
 import { PacingRunway } from '@/components/pacing/PacingRunway'
 import { ChartWrapper } from '@/components/ChartWrapper'
 import { ChartLegend } from '@/components/charts/ChartLegend'
@@ -73,7 +73,6 @@ export const OccupancyDashboard = () => {
   const { openModal } = useModal()
   const tagIds = useTagIds()
   const propertyIds = usePropertyIds()
-  const comparisonDateRange = useComparisonDateRange()
   const [calendarView, setCalendarView] = useState<'calendar' | 'list'>('list')
   const { data: goalProgressData } = useGoalProgress()
   const occupancyGoal = useMemo(() => {
@@ -247,8 +246,8 @@ export const OccupancyDashboard = () => {
         error={error}
         empty={!currentData && !isLoading && !error}
         loadingMessage="Loading occupancy data..."
-        emptyMessage="No occupancy data for this range"
-        emptySubMessage="Numbers appear once bookings sync from OwnerRez."
+        emptyMessage="No occupancy data for the selected dates"
+        emptySubMessage="Numbers will appear after your bookings sync from OwnerRez."
         onRetry={() => window.location.reload()}
         minHeight={400}
         className="py-12"
@@ -261,11 +260,11 @@ export const OccupancyDashboard = () => {
   const getChartTitle = () => {
     switch (dataGranularity) {
       case 'Daily':
-        return 'Daily Booking Patterns'
+        return 'Occupancy by day'
       case 'Weekly':
-        return 'Weekly Booking Patterns'
+        return 'Occupancy by week'
       default:
-        return 'Monthly Booking Patterns'
+        return 'Occupancy by month'
     }
   }
 
@@ -279,19 +278,16 @@ export const OccupancyDashboard = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <MetricCard
-          label="Occupancy Rate"
+          label="Occupancy"
           value={currentData.overall * 100}
           format="percent"
           tooltip={METRIC_DEFINITIONS.occupancy}
           subValue={
             comparisonMode !== 'none' && previousData?.overall !== undefined ? (
               <>
-                vs {comparisonLabel}: {formatPercentage(previousData.overall * 100, 1)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {formatPercentage(previousData.overall * 100, 1)}
               </>
-            ) : (
-              `${currentData.byProperty.length} ${currentData.byProperty.length === 1 ? 'property' : 'properties'}`
-            )
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && previousData?.overall !== undefined
@@ -309,19 +305,16 @@ export const OccupancyDashboard = () => {
           staggerIndex={0}
         />
         <MetricCard
-          label="Booked Nights"
+          label="Booked nights"
           value={currentData.bookedNights}
           format="number"
           tooltip={METRIC_DEFINITIONS.bookedNights}
           subValue={
             comparisonMode !== 'none' && previousData?.bookedNights !== undefined ? (
               <>
-                vs {comparisonLabel}: {previousData.bookedNights.toLocaleString()} nights
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {previousData.bookedNights.toLocaleString()} nights
               </>
-            ) : (
-              `of ${currentData.availableNights.toLocaleString()} sellable`
-            )
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && previousData?.bookedNights !== undefined
@@ -339,21 +332,18 @@ export const OccupancyDashboard = () => {
           staggerIndex={1}
         />
         <MetricCard
-          label="Sellable Nights"
+          label="Available nights"
           value={currentData.availableNights}
           format="number"
           tooltip={METRIC_DEFINITIONS.sellableNights}
           subValue={
             comparisonMode !== 'none' && previousData?.availableNights !== undefined ? (
               <>
-                vs {comparisonLabel}: {previousData.availableNights.toLocaleString()}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {previousData.availableNights.toLocaleString()}
               </>
             ) : currentData.blockedNights ? (
-              `${currentData.blockedNights.toLocaleString()} owner-blocked excluded`
-            ) : (
-              'No owner blocks'
-            )
+              `${currentData.blockedNights.toLocaleString()} nights blocked by you`
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && previousData?.availableNights !== undefined
@@ -371,17 +361,15 @@ export const OccupancyDashboard = () => {
           staggerIndex={2}
         />
         <MetricCard
-          label={`Softest ${periodWord}`}
-          value={lowestPeriod ? `${lowestPeriod.availableNights - lowestPeriod.bookedNights} open` : '—'}
+          label={`Slowest ${periodWord.toLowerCase()}`}
+          value={lowestPeriod ? formatPeriodDisplay(lowestPeriod.month) : '—'}
           format="custom"
           subValue={
             lowestPeriod
-              ? `${formatPeriodDisplay(lowestPeriod.month)} · ${formatPercentage(lowestPeriod.rate * 100, 1)} booked${
-                  occupancyGoal !== null ? `, goal ${occupancyGoal}%` : ''
-                }`
-              : 'No trend data in this range'
+              ? `${formatPercentage(lowestPeriod.rate * 100, 1)} booked, ${lowestPeriod.availableNights - lowestPeriod.bookedNights} nights open`
+              : undefined
           }
-          tooltip={`The ${periodWord.toLowerCase()} with the lowest occupancy in this range.${occupancyGoal !== null ? ` Your occupancy goal is ${occupancyGoal}%.` : ''}`}
+          tooltip={`The ${periodWord.toLowerCase()} with the lowest occupancy.${occupancyGoal !== null ? ` Your occupancy goal is ${occupancyGoal}%.` : ''}`}
           staggerIndex={3}
         />
       </div>
@@ -391,14 +379,14 @@ export const OccupancyDashboard = () => {
       <section className="bg-card rounded-lg shadow-sm border border-border overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <h2 className="text-lg font-semibold flex items-center">
-            {calendarView === 'calendar' ? 'Occupancy Calendar' : 'Booking Timeline'}
+            {calendarView === 'calendar' ? 'Occupancy calendar' : 'Upcoming bookings'}
           </h2>
           <SegmentedControl
             label="Booking view"
             value={calendarView}
             onChange={setCalendarView}
             options={[
-              { value: 'list', label: 'Timeline', icon: List },
+              { value: 'list', label: 'List', icon: List },
               { value: 'calendar', label: 'Calendar', icon: Calendar },
             ]}
           />
@@ -417,7 +405,7 @@ export const OccupancyDashboard = () => {
         )}
       </section>
 
-      <WhatIfCalculator byProperty={currentData.byProperty} dateRange={filters.dateRange} />
+      <OpenNightsCalculator byProperty={currentData.byProperty} dateRange={filters.dateRange} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
@@ -426,7 +414,7 @@ export const OccupancyDashboard = () => {
             height={360}
             responsive={false}
             noData={chartData.length === 0}
-            noDataMessage="No occupancy data for this period"
+            noDataMessage="No occupancy data for the selected dates"
           >
             <div className="h-full flex flex-col">
               <div className="flex-1 min-h-0">
@@ -512,7 +500,7 @@ export const OccupancyDashboard = () => {
         </div>
 
         <div className="bg-card p-6 rounded-lg shadow-sm border border-border flex flex-col min-h-0">
-          <h2 className="text-lg font-semibold flex items-center gap-2 mb-4">Property Occupancy</h2>
+          <h2 className="text-lg font-semibold flex items-center gap-2 mb-4">Occupancy by property</h2>
           {sortedProperties.length > 0 ? (
             <ul className="-mx-2 flex-1 overflow-y-auto lg:max-h-[372px]">
               {sortedProperties.map((property: OccupancyByProperty) => {
@@ -549,7 +537,7 @@ export const OccupancyDashboard = () => {
               })}
             </ul>
           ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">No properties in this range</p>
+            <p className="py-8 text-center text-sm text-muted-foreground">No properties in the selected dates</p>
           )}
           {comparisonMode !== 'none' && previousData && sortedProperties.length > 0 && (
             <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">

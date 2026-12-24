@@ -22,7 +22,7 @@ export const PacingRunway = () => {
           {ready && data && active.length > 0 && <PaceSentence months={months} windowLabel={data.window.label} />}
           {ready && data && active.length === 0 && (
             <p className="mt-1 text-sm text-muted-foreground">
-              Nothing is booked for {data.window.label} yet, the same as this time last year.
+              No bookings yet for {data.window.label}. There were none at this time last year either.
             </p>
           )}
         </div>
@@ -68,7 +68,7 @@ export const PacingRunway = () => {
           ))}
           {quiet.length > 0 && (
             <li className="px-5 py-3 text-sm text-muted-foreground">
-              Nothing booked yet for {joinMonthNames(quiet)}, the same as this time last year.
+              No bookings yet for {joinMonthNames(quiet)}. There were none at this time last year either.
             </li>
           )}
         </ul>

@@ -52,7 +52,7 @@ const tabConfig: { id: SettingsTab; label: string }[] = [
   },
   {
     id: 'property-groups',
-    label: 'Property Groups',
+    label: 'Property groups',
   },
   {
     id: 'seasons',
@@ -272,19 +272,19 @@ export const Settings = () => {
       <Dialog open={changeEmailModalOpen} onOpenChange={(open) => !isChangingEmail && setChangeEmailModalOpen(open)}>
         <DialogContent className="sm:max-w-md" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Change Email Address</DialogTitle>
+            <DialogTitle>Change email address</DialogTitle>
             <DialogDescription>The change takes effect once you open the link sent to the new address.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
               <Label htmlFor="current-email" className="mb-2">
-                Current Email
+                Current email
               </Label>
               <Input id="current-email" type="email" value={user.email} disabled />
             </div>
             <div>
               <Label htmlFor="new-email" className="mb-2">
-                New Email
+                New email
               </Label>
               <Input
                 id="new-email"
@@ -309,7 +309,7 @@ export const Settings = () => {
               loadingText="Sending..."
               className="flex-1"
             >
-              Send Confirmation
+              Send confirmation
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -318,13 +318,13 @@ export const Settings = () => {
       <Dialog open={changePasswordModalOpen} onOpenChange={(open) => !isChangingPassword && setChangePasswordModalOpen(open)}>
         <DialogContent className="sm:max-w-md" showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Change Password</DialogTitle>
+            <DialogTitle>Change password</DialogTitle>
             <DialogDescription>At least 8 characters, with an uppercase letter, a lowercase letter and a number.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <PasswordInput
               id="new-password"
-              label="New Password"
+              label="New password"
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -334,7 +334,7 @@ export const Settings = () => {
             />
             <PasswordInput
               id="confirm-password"
-              label="Confirm New Password"
+              label="Confirm new password"
               autoComplete="new-password"
               value={confirmNewPassword}
               onChange={(e) => setConfirmNewPassword(e.target.value)}
@@ -353,7 +353,7 @@ export const Settings = () => {
               loadingText="Changing..."
               className="flex-1"
             >
-              Change Password
+              Change password
             </Button>
           </DialogFooter>
         </DialogContent>

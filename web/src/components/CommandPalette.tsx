@@ -32,8 +32,8 @@ const DASHBOARDS = [
   { id: 'overview', label: 'Overview', keywords: ['home', 'kpi', 'goals', 'activity'] },
   { id: 'financial', label: 'Financials', keywords: ['p&l', 'profit', 'cash flow', 'taxes', 'revenue', 'expenses'] },
   { id: 'properties', label: 'Properties', keywords: ['performance', 'profitability', 'platforms'] },
-  { id: 'occupancy', label: 'Occupancy', keywords: ['calendar', 'timeline', 'pace', 'gaps', 'rate scenario'] },
-  { id: 'guests', label: 'Guests', keywords: ['guest list', 'cancelled', 'inquiries', 'repeat stays'] },
+  { id: 'occupancy', label: 'Occupancy', keywords: ['calendar', 'upcoming bookings', 'pace', 'gaps', 'open nights'] },
+  { id: 'guests', label: 'Guests', keywords: ['guest list', 'canceled', 'cancelled', 'inquiries', 'repeat stays'] },
 ]
 
 const SETTINGS = [
@@ -201,8 +201,8 @@ export const CommandPalette = () => {
             const where = b.propertyCode ?? b.propertyName
             return {
               id: `booking-${b.id}`,
-              label: `${b.guestName}${where ? ` · ${where}` : ''}`,
-              hint: `${cancelled ? 'Cancelled · ' : ''}${stayRange(b.arrival, b.departure)}`,
+              label: `${b.guestName}${where ? `, ${where}` : ''}`,
+              hint: `${cancelled ? 'Canceled, ' : ''}${stayRange(b.arrival, b.departure)}`,
               keywords: [b.reservation, b.propertyName ?? '', term],
               run: () => modal.openModal({ type: 'booking', bookingId: b.id, guestName: b.guestName }),
             }
@@ -269,7 +269,7 @@ export const CommandPalette = () => {
         { id: 'theme-dark', label: 'Dark theme', keywords: ['appearance', 'mode'], run: () => setTheme('dark') },
         { id: 'theme-system', label: 'System theme', keywords: ['appearance', 'mode', 'auto'], run: () => setTheme('system') },
         ...(isAdmin
-          ? [{ id: 'admin', label: 'Admin Dashboard', keywords: ['admin', 'users', 'tenants'], run: () => navigate('/admin') }]
+          ? [{ id: 'admin', label: 'Admin dashboard', keywords: ['admin', 'users', 'tenants'], run: () => navigate('/admin') }]
           : []),
         ...(isDemo
           ? [

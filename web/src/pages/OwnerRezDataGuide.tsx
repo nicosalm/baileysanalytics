@@ -9,35 +9,30 @@ const SLink = ({ tab, children }: { tab: string; children: React.ReactNode }) =>
 )
 
 export const OwnerRezDataGuide = () => {
-  usePageTitle('Data Guide')
+  usePageTitle('Data guide')
   return (
     <DocsLayout>
       <article>
         <div className="mb-6">
           <h1 className="landing-serif text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-2">OwnerRez Data Guide</h1>
-          <p className="text-muted-foreground text-sm">What is synced, how updates work, and what requires manual configuration.</p>
+          <p className="text-muted-foreground text-sm">
+            What we import from OwnerRez, how it updates, and what you need to enter yourself.
+          </p>
         </div>
 
         {/* about this service */}
         <div className="mb-8 p-4 rounded-xl border border-border bg-muted/30">
           <p className="text-sm text-muted-foreground mb-2">
-            Baileys Analytics is a best-effort layer on top of the OwnerRez API. We surface what OwnerRez exposes and estimate what it does
-            not. What appears on your dashboard reflects both the coverage of the OwnerRez API and the quality of the data in your OwnerRez
-            account.
+            Baileys Analytics shows the data in your OwnerRez account. When OwnerRez does not share a number, we estimate it.
           </p>
-          <p className="text-sm text-muted-foreground">
-            Where a figure is estimated rather than synced directly, it is labeled "(est.)" in the dashboard. Where manual configuration is
-            required, this guide will say so.
-          </p>
+          <p className="text-sm text-muted-foreground">Estimated numbers are marked "estimate" on your dashboards.</p>
         </div>
 
         {/* what we sync */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Synced Data</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Synced data</h2>
 
-          <p className="text-muted-foreground text-sm mb-4">
-            The following data is imported from your OwnerRez account and kept current via webhooks.
-          </p>
+          <p className="text-muted-foreground text-sm mb-4">We import this data from your OwnerRez account and update it automatically.</p>
 
           <div className="space-y-6">
             <div>
@@ -82,23 +77,21 @@ export const OwnerRezDataGuide = () => {
 
         {/* initial sync */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Initial Sync</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Initial sync</h2>
 
           <p className="text-muted-foreground text-sm mb-4">
             On first connection, the system imports 4 years of historical bookings and 1 year of future bookings. This typically takes 2 to
             5 minutes.
           </p>
 
-          <p className="text-muted-foreground text-sm">All subsequent updates are handled by webhooks.</p>
+          <p className="text-muted-foreground text-sm">After that, your data updates automatically.</p>
         </section>
 
-        {/* real-time webhooks */}
+        {/* real-time updates */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Real-Time Updates</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Real-time updates</h2>
 
-          <p className="text-muted-foreground text-sm mb-4">
-            OwnerRez webhooks push changes to Baileys Analytics as they happen. No action is required on your part.
-          </p>
+          <p className="text-muted-foreground text-sm mb-4">OwnerRez sends us changes as they happen. You do not need to do anything.</p>
 
           <h3 className="text-sm font-semibold text-foreground mb-2">Events that trigger automatic updates</h3>
           <ul className="text-muted-foreground space-y-1 list-disc ml-6 text-sm">
@@ -115,9 +108,7 @@ export const OwnerRezDataGuide = () => {
           <h2 className="text-base font-semibold text-foreground mb-2">Tagging</h2>
 
           <p className="text-muted-foreground text-sm mb-4">
-            Tags are imported from OwnerRez. You create and apply them inside OwnerRez, and Baileys Analytics syncs them automatically. The
-            dashboard filter bar surfaces every tag across all five views, so a consistent tagging strategy is the single biggest lever for
-            slicing your data the way you actually think about your portfolio.
+            You create tags in OwnerRez, and we import them automatically. You can then filter every dashboard by tag.
           </p>
 
           <h3 className="text-sm font-semibold text-foreground mb-2">What you can tag</h3>
@@ -127,7 +118,7 @@ export const OwnerRezDataGuide = () => {
             <li>Guests (carried through to their booking history)</li>
           </ul>
 
-          <h3 className="text-sm font-semibold text-foreground mb-2">Tagging strategies that pay off</h3>
+          <h3 className="text-sm font-semibold text-foreground mb-2">Useful ways to tag</h3>
           <ul className="text-muted-foreground space-y-1 list-disc ml-6 text-sm mb-4">
             <li>
               <strong className="text-foreground font-medium">By location.</strong> Group properties that share a market so you can compare
@@ -152,25 +143,23 @@ export const OwnerRezDataGuide = () => {
           </ul>
 
           <p className="text-muted-foreground text-sm">
-            Tag changes in OwnerRez sync automatically via webhook, usually within seconds. You do not need to re-sync after editing tags.
+            When you change a tag in OwnerRez, it updates here automatically, usually within seconds.
           </p>
         </section>
 
         {/* what we don't sync */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Manual Configuration</h2>
-          <p className="text-muted-foreground text-sm mb-4">
-            The following data is not available through the OwnerRez API and must be entered manually:
-          </p>
+          <h2 className="text-base font-semibold text-foreground mb-2">Manual configuration</h2>
+          <p className="text-muted-foreground text-sm mb-4">OwnerRez does not have this information, so you need to enter it yourself:</p>
           <ul className="text-muted-foreground space-y-1 list-disc ml-6 text-sm">
             <li>
               Operating expenses (cleaning, maintenance, etc.) in <SLink tab="expenses">Settings → Expenses</SLink>
             </li>
           </ul>
           <p className="text-muted-foreground text-sm mt-4">
-            Host service fees are imported from OwnerRez booking data. Guest service fees are estimated (Vrbo ~8%, Airbnb ~14% pre-Oct 2025,
-            0% after) until OwnerRez exposes them via their API. Booking.com and direct bookings have no guest fee. All estimated figures
-            are marked "(est.)" in the dashboard. Net revenue calculations also require operating expenses to be configured.
+            OwnerRez gives us the platform fees you pay. It does not share the fees guests pay, so we estimate them and mark them
+            "estimate". We use 8% for Vrbo. For Airbnb, we use 14.2% for bookings made before October 27, 2025, and 0% for later bookings.
+            Booking.com and direct bookings have no guest fee. Your operating profit is only correct if you enter your operating expenses.
           </p>
         </section>
 
@@ -191,7 +180,7 @@ export const OwnerRezDataGuide = () => {
               <h3 className="text-sm font-semibold text-foreground mb-1">Missing guest contact info</h3>
               <p className="text-muted-foreground text-sm">
                 Guest contacts (email, phone) are synced as part of the standard guest sync. If a guest's contact info is missing, either
-                they haven't provided it in OwnerRez, or their record predates your initial sync. Use "Re-sync All Data" in{' '}
+                they haven't provided it in OwnerRez, or their record predates your initial sync. Use "Sync all data" in{' '}
                 <SLink tab="integrations">Settings → Integrations</SLink> to refresh.
               </p>
             </div>
@@ -199,17 +188,16 @@ export const OwnerRezDataGuide = () => {
             <div>
               <h3 className="text-sm font-semibold text-foreground mb-1">Data appears outdated</h3>
               <p className="text-muted-foreground text-sm">
-                Check webhook status in <SLink tab="integrations">Settings → Integrations</SLink>. If webhooks are inactive, use "Re-sync
-                All Data" to refresh.
+                Open <SLink tab="integrations">Settings → Integrations</SLink>. If automatic updates are not working, click "Sync all data."
               </p>
             </div>
 
             <div>
               <h3 className="text-sm font-semibold text-foreground mb-1">Triggering a manual sync</h3>
               <p className="text-muted-foreground text-sm">
-                Webhooks handle most updates automatically, so manual syncing is rarely needed. If something looks stale, open{' '}
-                <SLink tab="integrations">Settings → Integrations</SLink> and click "Re-sync All Data" to re-import all properties and
-                bookings from OwnerRez.
+                You rarely need to do this, because updates are automatic. If something looks out of date, open{' '}
+                <SLink tab="integrations">Settings → Integrations</SLink> and click "Sync all data" to re-import all properties and bookings
+                from OwnerRez.
               </p>
             </div>
           </div>
@@ -217,13 +205,13 @@ export const OwnerRezDataGuide = () => {
 
         {/* security */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Security & Privacy</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Security and privacy</h2>
 
           <ul className="text-muted-foreground space-y-1 list-disc ml-6 text-sm">
             <li>Connection uses OAuth. Your OwnerRez password is never stored.</li>
             <li>All data transfers are encrypted over HTTPS.</li>
             <li>Row-level security isolates your data from other accounts.</li>
-            <li>Webhooks are authenticated to prevent unauthorized access.</li>
+            <li>We verify that every update really comes from OwnerRez.</li>
             <li>
               You can disconnect at any time from <SLink tab="integrations">Settings → Integrations</SLink>.
             </li>
@@ -240,7 +228,7 @@ export const OwnerRezDataGuide = () => {
               </a>{' '}
               or visit the{' '}
               <Link to="/help" className="text-primary underline underline-offset-4 hover:text-primary/80">
-                Help Center
+                Help center
               </Link>
               .
             </p>

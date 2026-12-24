@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, lazy, Suspense } from 'react'
 import { useDashboardBatch } from '@/hooks/use-api'
-import { useTagIds, usePropertyIds, useErrorToast, useComparisonDateRange } from '@/hooks/use-dashboard-utils'
+import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import { formatCurrency, formatDateDisplay, formatPercentage, parseISO } from '@baileys/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,7 +32,7 @@ type GuestSubTab = 'active' | 'cancelled' | 'inquiries'
 
 const GUEST_VIEWS = [
   { value: 'active', label: 'Guests' },
-  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'cancelled', label: 'Canceled' },
   { value: 'inquiries', label: 'Inquiries' },
 ] as const
 
@@ -78,7 +78,6 @@ export const GuestsDashboard = () => {
   const { openModal } = useModal()
   const { filters, comparisonRange, comparisonMode, comparisonLabel, toggleTag } = useDashboard()
   const { resolvedTheme } = useTheme()
-  const comparisonDateRange = useComparisonDateRange()
   const [subTab, setSubTab] = useState<GuestSubTab>('active')
 
   const tagIds = useTagIds()
@@ -320,21 +319,21 @@ export const GuestsDashboard = () => {
       },
       {
         key: 'avgNightlyRate',
-        header: 'Avg/Night',
+        header: 'Average rate',
         sortable: true,
         width: 110,
         render: (guest: GuestListItem) => <span className="text-sm">{formatCurrency(guest.avgNightlyRate)}</span>,
       },
       {
         key: 'firstVisit',
-        header: 'First Visit',
+        header: 'First visit',
         sortable: true,
         width: 110,
         render: (guest: GuestListItem) => <span className="text-sm text-muted-foreground">{formatDateDisplay(guest.firstVisit)}</span>,
       },
       {
         key: 'lastVisit',
-        header: 'Last Visit',
+        header: 'Last visit',
         sortable: true,
         width: 110,
         render: (guest: GuestListItem) => <span className="text-sm text-muted-foreground">{formatDateDisplay(guest.lastVisit)}</span>,
@@ -460,8 +459,8 @@ export const GuestsDashboard = () => {
           error={error}
           empty={!data && !isLoading && !error}
           loadingMessage="Loading guest analytics..."
-          emptyMessage="No guest data available"
-          emptySubMessage="Guest data will appear once bookings are synced"
+          emptyMessage="No guest data"
+          emptySubMessage="Guests will appear after your bookings sync from OwnerRez"
           onRetry={() => window.location.reload()}
           minHeight={400}
           className="py-12"
@@ -478,15 +477,14 @@ export const GuestsDashboard = () => {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <MetricCard
-          label="Total Guests"
+          label="Guests"
           value={data.metrics.totalGuests}
           format="number"
           tooltip={METRIC_DEFINITIONS.guests}
           subValue={
             comparisonMode !== 'none' && previousData?.metrics ? (
               <>
-                vs {comparisonLabel}: {previousData.metrics.totalGuests}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {previousData.metrics.totalGuests}
               </>
             ) : undefined
           }
@@ -506,18 +504,17 @@ export const GuestsDashboard = () => {
           staggerIndex={0}
         />
         <MetricCard
-          label="Repeat Rate"
+          label="Repeat guests"
           value={data.metrics.repeatRate * 100}
           format="percent"
           tooltip={METRIC_DEFINITIONS.repeatGuests}
           subValue={
             comparisonMode !== 'none' && previousData?.metrics ? (
               <>
-                vs {comparisonLabel}: {formatPercentage(previousData.metrics.repeatRate * 100, 1)} · {data.metrics.repeatGuests} returning
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {formatPercentage(previousData.metrics.repeatRate * 100, 1)}
               </>
             ) : (
-              `${data.metrics.repeatGuests} returning guests`
+              `${data.metrics.repeatGuests} of ${data.metrics.totalGuests} guests`
             )
           }
           trend={
@@ -536,15 +533,14 @@ export const GuestsDashboard = () => {
           staggerIndex={1}
         />
         <MetricCard
-          label="Average Stay"
+          label="Average stay"
           value={`${data.metrics.avgStayLength.toFixed(1)} nights`}
           format="custom"
           tooltip={METRIC_DEFINITIONS.avgStay}
           subValue={
             comparisonMode !== 'none' && previousData?.metrics ? (
               <>
-                vs {comparisonLabel}: {previousData.metrics.avgStayLength.toFixed(1)} nights
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {previousData.metrics.avgStayLength.toFixed(1)} nights
               </>
             ) : undefined
           }
@@ -564,14 +560,13 @@ export const GuestsDashboard = () => {
           staggerIndex={2}
         />
         <MetricCard
-          label="Average Guest Value"
+          label="Average revenue per guest"
           value={data.metrics.avgSpend}
           format="currency"
           subValue={
             comparisonMode !== 'none' && previousData?.metrics ? (
               <>
-                vs {comparisonLabel}: {formatCurrency(previousData.metrics.avgSpend)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {formatCurrency(previousData.metrics.avgSpend)}
               </>
             ) : undefined
           }
@@ -589,7 +584,7 @@ export const GuestsDashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChartWrapper title="Guest Sources" height="auto" noData={sourceChartData.length === 0} responsive={false}>
+        <ChartWrapper title="Guests by platform" height="auto" noData={sourceChartData.length === 0} responsive={false}>
           <div style={{ height: 280 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -647,10 +642,10 @@ export const GuestsDashboard = () => {
         </ChartWrapper>
 
         <ChartWrapper
-          title="Guest Tags"
+          title="Guest tags"
           height={320}
           noData={!tagChartData || tagChartData.length === 0}
-          noDataMessage="No tag data available"
+          noDataMessage="No tags"
           responsive={false}
         >
           <div className="space-y-1 overflow-y-auto max-h-[280px] pr-1">
@@ -700,7 +695,7 @@ export const GuestsDashboard = () => {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl
-              label="Guest segment"
+              label="Guest type"
               value={viewMode}
               onChange={(key) => viewModes.find((m) => m.key === key)?.handler()}
               options={viewModes.map((m) => ({ value: m.key, label: m.label }))}
@@ -743,7 +738,7 @@ export const GuestsDashboard = () => {
           searchKeys={['name', 'email']}
           showRowNumbers={true}
           bare
-          emptyMessage="No guests found for the selected criteria"
+          emptyMessage="No guests match these filters"
         />
       </div>
     </div>
@@ -841,8 +836,7 @@ const RecurringDateSearch = () => {
         className="w-full flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 text-left cursor-pointer"
       >
         <span className="flex items-center gap-2 mr-auto">
-          <span className="font-semibold">Repeat stays</span>
-          <span className="hidden sm:inline text-sm text-muted-foreground">Guests who stayed in the same dates across years</span>
+          <span className="font-semibold">Find guests who come back on the same dates</span>
         </span>
         <ChevronDown className={cn('w-4 h-4 text-muted-foreground transition-transform', !isOpen && '-rotate-90')} aria-hidden />
       </button>
@@ -864,7 +858,7 @@ const RecurringDateSearch = () => {
             </div>
             <div>
               <FormLabel htmlFor="repeat-years" className="mb-1.5 text-xs text-muted-foreground">
-                Years back
+                Years to search
               </FormLabel>
               <Select value={yearsBack} onValueChange={setYearsBack}>
                 <SelectTrigger id="repeat-years" className="h-8 w-20 text-sm">
@@ -889,7 +883,7 @@ const RecurringDateSearch = () => {
               {results.map((yearData: RecurringYearData) => (
                 <div key={yearData.year} className="rounded-lg border border-border">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-2.5">
-                    <h4 className="font-semibold text-foreground tabular-nums">{yearData.year}</h4>
+                    <h3 className="font-semibold text-foreground tabular-nums">{yearData.year}</h3>
                     <span className="flex items-center gap-3 text-xs text-muted-foreground tabular-nums">
                       <span>{yearData.guestCount} guests</span>
                       <span>{yearData.bookings.length} bookings</span>
@@ -919,7 +913,7 @@ const RecurringDateSearch = () => {
                       ))}
                     </div>
                   ) : (
-                    <p className="px-4 py-3 text-sm text-muted-foreground">No bookings in these dates</p>
+                    <p className="px-4 py-3 text-sm text-muted-foreground">No bookings on these dates</p>
                   )}
                 </div>
               ))}

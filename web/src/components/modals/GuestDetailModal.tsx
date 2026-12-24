@@ -53,7 +53,7 @@ const GuestSpendingTooltip = ({ active, payload, label }: Partial<TooltipContent
         {data.bookings > 0 && (
           <div className="pt-1 mt-1 border-t border-border">
             <div className="flex justify-between gap-4">
-              <span className="text-muted-foreground">Avg per booking:</span>
+              <span className="text-muted-foreground">Average booking value:</span>
               <span className="font-medium">{formatCurrency(data.amount / data.bookings)}</span>
             </div>
           </div>
@@ -136,12 +136,12 @@ const BookingFeeBreakdown = ({ booking }: { booking: GuestDetailBooking }) => {
         <>
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">
-              {booking.platform} guest fee <span className="text-xs">(est.)</span>
+              {booking.platform} guest fee <span className="text-xs">(estimate)</span>
             </span>
             <span className="font-medium text-warning-fg">{formatCurrency(guestFee)}</span>
           </div>
           <div className="flex justify-between text-sm font-semibold border-t pt-2">
-            <span>Guest paid (total)</span>
+            <span>Total paid by guest</span>
             <span>{formatCurrency(totalGuestPaid)}</span>
           </div>
         </>
@@ -151,7 +151,7 @@ const BookingFeeBreakdown = ({ booking }: { booking: GuestDetailBooking }) => {
       {hostFee > 0 && (
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">
-            {booking.platform} host fee <span className="text-xs">(est.)</span>
+            {booking.platform} host fee <span className="text-xs">(estimate)</span>
           </span>
           <span className="font-medium text-warning-fg">{formatCurrency(hostFee)}</span>
         </div>
@@ -162,12 +162,12 @@ const BookingFeeBreakdown = ({ booking }: { booking: GuestDetailBooking }) => {
         <div className="bg-success-subtle border border-success/30 rounded-md px-3 py-2 flex items-start gap-2 mt-1">
           <Sparkles className="w-4 h-4 text-success mt-0.5 flex-shrink-0" />
           <div className="text-xs text-success-fg">
-            <span className="font-semibold">Direct booking saves {formatCurrency(directSavings)}</span>
+            <span className="font-semibold">A direct booking would save {formatCurrency(directSavings)}</span>
             {platformFees > 0 && ccFeeTotal > 0
               ? `: ${formatCurrency(platformFees)} in platform fees and ${formatCurrency(ccFeeTotal)} in credit card fees.`
               : platformFees > 0
-                ? ` by eliminating ${booking.platform} platform fees.`
-                : ` by eliminating credit card fees via Zelle.`}
+                ? ` in ${booking.platform} fees.`
+                : ` in credit card fees.`}
           </div>
         </div>
       )}
@@ -189,8 +189,8 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
           <thead className="bg-muted/50">
             <tr>
               <th className="text-left p-4 text-sm font-medium text-foreground">Property</th>
-              <th className="text-left p-4 text-sm font-medium text-foreground">Check In</th>
-              <th className="text-left p-4 text-sm font-medium text-foreground">Check Out</th>
+              <th className="text-left p-4 text-sm font-medium text-foreground">Check-in</th>
+              <th className="text-left p-4 text-sm font-medium text-foreground">Check-out</th>
               <th className="text-left p-4 text-sm font-medium text-foreground">Amount</th>
               <th className="text-left p-4 text-sm font-medium text-foreground">Status</th>
               <th className="p-4"></th>
@@ -219,7 +219,7 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
                         <div>
                           <div className="font-medium text-foreground">{booking.propertyName}</div>
                           <div className="text-sm text-muted-foreground">
-                            {booking.nights} nights · {booking.platform}
+                            {booking.nights} nights, {booking.platform}
                           </div>
                         </div>
                       </div>
@@ -230,7 +230,7 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
                       {formatCurrency(booking.totalAmount)}
                       {(booking.guestListingSiteFee ?? 0) > 0 && (
                         <div className="text-xs text-muted-foreground font-normal">
-                          +{formatCurrency(booking.guestListingSiteFee!)} guest fee (est.)
+                          +{formatCurrency(booking.guestListingSiteFee!)} guest fee (estimate)
                         </div>
                       )}
                     </td>
@@ -306,16 +306,13 @@ const FeeAnalysisTab = ({ feeAnalysis, guestName }: { feeAnalysis: FeeAnalysis; 
   ].filter((d) => d.value > 0)
 
   if (total === 0) {
-    return (
-      <div className="bg-card p-6 rounded-lg border text-center text-muted-foreground">No charge breakdown available for this guest.</div>
-    )
+    return <div className="bg-card p-6 rounded-lg border text-center text-muted-foreground">No charges to show for this guest.</div>
   }
 
   return (
     <div className="space-y-4">
       <div className="bg-card p-6 rounded-lg border">
-        <h3 className="text-lg font-bold mb-1">Where {guestName}'s money went</h3>
-        <p className="text-sm text-muted-foreground mb-4">Across all stays</p>
+        <h3 className="text-lg font-bold mb-4">What {guestName} paid for</h3>
         <div className="flex gap-8 items-center">
           <div className="h-56 flex-shrink-0" style={{ width: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -377,7 +374,7 @@ const FeeAnalysisTab = ({ feeAnalysis, guestName }: { feeAnalysis: FeeAnalysis; 
               </div>
             ))}
             <div className="border-t pt-2 flex justify-between text-sm font-semibold">
-              <span>Total (incl. platform fees)</span>
+              <span>Total</span>
               <span>{formatCurrency(total)}</span>
             </div>
           </div>
@@ -389,12 +386,11 @@ const FeeAnalysisTab = ({ feeAnalysis, guestName }: { feeAnalysis: FeeAnalysis; 
           <div className="flex items-start gap-2">
             <Sparkles className="w-5 h-5 text-success mt-0.5 flex-shrink-0" />
             <div>
-              <p className="font-semibold text-foreground">Direct booking opportunity: {formatCurrency(directSavings)} in savings</p>
+              <p className="font-semibold text-foreground">Booking direct would have saved {formatCurrency(directSavings)}</p>
               <p className="text-sm text-success-fg/80 mt-1">
-                {guestName} paid {formatCurrency(platformFees + ccFees)} in avoidable fees across all stays —
-                {platformFees > 0 && ` ${formatCurrency(platformFees)} in platform fees`}
+                {guestName} paid{platformFees > 0 && ` ${formatCurrency(platformFees)} in platform fees`}
                 {platformFees > 0 && ccFees > 0 && ' and'}
-                {ccFees > 0 && ` ${formatCurrency(ccFees)} in credit card processing`}. Booking direct eliminates both.
+                {ccFees > 0 && ` ${formatCurrency(ccFees)} in credit card fees`}.
               </p>
             </div>
           </div>
@@ -528,28 +524,28 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
             <div className="bg-card p-4 rounded-lg border">
               <div className="flex items-center text-sm text-muted-foreground mb-1">
                 <Calendar className="w-4 h-4 mr-1" />
-                Total Stays
+                Stays
               </div>
               <div className="text-2xl font-bold">{bookingHistory.length}</div>
             </div>
             <div className="bg-card p-4 rounded-lg border">
               <div className="flex items-center text-sm text-muted-foreground mb-1">
                 <DollarSign className="w-4 h-4 mr-1" />
-                Total Spent
+                Total spent
               </div>
               <div className="text-2xl font-bold">{formatCurrency(totalSpent)}</div>
             </div>
             <div className="bg-card p-4 rounded-lg border">
               <div className="flex items-center text-sm text-muted-foreground mb-1">
                 <Home className="w-4 h-4 mr-1" />
-                Average Stay
+                Average stay
               </div>
               <div className="text-2xl font-bold">{avgStayLength.toFixed(1)} nights</div>
             </div>
             <div className="bg-card p-4 rounded-lg border">
               <div className="flex items-center text-sm text-muted-foreground mb-1">
                 <TrendingUp className="w-4 h-4 mr-1" />
-                Average Per Stay
+                Average per stay
               </div>
               <div className="text-2xl font-bold">{formatCurrency(bookingHistory.length > 0 ? totalSpent / bookingHistory.length : 0)}</div>
             </div>
@@ -570,7 +566,7 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
             <TabsContent value="overview">
               {chartData.length > 0 && (
                 <div className="bg-card p-6 rounded-lg border">
-                  <h3 className="text-lg font-bold mb-4">Spending Over Time</h3>
+                  <h3 className="text-lg font-bold mb-4">Spending by month</h3>
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={chartData}>

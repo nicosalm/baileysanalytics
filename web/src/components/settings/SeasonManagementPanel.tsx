@@ -271,7 +271,7 @@ export const SeasonManagementPanel: React.FC = () => {
     <>
       <SettingsSection
         title="Seasons"
-        description="The active season sets the default dashboard period and the season options in the period selector."
+        description="Your dashboards open on the active season."
         flush
         action={
           !isAddingNew &&
@@ -319,7 +319,7 @@ export const SeasonManagementPanel: React.FC = () => {
         onClose={() => setDeleteConfirm(null)}
         onConfirm={handleConfirmDelete}
         title="Delete season?"
-        message={`"${deleteConfirm?.name}" will be removed from the period selector.`}
+        message={`"${deleteConfirm?.name}" will be deleted.`}
         confirmText="Delete"
         variant="danger"
       />

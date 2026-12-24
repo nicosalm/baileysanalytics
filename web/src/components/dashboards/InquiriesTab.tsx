@@ -53,7 +53,7 @@ export const InquiriesTab = () => {
         empty={!data && !isLoading && !error}
         loadingMessage="Loading inquiries..."
         emptyMessage="No inquiries found"
-        emptySubMessage="Inquiries from OwnerRez will appear here once synced"
+        emptySubMessage="Inquiries will appear after they sync from OwnerRez"
         onRetry={() => window.location.reload()}
         minHeight={300}
         className="py-12"
@@ -72,17 +72,14 @@ export const InquiriesTab = () => {
           <div className="flex items-center gap-2">
             <h2 className="text-lg font-semibold">Inquiries ({inquiries.length})</h2>
           </div>
-          <span className="text-xs text-muted-foreground">
-            Received {formatDateDisplay(filters.dateRange.from)} – {formatDateDisplay(filters.dateRange.to)}
-          </span>
         </div>
         {inquiries.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 gap-1.5 text-center">
-            <p className="text-sm font-medium text-muted-foreground">No inquiries in this period</p>
+            <p className="text-sm font-medium text-muted-foreground">No inquiries in the selected dates</p>
             <p className="text-xs text-muted-foreground/70">
-              Inquiries sync via webhook. If history is missing, run a manual sync from{' '}
+              If older inquiries are missing, run a full sync in{' '}
               <Link to="/settings?tab=integrations" className="text-primary hover:text-primary/80">
-                Settings → Integrations
+                Settings
               </Link>
               .
             </p>
@@ -90,7 +87,7 @@ export const InquiriesTab = () => {
         ) : (
           <DataTable
             data={inquiries}
-            emptyMessage="No inquiries received in this period"
+            emptyMessage="No inquiries in the selected dates"
             columns={[
               {
                 key: 'guestName',

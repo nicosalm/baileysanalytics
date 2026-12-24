@@ -1,6 +1,6 @@
 import { useMemo, useCallback, useState } from 'react'
 import { useDashboardBatch, useGoalProgress, useSeasons } from '@/hooks/use-api'
-import { useTagIds, usePropertyIds, useErrorToast, useComparisonDateRange } from '@/hooks/use-dashboard-utils'
+import { useTagIds, usePropertyIds, useErrorToast } from '@/hooks/use-dashboard-utils'
 import {
   formatCurrency,
   formatCompactCurrency,
@@ -127,13 +127,13 @@ const MIN_OTHER_REVENUE_PORTION = 0.2
 const TOP_PROPERTIES_DEFAULT_PORTION = 0.8
 
 const GOAL_METRIC_CONFIG: Record<string, { label: string; icon: LucideIcon; format: string }> = {
-  revenue: { label: 'Total Revenue', icon: DollarSign, format: 'currency' },
-  bookings: { label: 'Total Bookings', icon: Calendar, format: 'number' },
-  occupancy: { label: 'Occupancy Rate', icon: Percent, format: 'percent' },
-  guests: { label: 'Total Guests', icon: Users, format: 'number' },
-  avgBookingValue: { label: 'Avg Booking Value', icon: DollarSign, format: 'currency' },
-  repeatRate: { label: 'Repeat Guest Rate', icon: TrendingUp, format: 'percent' },
-  avgStayLength: { label: 'Avg Stay Length', icon: Clock, format: 'nights' },
+  revenue: { label: 'Revenue', icon: DollarSign, format: 'currency' },
+  bookings: { label: 'Bookings', icon: Calendar, format: 'number' },
+  occupancy: { label: 'Occupancy', icon: Percent, format: 'percent' },
+  guests: { label: 'Guests', icon: Users, format: 'number' },
+  avgBookingValue: { label: 'Average booking value', icon: DollarSign, format: 'currency' },
+  repeatRate: { label: 'Repeat guests', icon: TrendingUp, format: 'percent' },
+  avgStayLength: { label: 'Average stay', icon: Clock, format: 'nights' },
 }
 
 const formatGoalValue = (value: number, format: string) => {
@@ -227,7 +227,6 @@ export const OverviewDashboard = () => {
   const { openModal } = useModal()
   const { resolvedTheme } = useTheme()
   const tagIds = useTagIds()
-  const comparisonDateRange = useComparisonDateRange()
   const navigate = useNavigate()
 
   const { data: seasons = [] } = useSeasons()
@@ -514,7 +513,7 @@ export const OverviewDashboard = () => {
           stroke={otherColor}
           fill={otherColor}
           fillOpacity={0.6}
-          name={`Other (${otherCount} properties)`}
+          name={`Other (${otherCount})`}
         />,
       )
     }
@@ -583,7 +582,7 @@ export const OverviewDashboard = () => {
         error={error}
         empty={!data && !isLoading && !error}
         loadingMessage="Loading dashboard data..."
-        emptyMessage="No data available for the selected period"
+        emptyMessage="No data for the selected dates"
         onRetry={() => window.location.reload()}
         minHeight={400}
         className="py-12"
@@ -604,9 +603,7 @@ export const OverviewDashboard = () => {
           <div className="flex items-start">
             <AlertCircle className="w-5 h-5 text-warning mr-2 mt-0.5 flex-shrink-0" />
             <div className="flex-1">
-              <p className="text-sm text-warning-fg">
-                <strong>No data in this date range.</strong> Your bookings may fall outside the current period. Try a different range.
-              </p>
+              <p className="text-sm text-warning-fg">There are no bookings in the selected dates. Try different dates.</p>
               <div className="flex flex-wrap gap-2 mt-3">
                 <Button
                   variant="outline"
@@ -615,7 +612,7 @@ export const OverviewDashboard = () => {
                   className="bg-warning-subtle text-warning-fg hover:bg-warning/20 border-warning/40 text-xs"
                 >
                   <Calendar className="w-3.5 h-3.5" />
-                  View Last Year
+                  View last year
                 </Button>
                 <Button
                   variant="outline"
@@ -624,7 +621,7 @@ export const OverviewDashboard = () => {
                   className="bg-warning-subtle text-warning-fg hover:bg-warning/20 border-warning/40 text-xs"
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  Last 12 Months
+                  Last 12 months
                 </Button>
                 {!hasActiveSeasons && (
                   <Button
@@ -635,7 +632,7 @@ export const OverviewDashboard = () => {
                   >
                     <Link to="/settings?tab=seasons">
                       <Settings className="w-3.5 h-3.5" />
-                      Set Up Seasons
+                      Set up seasons
                     </Link>
                   </Button>
                 )}
@@ -647,7 +644,7 @@ export const OverviewDashboard = () => {
 
       <div className="grid grid-cols-2 md:grid-cols-4 cursor-pointer gap-3 md:gap-4">
         <HeadlineMetric
-          label="Total Revenue"
+          label="Revenue"
           value={Number(metrics.revenue.current) || 0}
           format="currency"
           tooltip={METRIC_DEFINITIONS.revenue}
@@ -655,14 +652,9 @@ export const OverviewDashboard = () => {
           subValue={
             comparisonMode !== 'none' && metrics.revenue.previous !== undefined ? (
               <>
-                vs {comparisonLabel}: {formatCurrency(metrics.revenue.previous)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {formatCurrency(metrics.revenue.previous)}
               </>
-            ) : metrics.revenue.operatingExpenses > 0 ? (
-              `Host fees and expenses: ${formatCompactCurrency(metrics.revenue.platformFees + metrics.revenue.operatingExpenses)}`
-            ) : (
-              `After host fees: ${formatCompactCurrency(metrics.revenue.net)}`
-            )
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && Number(metrics.revenue.previous) > 0 && metrics.revenue.growth !== undefined
@@ -675,7 +667,7 @@ export const OverviewDashboard = () => {
           onClick={() => handleMetricCardClick('financial')}
         />
         <HeadlineMetric
-          label="Total Bookings"
+          label="Bookings"
           value={metrics.bookings.current}
           format="number"
           tooltip={METRIC_DEFINITIONS.bookings}
@@ -683,12 +675,11 @@ export const OverviewDashboard = () => {
           subValue={
             comparisonMode !== 'none' && metrics.bookings.previous !== undefined ? (
               <>
-                vs {comparisonLabel}: {metrics.bookings.previous} · {actualUpcoming} upcoming
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {metrics.bookings.previous}
               </>
-            ) : (
-              `${actualUpcoming} coming up`
-            )
+            ) : actualUpcoming > 0 ? (
+              `${actualUpcoming} upcoming`
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && Number(metrics.bookings.previous) > 0
@@ -701,7 +692,7 @@ export const OverviewDashboard = () => {
           onClick={() => handleMetricCardClick('properties')}
         />
         <HeadlineMetric
-          label="Occupancy Rate"
+          label="Occupancy"
           value={Number(metrics.occupancy.current || 0)}
           format="percent"
           progress={{ previous: comparisonMode !== 'none' ? Number(metrics.occupancy.previous ?? 0) : undefined }}
@@ -710,13 +701,9 @@ export const OverviewDashboard = () => {
           subValue={
             comparisonMode !== 'none' && metrics.occupancy.previous !== undefined ? (
               <>
-                vs {comparisonLabel}: {formatPercentage(Number(metrics.occupancy.previous), 1)} · {metrics.properties.total} properties
-                {metrics.occupancy.blockedNights ? ` · ${metrics.occupancy.blockedNights} owner-blocked` : ''}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {formatPercentage(Number(metrics.occupancy.previous), 1)}
               </>
-            ) : (
-              `${metrics.properties.total} properties${metrics.occupancy.blockedNights ? ` · ${metrics.occupancy.blockedNights} owner-blocked` : ''}`
-            )
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && Number(metrics.occupancy.previous) > 0 && metrics.occupancy.growth !== undefined
@@ -729,7 +716,7 @@ export const OverviewDashboard = () => {
           onClick={() => handleMetricCardClick('occupancy')}
         />
         <HeadlineMetric
-          label="Total Guests"
+          label="Guests"
           value={metrics.guests.total}
           format="number"
           tooltip={METRIC_DEFINITIONS.guests}
@@ -737,11 +724,10 @@ export const OverviewDashboard = () => {
           subValue={
             comparisonMode !== 'none' && metrics.guests.previous !== undefined ? (
               <>
-                vs {comparisonLabel}: {metrics.guests.previous} · {metrics.guests.newThisMonth} new
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
+                {comparisonLabel}: {metrics.guests.previous}
               </>
             ) : (
-              `${metrics.guests.newThisMonth} ${metrics.guests.newThisMonth === 1 ? 'first-time guest' : 'first-time guests'}`
+              `${metrics.guests.newThisMonth} ${metrics.guests.newThisMonth === 1 ? 'new guest' : 'new guests'}`
             )
           }
           trend={
@@ -759,12 +745,12 @@ export const OverviewDashboard = () => {
       <div className={`grid grid-cols-2 ${metrics.revenue.operatingExpenses > 0 ? 'md:grid-cols-5' : 'md:grid-cols-4'} gap-3 md:gap-4`}>
         {metrics.revenue.operatingExpenses > 0 && (
           <MetricCard
-            label="Operating Profit"
+            label="Operating profit"
             value={metrics.revenue.operatingProfit}
             format="currency"
             subValue={
               comparisonMode !== 'none' && metrics.revenue.previousOperatingProfit > 0
-                ? `vs ${comparisonLabel}: ${formatCompactCurrency(metrics.revenue.previousOperatingProfit)}`
+                ? `${comparisonLabel}: ${formatCompactCurrency(metrics.revenue.previousOperatingProfit)}`
                 : `${metrics.revenue.current > 0 ? formatPercentage((metrics.revenue.operatingProfit / metrics.revenue.current) * 100, 1) : '0%'} margin`
             }
             trend={
@@ -785,7 +771,7 @@ export const OverviewDashboard = () => {
           />
         )}
         <MetricCard
-          label="Average Booking Value"
+          label="Average booking value"
           value={Number(metrics.revenue.avgBookingValue) || 0}
           format="currency"
           size="sm"
@@ -793,7 +779,7 @@ export const OverviewDashboard = () => {
           staggerIndex={metrics.revenue.operatingExpenses > 0 ? 5 : 4}
         />
         <MetricCard
-          label="Average Stay Length"
+          label="Average stay"
           value={`${Number(metrics.bookings.avgNights || 0).toFixed(1)} nights`}
           format="custom"
           size="sm"
@@ -801,7 +787,7 @@ export const OverviewDashboard = () => {
           staggerIndex={metrics.revenue.operatingExpenses > 0 ? 6 : 5}
         />
         <MetricCard
-          label="Repeat Guests"
+          label="Repeat guests"
           value={Number(metrics.guests.repeatRate || 0) * 100}
           format="percent"
           size="sm"
@@ -809,7 +795,7 @@ export const OverviewDashboard = () => {
           staggerIndex={metrics.revenue.operatingExpenses > 0 ? 7 : 6}
         />
         <MetricCard
-          label="Cancellation Rate"
+          label="Cancellation rate"
           value={Number(metrics.bookings.cancellationRate || 0)}
           tooltip={METRIC_DEFINITIONS.cancellationRate}
           format="percent"
@@ -822,11 +808,11 @@ export const OverviewDashboard = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ChartWrapper
-          title="Revenue Composition by Property"
+          title="Revenue by property"
           height={340}
           responsive={false}
           noData={revenueChartData.length === 0}
-          noDataMessage="No revenue data for this period"
+          noDataMessage="No revenue in the selected dates"
         >
           <div className="h-full flex flex-col">
             <div className="flex-1">
@@ -871,7 +857,7 @@ export const OverviewDashboard = () => {
           </div>
         </ChartWrapper>
 
-        <ChartWrapper title="Booking Sources" height="auto" noData={charts.bookingsBySource.length === 0} responsive={false}>
+        <ChartWrapper title="Bookings by platform" height="auto" noData={charts.bookingsBySource.length === 0} responsive={false}>
           <div style={{ height: 300 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -949,7 +935,7 @@ export const OverviewDashboard = () => {
                   <div className="flex items-baseline justify-between gap-4">
                     <span className="min-w-0 truncate text-sm">
                       <span className="font-medium text-foreground">{goal.config.label}</span>
-                      <span className="text-muted-foreground"> · {goal.periodLabel}</span>
+                      <span className="text-muted-foreground">, {goal.periodLabel}</span>
                     </span>
                     <span className="shrink-0 text-sm tabular-nums">
                       {formatGoalValue(goal.current, goal.config.format)}
@@ -983,9 +969,6 @@ export const OverviewDashboard = () => {
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-semibold">Recent activity</h2>
             </div>
-            <span className="text-xs text-muted-foreground">
-              {formatDateDisplay(filters.dateRange.from)} – {formatDateDisplay(filters.dateRange.to)}
-            </span>
           </div>
           <div className="max-h-80 overflow-y-auto overflow-x-hidden pr-2 divide-y divide-border">
             {recentActivity && recentActivity.length > 0 ? (
@@ -1013,15 +996,13 @@ export const OverviewDashboard = () => {
                         </p>
                         {isInquiry && <Badge variant="neutral">Inquiry</Badge>}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-1.5 mt-0.5 text-xs text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-x-3 mt-0.5 text-xs text-muted-foreground">
                         <span>{formatDateDisplay(activity.timestamp)}</span>
                         {activity.metadata?.arrival && activity.metadata?.departure && (
                           <>
-                            <span aria-hidden>·</span>
                             <span>Stay {formatStay(activity.metadata.arrival, activity.metadata.departure)}</span>
                           </>
                         )}
-                        {activity.platform && <span aria-hidden>·</span>}
                         {activity.platform && (
                           <span className="inline-flex items-center gap-1">
                             <span
@@ -1057,7 +1038,7 @@ export const OverviewDashboard = () => {
                 )
               })
             ) : (
-              <p className="py-8 text-center text-sm text-muted-foreground">No bookings or inquiries in this period</p>
+              <p className="py-8 text-center text-sm text-muted-foreground">No bookings or inquiries in the selected dates</p>
             )}
           </div>
         </div>
@@ -1074,7 +1055,7 @@ const UPCOMING_PAGE_SIZE = 8
 // the icon shape and label tell the three states apart, so they share one neutral treatment
 const UPCOMING_TYPE_STYLES: Record<UpcomingBooking['type'], { icon: LucideIcon; label: string }> = {
   'check-in': { icon: LogIn, label: 'Check-in' },
-  'in-house': { icon: BedDouble, label: 'In-house through' },
+  'in-house': { icon: BedDouble, label: 'Staying until' },
   'check-out': { icon: LogOut, label: 'Check-out' },
 }
 
@@ -1108,7 +1089,7 @@ const UpcomingSection = ({ upcoming }: { upcoming: UpcomingBooking[] }) => {
     <div className="bg-card p-6 rounded-lg shadow-sm border border-border">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <h2 className="text-lg font-semibold">Arrivals & Departures</h2>
+          <h2 className="text-lg font-semibold">Arrivals and departures</h2>
           <span className="text-sm text-muted-foreground tabular-nums">{filtered.length}</span>
         </div>
         <SegmentedControl
@@ -1142,7 +1123,7 @@ const UpcomingSection = ({ upcoming }: { upcoming: UpcomingBooking[] }) => {
                   <div className="min-w-0">
                     <div className="text-sm font-medium truncate">{booking.guestName}</div>
                     <div className="text-xs text-muted-foreground truncate">
-                      {booking.propertyName} · {style.label} {formatDateDisplay(dateLabel)}
+                      {style.label} {formatDateDisplay(dateLabel)} at {booking.propertyName}
                     </div>
                   </div>
                 </div>
@@ -1173,8 +1154,8 @@ const UpcomingSection = ({ upcoming }: { upcoming: UpcomingBooking[] }) => {
               {filter === 'today'
                 ? 'No arrivals or departures today'
                 : filter === 'week'
-                  ? 'No guest activity this week'
-                  : 'No guest activity this month'}
+                  ? 'No arrivals or departures this week'
+                  : 'No arrivals or departures this month'}
             </p>
           </div>
         )}

@@ -109,7 +109,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
         empty={!data && !isLoading && !error}
         loadingMessage="Loading period details..."
         errorMessage="Failed to load period details"
-        emptyMessage="No data available for this period"
+        emptyMessage="No data for these dates"
         minHeight={400}
       >
         <div className="space-y-6">
@@ -121,28 +121,28 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
               <div className="bg-card p-4 rounded-lg border">
                 <div className="flex items-center text-sm text-muted-foreground mb-1">
                   <DollarSign className="w-4 h-4 mr-1" />
-                  Total Revenue
+                  Revenue
                 </div>
                 <div className="text-2xl font-bold">{formatCurrency(data?.metrics?.revenue || 0)}</div>
               </div>
               <div className="bg-card p-4 rounded-lg border">
                 <div className="flex items-center text-sm text-muted-foreground mb-1">
                   <Calendar className="w-4 h-4 mr-1" />
-                  Total Bookings
+                  Bookings
                 </div>
                 <div className="text-2xl font-bold">{data?.metrics?.bookings || 0}</div>
               </div>
               <div className="bg-card p-4 rounded-lg border">
                 <div className="flex items-center text-sm text-muted-foreground mb-1">
                   <Home className="w-4 h-4 mr-1" />
-                  Occupancy Rate
+                  Occupancy
                 </div>
                 <div className="text-2xl font-bold">{formatPercentage((data?.metrics?.occupancyRate || 0) * 100, 1)}</div>
               </div>
               <div className="bg-card p-4 rounded-lg border">
                 <div className="flex items-center text-sm text-muted-foreground mb-1">
                   <TrendingUp className="w-4 h-4 mr-1" />
-                  Average Rate
+                  Average nightly rate
                 </div>
                 <div className="text-2xl font-bold">{formatCurrency(data?.metrics?.avgNightlyRate || 0)}</div>
               </div>
@@ -156,7 +156,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
               <div className="space-y-2">
                 {data.costs.platformFees > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Platform fees (est.)</span>
+                    <span className="text-muted-foreground">Platform fees (estimate)</span>
                     <span className="font-medium tabular-nums">-{formatCurrency(data.costs.platformFees)}</span>
                   </div>
                 )}
@@ -173,7 +173,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
                   </div>
                 )}
                 <div className="flex justify-between pt-2 border-t font-semibold">
-                  <span>Net revenue</span>
+                  <span>{data.costs.operatingExpenses > 0 ? 'Operating profit' : 'Net revenue'}</span>
                   <span className={`tabular-nums ${data.costs.netRevenue < 0 ? 'text-danger-fg' : ''}`}>
                     {formatCurrency(data.costs.netRevenue)}
                   </span>
@@ -213,7 +213,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
           {/* Bookings List */}
           <div className="bg-card rounded-lg border">
             <div className="p-4 border-b">
-              <h3 className="font-semibold">Active Bookings on {displayName}</h3>
+              <h3 className="font-semibold">Bookings</h3>
             </div>
             <div>
               <table className="w-full">

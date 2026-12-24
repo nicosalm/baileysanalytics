@@ -167,7 +167,7 @@ export const PropertyTable = memo(({ properties, previousProperties, comparisonM
               )}
               <th className={cn(tableStyles.th, tableStyles.sortable)} onClick={() => handleSort('revpan')}>
                 <div className="flex items-center gap-1">
-                  RevPAN
+                  Per available night
                   <SortIcon field="revpan" currentField={sortField} direction={sortDirection} />
                 </div>
               </th>
@@ -235,7 +235,7 @@ export const PropertyTable = memo(({ properties, previousProperties, comparisonM
                           <div className={`text-sm font-medium ${margin < 0 ? 'text-danger-fg' : 'text-foreground'}`}>
                             {formatPercentage(margin, 1)}
                           </div>
-                          {prof && <div className="text-xs text-muted-foreground">{formatCompactCurrency(prof.netRevenue)} net</div>}
+                          {prof && <div className="text-xs text-muted-foreground">{formatCompactCurrency(prof.netRevenue)} profit</div>}
                         </td>
                       )
                     })()}
@@ -265,7 +265,7 @@ export const PropertyTable = memo(({ properties, previousProperties, comparisonM
                       </span>
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
-                      {property.bookedNights}/{property.availableNights} nights
+                      {property.bookedNights} of {property.availableNights} nights
                     </div>
                   </td>
                   {comparisonMode !== 'none' && (

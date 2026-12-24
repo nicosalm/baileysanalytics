@@ -10,28 +10,24 @@ const SLink = ({ tab, children }: { tab: string; children: React.ReactNode }) =>
 )
 
 export const Help = () => {
-  usePageTitle('Help & FAQ')
+  usePageTitle('Help and FAQ')
   return (
     <DocsLayout>
       <article>
         <div className="mb-6">
-          <h1 className="landing-serif text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-2">Help & FAQ</h1>
+          <h1 className="landing-serif text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-2">Help and FAQ</h1>
         </div>
 
         <div className="mb-10 space-y-2 text-sm leading-relaxed text-muted-foreground">
           <p>
-            Baileys Analytics is built on top of the OwnerRez API. What we can show you depends on what OwnerRez exposes. Some figures, like
-            guest-side platform fees, are estimated and labeled as such in the dashboard.
-          </p>
-          <p>
-            Data quality reflects the quality of the data in your OwnerRez account. If a guest is missing a phone number there, it will be
-            missing here too.
+            Baileys Analytics shows the data in your OwnerRez account. If something is missing in OwnerRez, such as a guest's phone number,
+            it will be missing here too.
           </p>
         </div>
 
         {/* getting started */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Getting Started</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Getting started</h2>
 
           <div>
             <details className="group border-b border-border last:border-0">
@@ -70,8 +66,8 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm">
-                  Yes. After the initial sync, OwnerRez webhooks push updates in real time. Booking changes, cancellations, and property
-                  edits appear on your dashboard within seconds.
+                  Yes. After the first import, OwnerRez sends us changes as they happen. Booking changes, cancellations, and property edits
+                  appear on your dashboard within seconds.
                 </p>
               </div>
             </details>
@@ -80,7 +76,7 @@ export const Help = () => {
 
         {/* data & syncing */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Data & Syncing</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Data and syncing</h2>
 
           <div>
             <details className="group border-b border-border last:border-0">
@@ -111,8 +107,7 @@ export const Help = () => {
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm">
                   Guest contacts are synced automatically during initial setup. If still missing, the guest may not have contact info on
-                  file in OwnerRez, or you can use "Re-sync All Data" in <SLink tab="integrations">Settings → Integrations</SLink> to
-                  refresh.
+                  file in OwnerRez, or you can use "Sync all data" in <SLink tab="integrations">Settings → Integrations</SLink> to refresh.
                 </p>
               </div>
             </details>
@@ -140,11 +135,10 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm mb-2">
-                  Bookings, guest details, property info, and charge breakdowns are sourced directly from the OwnerRez API and kept current
-                  via webhooks.
+                  Your bookings, guests, properties, and charges come directly from OwnerRez and update automatically.
                 </p>
                 <p className="text-muted-foreground text-sm">
-                  Some data is not available through the OwnerRez API and must be configured manually:
+                  OwnerRez does not have your operating expenses, so you need to enter them yourself:
                 </p>
                 <ul className="text-muted-foreground text-sm list-disc ml-6 space-y-1 mt-2">
                   <li>
@@ -152,9 +146,9 @@ export const Help = () => {
                   </li>
                 </ul>
                 <p className="text-muted-foreground text-sm mt-2">
-                  Host service fees come from OwnerRez directly. Guest service fees are estimated (Vrbo ~8%, Airbnb ~14% pre-Oct 2025, 0%
-                  after) until OwnerRez exposes them via their API. These are marked "(est.)" in the dashboard. Net revenue calculations
-                  require operating expenses to be set correctly.
+                  OwnerRez gives us the platform fees you pay. It does not share the fees guests pay, so we estimate them and mark them
+                  "estimate". We use 8% for Vrbo. For Airbnb, we use 14.2% for bookings made before October 27, 2025, and 0% for later
+                  bookings. Your operating profit is only correct if you enter your operating expenses.
                 </p>
               </div>
             </details>
@@ -166,8 +160,8 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm">
-                  Open <SLink tab="integrations">Settings → Integrations</SLink> and click "Re-sync All Data." This re-imports all
-                  properties and bookings from OwnerRez.
+                  Open <SLink tab="integrations">Settings → Integrations</SLink> and click "Sync all data." This re-imports all properties
+                  and bookings from OwnerRez.
                 </p>
               </div>
             </details>
@@ -176,7 +170,7 @@ export const Help = () => {
 
         {/* billing & subscription */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Billing & Subscription</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Billing and subscription</h2>
 
           <div>
             <details className="group border-b border-border last:border-0">
@@ -241,7 +235,7 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm">
-                  No. All plans include unlimited properties, bookings, reports, and API access.
+                  There are no limits on bookings, guests, or exports. Your plan depends on how many active properties you have in OwnerRez.
                 </p>
               </div>
             </details>
@@ -260,9 +254,8 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm mb-3">
-                  Platform fees include host fees (what the platform charges you) and guest fees (what the platform charges the guest). Host
-                  fees are exact values from OwnerRez. Guest fees are estimated and marked "(est.)" because OwnerRez does not yet expose
-                  them via their API.
+                  Booking platforms can charge a fee to you, to the guest, or to both. OwnerRez gives us the fee you pay. It does not share
+                  the fee the guest pays, so we estimate it.
                 </p>
 
                 <div className="overflow-x-auto mb-3">
@@ -270,43 +263,43 @@ export const Help = () => {
                     <thead>
                       <tr className="border-b">
                         <th className="text-left py-2 pr-4 text-foreground font-medium">Platform</th>
-                        <th className="text-left py-2 pr-4 text-foreground font-medium">Host Fee</th>
-                        <th className="text-left py-2 pr-4 text-foreground font-medium">Guest Fee</th>
+                        <th className="text-left py-2 pr-4 text-foreground font-medium">Fee you pay</th>
+                        <th className="text-left py-2 pr-4 text-foreground font-medium">Fee the guest pays</th>
                         <th className="text-left py-2 text-foreground font-medium">Source</th>
                       </tr>
                     </thead>
                     <tbody className="text-muted-foreground">
                       <tr className="border-b border-border/50">
                         <td className="py-2 pr-4">
-                          Airbnb <span className="text-xs">(pre-Oct 2025)</span>
+                          Airbnb <span className="text-xs">(before October 27, 2025)</span>
                         </td>
                         <td className="py-2 pr-4">~3%</td>
                         <td className="py-2 pr-4">
-                          ~14.2% <span className="text-xs">(est.)</span>
+                          ~14.2% <span className="text-xs">(estimate)</span>
                         </td>
-                        <td className="py-2 text-xs">Host: OwnerRez | Guest: estimated</td>
+                        <td className="py-2 text-xs">Your fee comes from OwnerRez. The guest fee is an estimate.</td>
                       </tr>
                       <tr className="border-b border-border/50">
                         <td className="py-2 pr-4">
-                          Airbnb <span className="text-xs">(post-Oct 2025)</span>
+                          Airbnb <span className="text-xs">(from October 27, 2025)</span>
                         </td>
                         <td className="py-2 pr-4">15.5%</td>
                         <td className="py-2 pr-4">0%</td>
-                        <td className="py-2 text-xs">Host: OwnerRez | Guest: none (host-only model)</td>
+                        <td className="py-2 text-xs">Your fee comes from OwnerRez. Guests pay no fee.</td>
                       </tr>
                       <tr className="border-b border-border/50">
                         <td className="py-2 pr-4">Vrbo</td>
                         <td className="py-2 pr-4">~8%</td>
                         <td className="py-2 pr-4">
-                          ~8% <span className="text-xs">(est.)</span>
+                          ~8% <span className="text-xs">(estimate)</span>
                         </td>
-                        <td className="py-2 text-xs">Host: OwnerRez | Guest: estimated (6-15% sliding scale)</td>
+                        <td className="py-2 text-xs">Your fee comes from OwnerRez. The guest fee is an estimate.</td>
                       </tr>
                       <tr className="border-b border-border/50">
                         <td className="py-2 pr-4">Booking.com</td>
                         <td className="py-2 pr-4">~15%</td>
                         <td className="py-2 pr-4">0%</td>
-                        <td className="py-2 text-xs">Host: OwnerRez | Guest: none (host-only model)</td>
+                        <td className="py-2 text-xs">Your fee comes from OwnerRez. Guests pay no fee.</td>
                       </tr>
                       <tr>
                         <td className="py-2 pr-4">Direct / Other</td>
@@ -319,8 +312,8 @@ export const Help = () => {
                 </div>
 
                 <p className="text-muted-foreground text-sm">
-                  Vrbo's guest fee varies on a 6-15% sliding scale based on booking value. We use 8% as the midpoint for typical bookings.
-                  Direct booking savings shown in the dashboard equal host fee + guest fee + credit card fees.
+                  Vrbo charges guests between 6% and 15%, depending on the booking. We use 8%. The savings we show for booking direct are
+                  your platform fee, the guest's fee, and credit card fees added together.
                 </p>
               </div>
             </details>
@@ -346,7 +339,7 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm">
-                  Yes. The guest list, the P&amp;L charge composition, and the Tax Center each download as CSV for the selected period.
+                  Yes. The guest list, guest charges, and taxes each have an Export button that downloads a CSV file for the selected dates.
                 </p>
               </div>
             </details>
@@ -358,8 +351,8 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm">
-                  Disconnecting stops future syncs but does not delete existing data. New bookings will not appear until you reconnect.
-                  OAuth access is revoked immediately on disconnect.
+                  Disconnecting stops future syncs but does not delete existing data. New bookings will not appear until you reconnect. We
+                  lose access to your OwnerRez account immediately.
                 </p>
               </div>
             </details>
@@ -368,7 +361,7 @@ export const Help = () => {
 
         {/* security & privacy */}
         <section className="mb-8">
-          <h2 className="text-base font-semibold text-foreground mb-2">Security & Privacy</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Security and privacy</h2>
 
           <div>
             <details className="group border-b border-border last:border-0">
@@ -419,17 +412,17 @@ export const Help = () => {
 
         {/* contact */}
         <section className="pt-6 border-t">
-          <h2 className="text-base font-semibold text-foreground mb-2">Contact & Feedback</h2>
+          <h2 className="text-base font-semibold text-foreground mb-2">Contact and feedback</h2>
           <p className="text-muted-foreground text-sm mb-4">
-            Question not answered above? Reach out directly. Feature requests, UX suggestions, and bug reports are welcome. We read every
-            message, and the roadmap is shaped by what hosts ask for.
+            Didn't find your answer? Email us. Feature requests, UX suggestions, and bug reports are welcome. We read every message, and the
+            roadmap is shaped by what hosts ask for.
           </p>
           <div className="flex flex-col sm:flex-row gap-2">
             <a
               href="mailto:support@baileysanalytics.com"
               className="inline-flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground text-sm rounded-lg hover:opacity-90 transition-opacity"
             >
-              Email Support
+              Email support
             </a>
             <a
               href="https://status.baileysanalytics.com"
@@ -437,7 +430,7 @@ export const Help = () => {
               rel="noopener noreferrer"
               className="inline-flex items-center justify-center px-4 py-2 bg-card border text-muted-foreground text-sm rounded-lg hover:bg-muted/40 transition-colors"
             >
-              System Status
+              System status
             </a>
           </div>
         </section>

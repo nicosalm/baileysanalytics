@@ -140,7 +140,7 @@ export const OperatingExpenseEntryModal = ({
     <Modal
       isOpen={true}
       onClose={closeModal}
-      title="Operating Expenses"
+      title="Operating expenses"
       subtitle={`${propertyName} - ${format(new Date(`${month}-01`), 'MMMM yyyy')}`}
       size="lg"
     >
@@ -233,10 +233,10 @@ export const OperatingExpenseEntryModal = ({
         {totalExpenses > 0 && (
           <div className="bg-info-subtle border border-info/30 rounded-lg p-4">
             <div className="flex justify-between items-center">
-              <span className="font-medium text-info-fg">Total Operating Expenses:</span>
+              <span className="font-medium text-info-fg">Total:</span>
               <span className="text-xl font-bold text-info-fg">{formatCurrency(totalExpenses)}</span>
             </div>
-            <p className="text-xs text-info-fg mt-2">These expenses will be subtracted from Net Revenue to calculate Operating Profit</p>
+            <p className="text-xs text-info-fg mt-2">We subtract these expenses from your revenue to calculate operating profit.</p>
           </div>
         )}
 
@@ -245,7 +245,7 @@ export const OperatingExpenseEntryModal = ({
             Cancel
           </Button>
           <Button type="submit" disabled={isSubmitting} loading={isSubmitting} loadingText="Saving...">
-            Save Expenses
+            Save expenses
           </Button>
         </div>
       </form>

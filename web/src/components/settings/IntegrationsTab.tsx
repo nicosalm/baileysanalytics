@@ -22,8 +22,8 @@ const formatAgo = (hours: number) => {
 const webhookBadge = (hours: number | null | undefined) => {
   if (hours == null) return <Badge variant="neutral">Checking</Badge>
   if (hours < 24) return <Badge variant="success">Active</Badge>
-  if (hours < 72) return <Badge variant="warning">Quiet</Badge>
-  return <Badge variant="danger">No events</Badge>
+  if (hours < 72) return <Badge variant="warning">No updates today</Badge>
+  return <Badge variant="danger">Not working</Badge>
 }
 
 export const IntegrationsTab = () => {
@@ -98,7 +98,7 @@ export const IntegrationsTab = () => {
     <div className="space-y-6">
       <SettingsSection
         title={<OwnerRezLogo className="-ml-1" imgClassName="h-7 brightness-0 dark:invert group-hover:opacity-75" />}
-        description="Properties, bookings, guests and inquiries sync from OwnerRez and stay current through webhooks."
+        description="Your properties, bookings, guests, and inquiries update automatically from OwnerRez."
         action={
           isConnected ? (
             <>
@@ -117,25 +117,26 @@ export const IntegrationsTab = () => {
       >
         {isConnected && syncStatus && (
           <>
-            <SettingsRow label="Webhooks">
+            <SettingsRow label="Automatic updates">
               {webhookBadge(hours)}
-              {hours != null && <span className="text-muted-foreground font-normal">last event {formatAgo(hours)}</span>}
+              {hours != null && <span className="text-muted-foreground font-normal">last update {formatAgo(hours)}</span>}
             </SettingsRow>
-            <SettingsRow label="Synced">
+            <SettingsRow label="Imported">
               <span className="tabular-nums">
                 {syncStatus.propertyCount.toLocaleString()} properties, {syncStatus.bookingCount.toLocaleString()} bookings,{' '}
                 {syncStatus.guestCount.toLocaleString()} guests
               </span>
             </SettingsRow>
-            <SettingsRow label="Full sync">
+            <SettingsRow label="Last full sync">
               {lastSync && <span className="text-muted-foreground font-normal">{formatDateDisplay(lastSync)}</span>}
               <Button variant="outline" size="sm" onClick={handleResync}>
                 <RefreshCw className="w-3.5 h-3.5" />
-                Re-sync 4 years
+                Sync all data
               </Button>
             </SettingsRow>
             <p className="pt-3 text-xs text-muted-foreground">
-              Guest-paid platform fees are estimated: Vrbo 8%, Airbnb 14.2% for bookings made before October 27, 2025 and 0% after.
+              OwnerRez does not share the fees guests pay to platforms, so we estimate them. We use 8% for Vrbo. For Airbnb, we use 14.2%
+              for bookings made before October 27, 2025, and 0% for later bookings.
             </p>
           </>
         )}
@@ -146,7 +147,7 @@ export const IntegrationsTab = () => {
         onClose={() => setDisconnectModalOpen(false)}
         onConfirm={handleDisconnect}
         title="Disconnect OwnerRez?"
-        message="Syncing stops. Existing data stays in Baileys but will no longer update until you reconnect."
+        message="Your data will stay in Baileys, but it will not update until you reconnect."
         confirmText="Disconnect"
         variant="danger"
         isLoading={isDisconnecting}

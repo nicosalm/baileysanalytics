@@ -35,20 +35,14 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
   }, [booking, openModal])
 
   return (
-    <Modal
-      isOpen={true}
-      onClose={closeModal}
-      title={guestName ? `${guestName}'s Booking` : 'Booking Details'}
-      subtitle={subtitle}
-      size="md"
-    >
+    <Modal isOpen={true} onClose={closeModal} title={guestName ? `${guestName}'s Booking` : 'Booking'} subtitle={subtitle} size="md">
       <StateWrapper
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
         loadingMessage="Loading booking information..."
         errorMessage="Failed to load booking details"
-        emptyMessage="No booking data available"
+        emptyMessage="This booking could not be loaded"
         minHeight={300}
       >
         <div className="space-y-6">
@@ -56,7 +50,7 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
 
           {/* Status */}
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">Booking Status</div>
+            <div className="text-sm text-muted-foreground">Status</div>
             <StatusBadge status={booking?.status ?? 'unknown'} />
           </div>
 
@@ -102,16 +96,16 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
           <div className="bg-card border rounded-lg p-4">
             <div className="flex items-center text-sm text-muted-foreground mb-3">
               <Calendar className="w-4 h-4 mr-1" />
-              Stay Dates
+              Dates
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div>
-                <div className="text-xs text-muted-foreground">Check In</div>
+                <div className="text-xs text-muted-foreground">Check-in</div>
                 <div className="font-semibold">{booking?.arrival ? formatDateDisplay(booking.arrival) : '-'}</div>
                 <div className="text-sm text-muted-foreground">3:00 PM</div>
               </div>
               <div>
-                <div className="text-xs text-muted-foreground">Check Out</div>
+                <div className="text-xs text-muted-foreground">Check-out</div>
                 <div className="font-semibold">{booking?.departure ? formatDateDisplay(booking.departure) : '-'}</div>
                 <div className="text-sm text-muted-foreground">11:00 AM</div>
               </div>
@@ -127,24 +121,24 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
           <div className="bg-card border rounded-lg p-4">
             <div className="flex items-center text-sm text-muted-foreground mb-3">
               <DollarSign className="w-4 h-4 mr-1" />
-              Payment Details
+              Payment
             </div>
             <div className="space-y-2">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Nightly Rate</span>
+                <span className="text-muted-foreground">Nightly rate</span>
                 <span className="font-medium">
                   {formatCurrency(booking?.avgNightlyRate || (nights > 0 ? (booking?.total_amount ?? 0) / nights : 0))}
                 </span>
               </div>
               {(booking?.host_service_fee ?? 0) > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Host Service Fee</span>
+                  <span className="text-muted-foreground">Platform fee</span>
                   <span className="font-medium">{formatCurrency(booking!.host_service_fee ?? 0)}</span>
                 </div>
               )}
               {data?.charges && data.charges.length > 0 && (
                 <div className="pt-2 border-t">
-                  <div className="text-xs text-muted-foreground font-medium mb-1.5">Itemized Charges</div>
+                  <div className="text-xs text-muted-foreground font-medium mb-1.5">Charges</div>
                   {data.charges.map((charge, i) => (
                     <div key={charge.id || i} className="flex justify-between text-sm py-0.5">
                       <span className="text-muted-foreground flex items-center gap-1.5">
@@ -170,7 +164,7 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
                 </div>
               )}
               <div className="flex justify-between pt-2 border-t font-semibold">
-                <span>Total Amount</span>
+                <span>Total</span>
                 <span className="text-foreground">{formatCurrency(booking?.total_amount ?? 0)}</span>
               </div>
             </div>
@@ -181,7 +175,7 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
             <div className="flex items-center justify-between text-sm text-muted-foreground mb-2">
               <div className="flex items-center">
                 <CreditCard className="w-4 h-4 mr-1" />
-                Booking Information
+                Details
               </div>
               {booking?.ownerrez_booking_id && (
                 <a
@@ -211,7 +205,7 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
           {/* Notes */}
           {booking?.notes && (
             <div className="bg-muted/40 rounded-lg p-4">
-              <div className="text-sm text-muted-foreground mb-2">Special Notes</div>
+              <div className="text-sm text-muted-foreground mb-2">Notes</div>
               <div className="text-sm">{booking.notes}</div>
             </div>
           )}

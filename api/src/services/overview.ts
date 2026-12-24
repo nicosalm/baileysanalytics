@@ -487,7 +487,7 @@ async function getRecentActivity(supabase: SupabaseClient, tenantId: string, fro
 		type: 'booking' as const,
 		description:
 			b.status === 'canceled'
-				? `${b.guest_name} cancelled ${(b.properties as unknown as { name: string })?.name}`
+				? `${b.guest_name} canceled ${(b.properties as unknown as { name: string })?.name}`
 				: `${b.guest_name} booked ${(b.properties as unknown as { name: string })?.name}`,
 		timestamp:
 			b.status === 'canceled' ? b.canceled_utc || b.booked_utc || b.created_at || b.arrival : b.booked_utc || b.created_at || b.arrival,

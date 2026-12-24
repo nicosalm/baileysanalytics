@@ -42,8 +42,8 @@ export function describeGap(nights: number, priorNights: number): string {
 }
 
 export function paceHeadline(now: PacingTotals, then: PacingTotals): string {
-  if (now.nights === then.nights) return 'Level with this time last year'
-  return `${now.nights > then.nights ? 'Ahead of' : 'Behind'} this time last year`
+  if (now.nights === then.nights) return 'Even with last year'
+  return `${now.nights > then.nights ? 'Ahead of' : 'Behind'} last year`
 }
 
 // months with nothing booked in either year say nothing on their own, so they share one line

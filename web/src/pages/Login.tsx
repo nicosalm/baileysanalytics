@@ -12,7 +12,7 @@ import { ResendConfirmation } from '@/components/auth/ResendConfirmation'
 import { usePageTitle } from '@/hooks/use-page-title'
 
 export const Login = () => {
-  usePageTitle('Log In')
+  usePageTitle('Log in')
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { login, signInAsDemo, logout, state } = useAuth()

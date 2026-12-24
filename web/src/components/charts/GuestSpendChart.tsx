@@ -20,6 +20,9 @@ interface ChannelCharges {
 }
 
 interface GuestSpendChartProps {
+  actions?: React.ReactNode
+  // extra detail under the totals
+  children?: React.ReactNode
   grossRevenue: number
   guestFees: number
   chargeComposition: {
@@ -40,13 +43,13 @@ interface GuestSpendChartProps {
 type ChannelFilter = 'all' | 'direct' | 'ota'
 
 const SEGMENT_KINDS: Record<string, ChargeKind> = {
-  'Base Rent': 'rent',
+  Rent: 'rent',
   Taxes: 'tax',
-  'Cleaning & Linens': 'cleaning',
-  'Pet Fees': 'pet',
-  'CC Fees': 'credit_card',
-  'Host Fees': 'host_fee',
-  'Guest Fees': 'guest_fee',
+  'Cleaning and linens': 'cleaning',
+  'Pet fees': 'pet',
+  'Credit card fees': 'credit_card',
+  'Platform fees': 'host_fee',
+  'Guest fees': 'guest_fee',
   Discounts: 'discount',
   Other: 'other',
 }
@@ -81,7 +84,14 @@ const SpendTooltip = ({ active, payload }: Partial<TooltipContentProps<number, s
   return null
 }
 
-export const GuestSpendChart: React.FC<GuestSpendChartProps> = ({ grossRevenue, guestFees, chargeComposition, byChannel }) => {
+export const GuestSpendChart: React.FC<GuestSpendChartProps> = ({
+  actions,
+  children,
+  grossRevenue,
+  guestFees,
+  chargeComposition,
+  byChannel,
+}) => {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [channel, setChannel] = useState<ChannelFilter>('all')
 
@@ -107,13 +117,13 @@ export const GuestSpendChart: React.FC<GuestSpendChartProps> = ({ grossRevenue, 
     const total = gross + guest
 
     const segments = [
-      { name: 'Base Rent', value: Math.max(0, baseRent) },
+      { name: 'Rent', value: Math.max(0, baseRent) },
       { name: 'Taxes', value: taxes },
-      { name: 'Cleaning & Linens', value: cleaningAndLinens },
-      { name: 'Pet Fees', value: petFees },
-      { name: 'CC Fees', value: creditCardFees },
-      { name: 'Host Fees', value: fees },
-      { name: 'Guest Fees', value: guest },
+      { name: 'Cleaning and linens', value: cleaningAndLinens },
+      { name: 'Pet fees', value: petFees },
+      { name: 'Credit card fees', value: creditCardFees },
+      { name: 'Platform fees', value: fees },
+      { name: 'Guest fees', value: guest },
       { name: 'Other', value: otherSurcharges },
       { name: 'Discounts', value: discounts },
     ]
@@ -143,74 +153,72 @@ export const GuestSpendChart: React.FC<GuestSpendChartProps> = ({ grossRevenue, 
 
   if (chartData.length === 0) {
     return (
-      <ChartWrapper
-        title="Guest Spend Breakdown"
-        height={260}
-        controls={channelToggle}
-        noData
-        noDataMessage="No charge data for this channel"
-      >
+      <ChartWrapper title="What guests paid" height={260} controls={channelToggle} noData noDataMessage="No charges to show">
         <div />
       </ChartWrapper>
     )
   }
 
   return (
-    <ChartWrapper title="Guest Spend Breakdown" height="auto" responsive={false} controls={channelToggle}>
-      <div style={{ height: 260 }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={chartData}
-              cx="50%"
-              cy="50%"
-              innerRadius="55%"
-              outerRadius="80%"
-              dataKey="value"
-              stroke={resolveToken('--card')}
-              strokeWidth={2}
-              animationBegin={0}
-              animationDuration={500}
-              animationEasing="ease-out"
-              onMouseEnter={handleMouseEnter}
-              onMouseLeave={handleMouseLeave}
-            >
-              {chartData.map((entry, index) => (
-                <Cell
-                  key={`cell-${index}`}
-                  fill={segmentColor(entry.name, index)}
-                  opacity={activeIndex === null || activeIndex === index ? 1 : 0.3}
-                  style={{ transition: 'opacity 0.2s ease' }}
+    <ChartWrapper title="What guests paid" height="auto" responsive={false} actions={actions} controls={channelToggle}>
+      <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-2 md:gap-10">
+        <div style={{ height: 260 }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={chartData}
+                cx="50%"
+                cy="50%"
+                innerRadius="55%"
+                outerRadius="80%"
+                dataKey="value"
+                stroke={resolveToken('--card')}
+                strokeWidth={2}
+                animationBegin={0}
+                animationDuration={500}
+                animationEasing="ease-out"
+                onMouseEnter={handleMouseEnter}
+                onMouseLeave={handleMouseLeave}
+              >
+                {chartData.map((entry, index) => (
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={segmentColor(entry.name, index)}
+                    opacity={activeIndex === null || activeIndex === index ? 1 : 0.3}
+                    style={{ transition: 'opacity 0.2s ease' }}
+                  />
+                ))}
+                <Label
+                  content={({ viewBox }) => {
+                    const { cx, cy } = viewBox as { cx: number; cy: number }
+                    return (
+                      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
+                        <tspan x={cx} y={cy - 8} className="fill-foreground text-lg font-bold">
+                          {formatCompactCurrency(totalSpend)}
+                        </tspan>
+                        <tspan x={cx} y={cy + 12} className="fill-muted-foreground text-xs">
+                          Total
+                        </tspan>
+                      </text>
+                    )
+                  }}
                 />
-              ))}
-              <Label
-                content={({ viewBox }) => {
-                  const { cx, cy } = viewBox as { cx: number; cy: number }
-                  return (
-                    <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle">
-                      <tspan x={cx} y={cy - 8} className="fill-foreground text-lg font-bold">
-                        {formatCompactCurrency(totalSpend)}
-                      </tspan>
-                      <tspan x={cx} y={cy + 12} className="fill-muted-foreground text-xs">
-                        Total Spend
-                      </tspan>
-                    </text>
-                  )
-                }}
-              />
-            </Pie>
-            <Tooltip content={<SpendTooltip />} isAnimationActive={false} />
-          </PieChart>
-        </ResponsiveContainer>
+              </Pie>
+              <Tooltip content={<SpendTooltip />} isAnimationActive={false} />
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
+        <ul className="space-y-2.5 text-sm">
+          {chartData.map((entry, index) => (
+            <li key={entry.name} className="flex items-center gap-2">
+              <span className="h-2.5 w-3 shrink-0 rounded-sm" style={{ backgroundColor: segmentColor(entry.name, index) }} aria-hidden />
+              <span className="mr-auto text-muted-foreground">{entry.name}</span>
+              <span className="font-medium tabular-nums">{formatCurrency(entry.value)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center text-xs px-4 pt-2 pb-1">
-        {chartData.map((entry, index) => (
-          <div key={entry.name} className="flex items-center gap-1.5">
-            <div className="w-3 h-2.5 rounded-sm flex-shrink-0" style={{ backgroundColor: segmentColor(entry.name, index) }} />
-            <span className="text-muted-foreground whitespace-nowrap">{entry.name}</span>
-          </div>
-        ))}
-      </div>
+      {children}
     </ChartWrapper>
   )
 }

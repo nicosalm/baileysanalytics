@@ -37,7 +37,7 @@ describe('booking pace summary', () => {
 
   it('takes the headline from the whole window, not the worst month', () => {
     const months = [month('May', 2, 4), month('Jun', 44, 38)]
-    expect(paceHeadline(sumBuckets(months, 'current'), sumBuckets(months, 'priorAtThisPoint'))).toBe('Ahead of this time last year')
+    expect(paceHeadline(sumBuckets(months, 'current'), sumBuckets(months, 'priorAtThisPoint'))).toBe('Ahead of last year')
   })
 
   it('groups only the months empty in both years', () => {

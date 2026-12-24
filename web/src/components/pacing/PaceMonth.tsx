@@ -51,7 +51,7 @@ export function PaceMonth({ month, detail, open, onToggle }: PaceMonthProps) {
         <div id={panelId} className="space-y-5 px-5 pb-6 pt-2">
           <p className="text-sm text-muted-foreground">
             {formatNights(current.bookedNights)} booked of {month.totalAvailableNights.toLocaleString()} available
-            {current.bookedNights > 0 && `, at ${formatCurrency(current.adr)} a night on average`}. Last year this month finished at{' '}
+            {current.bookedNights > 0 && `, at ${formatCurrency(current.adr)} a night on average`}. Last year finished with{' '}
             {formatNights(priorFinal.bookedNights)}.
           </p>
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">

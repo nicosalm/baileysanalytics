@@ -4,8 +4,7 @@ import { MetricCard } from '@/components/MetricCard'
 import { StateWrapper } from '@/components/StateWrapper'
 import { DataTable } from '@/components/tables/DataTable'
 import { TaxTrendChart } from '@/components/charts/TaxTrendChart'
-import { TaxRemittanceWidget } from '@/components/tax/TaxRemittanceWidget'
-import { Building, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatCurrency, formatPercentage } from '@/utils/formatters'
 import { useDashboard } from '@/contexts/dashboard'
@@ -39,17 +38,9 @@ interface TaxCenterProps {
   onPropertyClick?: (propertyId: string) => void
   onPeriodClick?: (period: string) => void
   comparisonMode?: 'none' | 'previous-period' | 'previous-year'
-  comparisonDateRange?: string
 }
 
-export const TaxCenter: React.FC<TaxCenterProps> = ({
-  data,
-  loading,
-  onPropertyClick,
-  onPeriodClick,
-  comparisonMode = 'none',
-  comparisonDateRange = '',
-}) => {
+export const TaxCenter: React.FC<TaxCenterProps> = ({ data, loading, onPropertyClick, onPeriodClick, comparisonMode = 'none' }) => {
   const { filters, comparisonLabel } = useDashboard()
   const { addToast } = useToast()
   const trendRef = useRef<HTMLDivElement>(null)
@@ -136,8 +127,8 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
         loading={loading}
         empty={!taxData && !loading}
         loadingMessage="Loading tax data..."
-        emptyMessage="No tax data available"
-        emptySubMessage="Select a date range to view tax information"
+        emptyMessage="No tax data"
+        emptySubMessage="Choose dates to see your taxes"
         minHeight={300}
       >
         <div />
@@ -147,12 +138,10 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Info Banner */}
-
       {/* Key Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
         <MetricCard
-          label="Total Tax Due"
+          label="Total tax"
           value={taxData.totalTax}
           format="currency"
           staggerIndex={0}
@@ -160,10 +149,9 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
             comparisonMode !== 'none' && taxData.comparison.previousTaxes > 0 ? (
               <>
                 {taxData.comparison.periodLabel}: {formatCurrency(taxData.comparison.previousTaxes)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : (
-              `${formatPercentage(taxData.effectiveTaxRate, 2)} rate`
+              `${formatPercentage(taxData.effectiveTaxRate, 1)} tax rate`
             )
           }
           tooltip={METRIC_DEFINITIONS.taxCollected}
@@ -178,7 +166,7 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
           onClick={scrollToTrend}
         />
         <MetricCard
-          label="You Remit"
+          label="Paid by you"
           value={taxData.ownerRemitted}
           format="currency"
           staggerIndex={1}
@@ -186,7 +174,6 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
             comparisonMode !== 'none' && taxData.comparison.previousOwnerRemitted > 0 ? (
               <>
                 {taxData.comparison.periodLabel}: {formatCurrency(taxData.comparison.previousOwnerRemitted)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : undefined
           }
@@ -201,18 +188,11 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
           }
         />
         <MetricCard
-          label="Platform Remits"
+          label="Paid by platforms"
           value={taxData.platformRemitted}
           format="currency"
           staggerIndex={2}
           tooltip={METRIC_DEFINITIONS.taxPlatformRemitted}
-        />
-        <MetricCard
-          label="Properties"
-          value={taxData.propertyCount}
-          format="number"
-          staggerIndex={3}
-          tooltip={METRIC_DEFINITIONS.taxProperties}
         />
       </div>
 
@@ -220,24 +200,13 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
       <div ref={trendRef}>
         <TaxTrendChart data={taxData.byMonth} title={`${taxData.granularity} tax`} onPeriodClick={onPeriodClick} />
       </div>
-
-      {/* Tax Remittance and Property Details Side by Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Tax Remittance Widget */}
-        <TaxRemittanceWidget taxData={data?.tax} periodStart={filters.dateRange.from} periodEnd={filters.dateRange.to} />
-
+      <div>
         {/* Property Tax Details Table */}
         <div className="bg-card rounded-lg shadow-sm border">
           <div className="p-4 border-b">
             <div className="flex items-start justify-between">
               <div>
-                <h2 className="font-semibold text-foreground flex items-center">
-                  <Building className="w-4 h-4 mr-2" />
-                  Tax by Property
-                </h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {taxData.propertyCount} {taxData.propertyCount === 1 ? 'property' : 'properties'} with tax data
-                </p>
+                <h2 className="font-semibold text-lg text-foreground">Tax by property</h2>
               </div>
               <Button variant="ghost" size="sm" onClick={handleDownloadTaxReport} className="text-muted-foreground hover:text-foreground">
                 <Download className="w-4 h-4" />
@@ -264,7 +233,7 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
                 },
                 {
                   key: 'taxRate',
-                  header: 'Rate',
+                  header: 'Tax rate',
                   align: 'right',
                   render: (row: TaxByPropertyRow) => formatPercentage(row.taxRate, 2),
                 },

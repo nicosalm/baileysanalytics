@@ -14,7 +14,7 @@ import { authenticatedFetch } from '@/lib/api'
 import { getChargeColor, type ChargeKind } from '@/lib/theme'
 import { useToast } from '@/contexts/toast'
 import { downloadCsv } from '@/utils/csv'
-import { formatPercentage, formatCurrency, formatCompactCurrency } from '@/utils/formatters'
+import { formatPercentage, formatCurrency } from '@/utils/formatters'
 import { detectGranularity } from '@/utils/chart-helpers'
 import { useDashboard } from '@/contexts/dashboard'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
@@ -101,10 +101,9 @@ interface PLViewProps {
   loading: boolean
   onPeriodClick?: (period: string) => void
   comparisonMode?: 'none' | 'previous-period' | 'previous-year'
-  comparisonDateRange?: string
 }
 
-export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, comparisonMode = 'none', comparisonDateRange = '' }) => {
+export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, comparisonMode = 'none' }) => {
   const { filters, comparisonLabel } = useDashboard()
   const { addToast } = useToast()
   const { data: goalProgressData } = useGoalProgress()
@@ -285,8 +284,8 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
         error={null}
         empty={!data && !loading}
         loadingMessage="Loading profit & loss data..."
-        emptyMessage="No financial data available"
-        emptySubMessage="Select a date range to view your P&L"
+        emptyMessage="No financial data"
+        emptySubMessage="Choose dates to see your profit and loss"
         minHeight={300}
       >
         <div />
@@ -300,7 +299,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
     <div className="space-y-6">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
         <MetricCard
-          label="Total Revenue"
+          label="Revenue"
           value={revenue.gross}
           format="currency"
           tooltip={METRIC_DEFINITIONS.revenue}
@@ -308,11 +307,8 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
             comparisonMode !== 'none' && comparison.previousRevenue > 0 ? (
               <>
                 {comparison.periodLabel}: {formatCurrency(comparison.previousRevenue)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
-            ) : (
-              `${platforms.length} platform${platforms.length !== 1 ? 's' : ''}`
-            )
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && comparison.previousRevenue > 0
@@ -325,7 +321,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
           staggerIndex={0}
         />
         <MetricCard
-          label={revenue.operatingExpenses.total > 0 ? 'Host Fees & Expenses' : 'Host Commission'}
+          label={revenue.operatingExpenses.total > 0 ? 'Fees and expenses' : 'Platform fees'}
           value={revenue.totalCosts}
           format="currency"
           tooltip={METRIC_DEFINITIONS.costs}
@@ -333,13 +329,10 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
             comparisonMode !== 'none' && comparison.previousTotalCosts > 0 ? (
               <>
                 {comparison.periodLabel}: {formatCurrency(comparison.previousTotalCosts)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : revenue.operatingExpenses.total > 0 ? (
-              `Host fees: ${formatCurrency(revenue.hostFees)} · Expenses: ${formatCurrency(revenue.operatingExpenses.total)}`
-            ) : (
-              `Guest platform fee (est.): ${formatCompactCurrency(revenue.guestFees)} (not deducted)`
-            )
+              `${formatCurrency(revenue.hostFees)} in platform fees`
+            ) : undefined
           }
           trend={
             comparisonMode !== 'none' && comparison.costsGrowth !== 0
@@ -360,10 +353,9 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
             comparisonMode !== 'none' && comparison.previousTaxes > 0 ? (
               <>
                 {comparison.periodLabel}: {formatCurrency(comparison.previousTaxes)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : (
-              `${formatPercentage(data?.effectiveTaxRate ?? (revenue.gross > 0 ? (revenue.taxes / revenue.gross) * 100 : 0), 1)} effective rate`
+              `${formatPercentage(data?.effectiveTaxRate ?? (revenue.gross > 0 ? (revenue.taxes / revenue.gross) * 100 : 0), 1)} tax rate`
             )
           }
           trend={
@@ -377,7 +369,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
           staggerIndex={2}
         />
         <MetricCard
-          label={revenue.operatingExpenses.total > 0 ? 'Operating Profit' : 'Net Revenue'}
+          label={revenue.operatingExpenses.total > 0 ? 'Operating profit' : 'Net revenue'}
           value={revenue.operatingProfit}
           format="currency"
           tooltip={revenue.operatingExpenses.total > 0 ? METRIC_DEFINITIONS.operatingProfit : METRIC_DEFINITIONS.netRevenue}
@@ -386,10 +378,9 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
             comparisonMode !== 'none' && comparison.previousOperatingProfit > 0 ? (
               <>
                 {comparison.periodLabel}: {formatCurrency(comparison.previousOperatingProfit)}
-                {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : (
-              `${formatPercentage(profitability.operatingMargin, 1)} margin${revenue.operatingExpenses.total === 0 ? ' (excl. expenses)' : ''}`
+              `${formatPercentage(profitability.operatingMargin, 1)} margin`
             )
           }
           trend={
@@ -407,8 +398,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
       {/* P&L Chart - Direct without wrapper */}
       <RevenueChart
         data={monthly}
-        title={`${granularity} Profit & Loss Trend`}
-        subtitle={comparison.hasComparison ? `Comparing with ${comparisonLabel}` : undefined}
+        title={`${granularity} revenue and profit`}
         showProfit={true}
         showComparison={comparison.hasComparison}
         comparisonLabel={comparisonLabel}
@@ -420,16 +410,9 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
       {/* Revenue highlights — summarize the trend above */}
       {highlights.monthCount > 1 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
+          <MetricCard label="Average month" value={highlights.avgMonthlyRevenue} format="currency" size="sm" staggerIndex={4} />
           <MetricCard
-            label="Monthly Average"
-            value={highlights.avgMonthlyRevenue}
-            format="currency"
-            size="sm"
-            subValue={`${highlights.monthCount} months`}
-            staggerIndex={4}
-          />
-          <MetricCard
-            label="Best Month"
+            label="Best month"
             value={highlights.bestMonthValue}
             format="currency"
             size="sm"
@@ -437,7 +420,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
             staggerIndex={5}
           />
           <MetricCard
-            label="Lowest Month"
+            label="Slowest month"
             value={highlights.lowestMonthValue}
             format="currency"
             size="sm"
@@ -449,7 +432,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
 
       {/* Revenue Flow Sankey */}
       {platforms.length > 0 && (
-        <ChartWrapper title="Revenue Flow" height={Math.max(360, platforms.length * 50 + 100)} responsive={false}>
+        <ChartWrapper title="Where your revenue goes" height={Math.max(360, platforms.length * 50 + 100)} responsive={false}>
           {/* a flow diagram can't compress below this width; the wrapper scrolls instead */}
           <div className="h-full flex flex-col min-w-[640px]">
             <div className="flex-1">
@@ -471,86 +454,52 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
         </ChartWrapper>
       )}
 
-      {/* Guest Spend Breakdown + Charge Composition */}
+      {/* guest charges */}
       {data?.chargeComposition && data.chargeComposition.details.length > 0 && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div>
-            <GuestSpendChart
-              grossRevenue={revenue.gross}
-              guestFees={revenue.guestFees}
-              chargeComposition={data.chargeComposition}
-              byChannel={data.chargeComposition.byChannel}
-            />
-          </div>
-          <div className="lg:col-span-2 bg-card rounded-lg shadow-sm border p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h2 className="text-lg font-semibold text-foreground mb-1">Booking Charge Composition</h2>
-                <p className="text-sm text-muted-foreground">Itemized charges from booking data, excluding base rent</p>
-              </div>
-              <Button variant="ghost" size="sm" onClick={handleDownloadCharges} className="text-muted-foreground hover:text-foreground">
-                <Download className="w-4 h-4" />
-                Export
-              </Button>
-            </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3 mb-4">
-              {(
-                [
-                  ['tax', 'Taxes', data.chargeComposition.taxes],
-                  ['cleaning', 'Cleaning & Linens', data.chargeComposition.cleaningAndLinens],
-                  ['pet', 'Pet Fees', data.chargeComposition.petFees],
-                  ['credit_card', 'CC Fees', data.chargeComposition.creditCardFees],
-                  ['discount', 'Discounts', data.chargeComposition.discounts],
-                  ['other', 'Other', data.chargeComposition.otherSurcharges],
-                ] as const
-              )
-                .filter(([, , amount]) => amount !== 0)
-                .map(([kind, label, amount]) => (
-                  <div key={kind} className="rounded-lg border border-border/60 bg-muted/30 p-3">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getChargeColor(kind) }} />
-                      {label}
-                    </div>
-                    <div className="mt-1 text-lg font-semibold tabular-nums text-foreground">
-                      {kind === 'discount' ? `-${formatCurrency(Math.abs(amount))}` : formatCurrency(amount)}
-                    </div>
-                  </div>
-                ))}
-            </div>
-            <div className="space-y-2">
-              {(chargesExpanded ? data.chargeComposition.details : data.chargeComposition.details.slice(0, 10)).map(
-                (detail: ChargeDetail, i: number) => (
-                  <div key={i} className="flex justify-between items-center text-sm py-1 border-b border-border/60 last:border-0 gap-2">
-                    <span className="text-muted-foreground flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: getChargeColor(chargeKindFor(detail.type)) }}
-                      />
-                      <span className="truncate">{detail.description}</span>
-                      <span className="text-xs text-muted-foreground shrink-0">({detail.count})</span>
+        <GuestSpendChart
+          grossRevenue={revenue.gross}
+          guestFees={revenue.guestFees}
+          chargeComposition={data.chargeComposition}
+          byChannel={data.chargeComposition.byChannel}
+          actions={
+            <Button variant="ghost" size="sm" onClick={handleDownloadCharges} className="text-muted-foreground hover:text-foreground">
+              <Download className="w-4 h-4" />
+              Export
+            </Button>
+          }
+        >
+          <div className="mt-6 border-t border-border pt-4">
+            <button
+              type="button"
+              onClick={() => setChargesExpanded(!chargesExpanded)}
+              aria-expanded={chargesExpanded}
+              className="cursor-pointer text-sm font-medium text-primary underline-offset-4 hover:underline"
+            >
+              {chargesExpanded ? 'Hide individual charges' : 'Show individual charges'}
+            </button>
+            {chargesExpanded && (
+              <ul className="mt-3 divide-y divide-border/60">
+                {data.chargeComposition.details.map((detail: ChargeDetail) => (
+                  <li key={`${detail.type}-${detail.description}`} className="flex items-center gap-2 py-2 text-sm">
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: getChargeColor(chargeKindFor(detail.type)) }}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 truncate">{detail.description}</span>
+                    <span className="mr-auto shrink-0 text-xs text-muted-foreground">
+                      {detail.count.toLocaleString()} {detail.count === 1 ? 'booking' : 'bookings'}
                     </span>
-                    <span className="font-medium shrink-0 tabular-nums">
+                    <span className="shrink-0 font-medium tabular-nums">
                       {detail.type === 'discount' ? '-' : ''}
                       {formatCurrency(Math.abs(detail.total))}
                     </span>
-                  </div>
-                ),
-              )}
-              {data.chargeComposition.details.length > 10 && (
-                <button
-                  type="button"
-                  onClick={() => setChargesExpanded(!chargesExpanded)}
-                  className="text-xs text-primary hover:text-primary/80 transition-colors pt-1 cursor-pointer"
-                >
-                  {chargesExpanded ? 'Show less' : `Show all ${data.chargeComposition.details.length} charge types`}
-                </button>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground mt-4 pt-3 border-t border-border/40">
-              Data sourced from OwnerRez. Counts may differ between tax types if a charge is missing in the source system.
-            </p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </div>
+        </GuestSpendChart>
       )}
     </div>
   )

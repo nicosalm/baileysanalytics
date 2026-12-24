@@ -243,7 +243,7 @@ export const DashboardLayout = () => {
         >
           {isDemo && (
             <Button asChild className="hidden sm:inline-flex">
-              <Link to="/signup">Sign Up</Link>
+              <Link to="/signup">Sign up</Link>
             </Button>
           )}
         </AppHeader>

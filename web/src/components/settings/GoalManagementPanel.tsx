@@ -11,13 +11,13 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@
 import { SettingsSection, SettingsError } from './SettingsSection'
 
 const METRIC_CATALOG = [
-  { key: 'revenue', label: 'Total Revenue', format: 'currency', placeholder: '50000' },
-  { key: 'bookings', label: 'Total Bookings', format: 'number', placeholder: '100' },
-  { key: 'occupancy', label: 'Occupancy Rate', format: 'percent', placeholder: '80' },
-  { key: 'guests', label: 'Total Guests', format: 'number', placeholder: '200' },
-  { key: 'avgBookingValue', label: 'Avg Booking Value', format: 'currency', placeholder: '500' },
-  { key: 'repeatRate', label: 'Repeat Guest Rate', format: 'percent', placeholder: '25' },
-  { key: 'avgStayLength', label: 'Avg Stay Length', format: 'nights', placeholder: '4' },
+  { key: 'revenue', label: 'Revenue', format: 'currency', placeholder: '50000' },
+  { key: 'bookings', label: 'Bookings', format: 'number', placeholder: '100' },
+  { key: 'occupancy', label: 'Occupancy', format: 'percent', placeholder: '80' },
+  { key: 'guests', label: 'Guests', format: 'number', placeholder: '200' },
+  { key: 'avgBookingValue', label: 'Average booking value', format: 'currency', placeholder: '500' },
+  { key: 'repeatRate', label: 'Repeat guests', format: 'percent', placeholder: '25' },
+  { key: 'avgStayLength', label: 'Average stay', format: 'nights', placeholder: '4' },
 ] as const
 
 // two columns on phones (label and switch, then target and period), four from sm up
@@ -133,7 +133,7 @@ export const GoalManagementPanel: React.FC = () => {
   return (
     <SettingsSection
       title="Goals"
-      description="Enabled goals appear on the Overview."
+      description="The goals you turn on appear on the Overview."
       flush
       action={
         <Button size="sm" onClick={handleSave} loading={isSaving} loadingText="Saving..." disabled={!isDirty}>

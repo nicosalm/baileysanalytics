@@ -1,6 +1,6 @@
 // marketplace facilitators that collect and remit occupancy taxes on behalf of hosts
 // (covers all US states and most international jurisdictions where these platforms operate)
-export const PLATFORM_REMITS_TAX = new Set(['Airbnb', 'VRBO', 'Booking.com', 'Expedia', 'Google Vacation Rentals', 'Hopper', 'HomeToGo']);
+export const PLATFORM_REMITS_TAX = new Set(['Airbnb', 'Vrbo', 'Booking.com', 'Expedia', 'Google Vacation Rentals', 'Hopper', 'HomeToGo']);
 
 export function normalizePlatform(platform: string | null): string {
 	if (!platform) return 'Direct';
@@ -8,7 +8,7 @@ export function normalizePlatform(platform: string | null): string {
 
 	if (normalized === 'unassigned') return 'Direct';
 	if (normalized.includes('airbnb')) return 'Airbnb';
-	if (normalized.includes('vrbo') || normalized.includes('homeaway')) return 'VRBO';
+	if (normalized.includes('vrbo') || normalized.includes('homeaway')) return 'Vrbo';
 	if (normalized.includes('booking')) return 'Booking.com';
 	if (normalized.includes('google')) return 'Google Vacation Rentals';
 	if (normalized.includes('hopper')) return 'Hopper';

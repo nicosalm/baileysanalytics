@@ -55,7 +55,7 @@ const ScatterTooltip = ({ active, payload }: Partial<TooltipContentProps<number,
           <span className="font-medium">{formatPercentage(data.property.occupancyRate * 100, 1)}</span>
         </div>
         <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">Avg Rate:</span>
+          <span className="text-muted-foreground">Average rate:</span>
           <span className="font-medium">{formatCurrency(data.avgNightlyRate)}</span>
         </div>
       </div>
@@ -103,10 +103,10 @@ const makeQuadrantLabel =
   }
 
 // pre-built label renderers (stable references, no re-creation per render)
-const labelTopRight = makeQuadrantLabel('Top performers', 'top-right')
-const labelTopLeft = makeQuadrantLabel('High value', 'top-left')
-const labelBottomRight = makeQuadrantLabel('High volume', 'bottom-right')
-const labelBottomLeft = makeQuadrantLabel('Needs attention', 'bottom-left')
+const labelTopRight = makeQuadrantLabel('High revenue, high occupancy', 'top-right')
+const labelTopLeft = makeQuadrantLabel('High revenue, low occupancy', 'top-left')
+const labelBottomRight = makeQuadrantLabel('Low revenue, high occupancy', 'bottom-right')
+const labelBottomLeft = makeQuadrantLabel('Low revenue, low occupancy', 'bottom-left')
 
 const formatOccupancyTick = (value: number) => `${Math.round(value)}%`
 const formatRevenueTick = (value: number) => {
@@ -228,7 +228,7 @@ export const PropertyPerformanceScatter: React.FC<PropertyPerformanceScatterProp
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1">
         <ResponsiveContainer width="100%" height="100%">
-          <ScatterChart margin={{ top: 24, right: 40, left: 0, bottom: 4 }}>
+          <ScatterChart margin={{ top: 24, right: 56, left: 0, bottom: 4 }}>
             <CartesianGrid stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
 
             {avgOccupancy > 0 && avgRevenue > 0 && (
@@ -302,7 +302,7 @@ export const PropertyPerformanceScatter: React.FC<PropertyPerformanceScatterProp
                 x={avgOccupancy}
                 stroke={CHART_INFRA.reference}
                 strokeDasharray="5 5"
-                label={{ value: 'Avg', position: 'top', fill: CHART_INFRA.axis, fontSize: 11 }}
+                label={{ value: 'Average', position: 'top', fill: CHART_INFRA.axis, fontSize: 11 }}
               />
             )}
             {avgRevenue > 0 && (
@@ -310,7 +310,7 @@ export const PropertyPerformanceScatter: React.FC<PropertyPerformanceScatterProp
                 y={avgRevenue}
                 stroke={CHART_INFRA.reference}
                 strokeDasharray="5 5"
-                label={{ value: 'Avg', position: 'right', fill: CHART_INFRA.axis, fontSize: 11 }}
+                label={{ value: 'Average', position: 'right', fill: CHART_INFRA.axis, fontSize: 11 }}
               />
             )}
 

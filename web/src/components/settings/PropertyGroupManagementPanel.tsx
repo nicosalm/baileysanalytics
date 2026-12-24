@@ -231,7 +231,7 @@ export const PropertyGroupManagementPanel: React.FC = () => {
     <>
       <SettingsSection
         title="Property groups"
-        description="Groups appear as one-click selections in the property filter."
+        description="Use groups to filter your dashboards by several properties at once."
         flush
         action={
           !isAddingNew &&
