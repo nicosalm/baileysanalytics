@@ -39,7 +39,7 @@ OwnerRez account also needs an OwnerRez developer app.
     pnpm dev
 
 Fill in both env files first. The app runs on localhost:5173 and the
-worker on :8787.
+worker on :8788.
 
 The migrations start from the March 2026 schema, which isn't checked in
 yet, so you can't build a fresh database from them alone.

@@ -10,6 +10,10 @@ enabled = true
 [build]
 command = 'if [ "$WRANGLER_COMMAND" = deploy ]; then echo "use pnpm run deploy, which targets production" >&2; exit 1; fi'
 
+# fixed, so another project's worker on the default 8787 can't answer the web app's requests
+[dev]
+port = 8788
+
 [limits]
 cpu_ms = 300_000
 subrequests = 10_000

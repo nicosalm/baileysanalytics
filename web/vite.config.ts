@@ -90,7 +90,8 @@ export default defineConfig({
     allowedHosts: ['localhost', '127.0.0.1', '.ngrok-free.app'],
     proxy: {
       '/api': {
-        target: process.env.API_URL ?? 'http://localhost:8787',
+        // the port fixed in api/wrangler.toml
+        target: process.env.API_URL ?? 'http://localhost:8788',
         changeOrigin: true,
       },
     },

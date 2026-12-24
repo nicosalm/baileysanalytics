@@ -8,12 +8,12 @@
 		"node": ">=22"
 	},
 	"scripts": {
-		"dev": "pnpm --parallel --filter @baileys/web --filter @baileys/api dev",
-		"build": "pnpm --filter @baileys/web build",
+		"dev": "turbo run dev",
+		"build": "turbo run build",
 		"lint": "biome check .",
 		"format": "biome check --write .",
-		"typecheck": "pnpm -r typecheck",
-		"test": "pnpm --filter @baileys/api --filter @baileys/web test",
+		"typecheck": "turbo run typecheck",
+		"test": "turbo run test",
 		"db:types": "supabase gen types typescript --project-id ojpmtekljijcurgzrses > web/src/types/database.types.ts",
 		"prepare": "husky"
 	},
@@ -22,6 +22,7 @@
 		"husky": "9.1.7",
 		"lint-staged": "17.6.0",
 		"supabase": "^2.122.1",
+		"turbo": "^2.11.17",
 		"typescript": "^7.0.2"
 	},
 	"lint-staged": {
