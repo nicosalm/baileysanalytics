@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { DocsLayout } from '@/components/DocsLayout'
 import { usePageTitle } from '@/hooks/use-page-title'
 
@@ -64,7 +65,13 @@ export const Terms = () => {
             <h2 className="text-base font-semibold text-foreground mb-2">6. Subscription and Payment</h2>
             <p className="text-muted-foreground text-sm leading-relaxed mb-3">The Service is offered on a subscription basis:</p>
             <ul className="list-disc ml-6 space-y-1 text-muted-foreground text-sm mb-3">
-              <li>$20/month or $192/year (20% discount)</li>
+              <li>
+                Prices are shown on our{' '}
+                <Link to="/#pricing" className="text-primary underline underline-offset-4 hover:text-primary/80">
+                  pricing page
+                </Link>{' '}
+                and at checkout
+              </li>
               <li>Subscriptions renew automatically unless canceled before the renewal date</li>
               <li>All payments are non-refundable</li>
             </ul>

@@ -51,6 +51,11 @@ export const Landing = () => {
 
   const location = useLocation()
 
+  // the page loads after the browser has already tried the hash, so links like /#pricing scroll here
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView()
+  }, [location.hash])
+
   const handleLogoClick = useCallback(() => {
     if (location.pathname === '/') {
       window.scrollTo({ top: 0, behavior: 'smooth' })
