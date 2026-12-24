@@ -61,7 +61,7 @@ export class OwnerRezService {
 			Authorization: `Bearer ${this.accessToken}`,
 			'Content-Type': 'application/json',
 			Accept: 'application/json',
-			'User-Agent': 'Baileys-Analytics/1.0',
+			'User-Agent': 'BaileysAnalytics/1.0',
 		};
 	}
 

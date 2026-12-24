@@ -1,4 +1,4 @@
-name = "baileys-analytics-api"
+name = "baileysanalytics-api"
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
@@ -27,7 +27,7 @@ FRONTEND_URL = "http://localhost:5173"
 ADMIN_EMAILS = "admin4@example.com,admin3@example.com,admin1@example.com,admin2@example.com"
 
 [env.production]
-name = "baileys-analytics-api-production"
+name = "baileysanalytics-api-production"
 
 [env.production.build]
 command = ""

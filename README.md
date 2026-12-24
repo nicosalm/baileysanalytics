@@ -1,7 +1,7 @@
 # Baileys Analytics
 
-[![build](https://img.shields.io/github/actions/workflow/status/nicosalm/baileys-analytics/deploy-prod.yml?branch=main)](https://github.com/nicosalm/baileys-analytics/actions/workflows/deploy-prod.yml)
-[![release](https://img.shields.io/github/v/release/nicosalm/baileys-analytics)](https://github.com/nicosalm/baileys-analytics/releases)
+[![build](https://img.shields.io/github/actions/workflow/status/nicosalm/baileysanalytics/deploy-prod.yml?branch=main)](https://github.com/nicosalm/baileysanalytics/actions/workflows/deploy-prod.yml)
+[![release](https://img.shields.io/github/v/release/nicosalm/baileysanalytics)](https://github.com/nicosalm/baileysanalytics/releases)
 [![website](https://img.shields.io/website?url=https%3A%2F%2Fbaileysanalytics.com)](https://status.baileysanalytics.com/)
 
 Analytics for vacation rental hosts on OwnerRez. Connect an OwnerRez

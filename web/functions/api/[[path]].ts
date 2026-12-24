@@ -3,7 +3,7 @@ export async function onRequest(context: any) {
   const pathname = url.pathname
 
   // Proxy to production Workers API
-  const destinationURL = `https://baileys-analytics-api-production.nicosalm.workers.dev${pathname}${url.search}`
+  const destinationURL = `https://baileysanalytics-api-production.nicosalm.workers.dev${pathname}${url.search}`
 
   const response = await fetch(destinationURL, {
     method: context.request.method,

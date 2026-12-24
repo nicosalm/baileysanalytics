@@ -129,7 +129,7 @@ oauth.post('/callback', authMiddleware, async (c) => {
 				'Content-Type': 'application/x-www-form-urlencoded',
 				Accept: 'application/json',
 				Authorization: `Basic ${authString}`,
-				'User-Agent': 'Baileys-Analytics/1.0',
+				'User-Agent': 'BaileysAnalytics/1.0',
 			},
 			body: bodyParams.toString(),
 		});
@@ -149,7 +149,7 @@ oauth.post('/callback', authMiddleware, async (c) => {
 					headers: {
 						Authorization: `Bearer ${tokenData.access_token}`,
 						Accept: 'application/json',
-						'User-Agent': 'Baileys-Analytics/1.0',
+						'User-Agent': 'BaileysAnalytics/1.0',
 					},
 				});
 

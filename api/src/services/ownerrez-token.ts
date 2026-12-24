@@ -80,7 +80,7 @@ async function requestRefresh(
 				'Content-Type': 'application/x-www-form-urlencoded',
 				Accept: 'application/json',
 				Authorization: `Basic ${btoa(`${env.OWNERREZ_CLIENT_ID}:${env.OWNERREZ_CLIENT_SECRET}`)}`,
-				'User-Agent': 'Baileys-Analytics/1.0',
+				'User-Agent': 'BaileysAnalytics/1.0',
 			},
 			body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }).toString(),
 			signal: AbortSignal.timeout(10000),
