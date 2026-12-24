@@ -230,18 +230,17 @@
   }
 }
 
-/* landing page tokens: daylight over limestone, or night over the harbor */
+/* landing page tokens: daylight, or night over the harbor */
 :root {
-  --landing-bg: oklch(0.959 0.01 87);
-  --landing-bg-alt: oklch(0.94 0.013 85);
-  --landing-card: oklch(0.983 0.006 85);
+  --landing-bg: oklch(0.972 0.003 250);
+  --landing-bg-alt: oklch(0.95 0.005 250);
+  --landing-card: oklch(1 0 0);
   --landing-fg: oklch(0.252 0.028 251);
   --landing-body: oklch(0.42 0.02 250);
   --landing-body-bright: oklch(0.38 0.022 250);
   --landing-caption: oklch(0.5 0.02 250);
-  --landing-sky: oklch(0.975 0.006 85);
-  --landing-dawn: oklch(0.86 0.09 65 / 0.55);
-  --landing-dawn-haze: oklch(0.88 0.04 240 / 0.6);
+  --landing-sky: oklch(0.985 0.002 250);
+  --landing-haze: oklch(0.88 0.04 240 / 0.6);
 }
 
 .dark {
@@ -249,15 +248,14 @@
   --landing-bg-alt: oklch(0.214 0.029 251);
   --landing-card: oklch(0.235 0.032 252);
   --landing-fg: oklch(1 0 0);
-  --landing-body: oklch(0.75 0.01 80);
-  --landing-body-bright: oklch(0.78 0.01 80);
-  --landing-caption: oklch(0.65 0.01 80);
+  --landing-body: oklch(0.75 0.01 250);
+  --landing-body-bright: oklch(0.78 0.01 250);
+  --landing-caption: oklch(0.65 0.01 250);
   --landing-sky: oklch(0.155 0.026 252);
-  --landing-dawn: oklch(0.72 0.1 62 / 0.26);
-  --landing-dawn-haze: oklch(0.45 0.09 245 / 0.45);
+  --landing-haze: oklch(0.45 0.09 245 / 0.45);
 }
 
-/* landing page sections; the hero glows like dawn behind the product tour */
+/* landing page sections; the hero has a harbor-blue haze behind the product tour */
 .landing-hero > *,
 .landing-section-primary > *,
 .landing-section-secondary > * {
@@ -267,26 +265,18 @@
 
 .landing-hero {
   background:
-    url("/noise.png"), radial-gradient(ellipse 62% 30% at 50% 86%, var(--landing-dawn), transparent 70%),
-    radial-gradient(ellipse 100% 55% at 50% 88%, var(--landing-dawn-haze), transparent 75%),
+    radial-gradient(ellipse 100% 55% at 50% 88%, var(--landing-haze), transparent 75%),
     linear-gradient(to bottom, var(--landing-sky), var(--landing-bg) 45%);
-  background-size: 64px, auto, auto, auto;
-  background-blend-mode: soft-light, normal, normal, normal;
 }
 
 .landing-section-primary {
-  background: url("/noise.png"), var(--landing-bg);
-  background-size: 64px, auto;
-  background-blend-mode: soft-light, normal;
+  background: var(--landing-bg);
 }
 
 .landing-section-secondary {
-  background: url("/noise.png"), var(--landing-bg-alt);
-  background-size: 64px, auto;
-  background-blend-mode: soft-light, normal;
+  background: var(--landing-bg-alt);
 }
 
-/* paper noise — baked into section backgrounds, not overlaid on content */
 /* serif headings on the landing page */
 .landing-serif {
   font-family: "Newsreader", "Georgia", serif;
@@ -395,32 +385,32 @@
 :root {
   color-scheme: light;
   --radius: 0.625rem;
-  --background: oklch(0.959 0.01 87);
+  --background: oklch(0.972 0.003 250);
   --foreground: oklch(0.252 0.028 251);
-  --card: oklch(0.983 0.006 85);
+  --card: oklch(1 0 0);
   --card-foreground: oklch(0.252 0.028 251);
-  --popover: oklch(0.983 0.006 85);
+  --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.252 0.028 251);
   --primary: oklch(0.346 0.068 252);
-  --primary-foreground: oklch(0.983 0.006 85);
-  --secondary: oklch(0.935 0.012 85);
+  --primary-foreground: oklch(0.99 0.002 250);
+  --secondary: oklch(0.95 0.005 250);
   --secondary-foreground: oklch(0.252 0.028 251);
-  --muted: oklch(0.935 0.012 85);
+  --muted: oklch(0.95 0.005 250);
   --muted-foreground: oklch(0.5 0.023 246);
-  --accent: oklch(0.93 0.014 85);
+  --accent: oklch(0.94 0.006 250);
   --accent-foreground: oklch(0.252 0.028 251);
   /* one red: shadcn's destructive is the app's danger */
   --destructive: var(--danger);
-  --border: oklch(0.899 0.017 85);
-  --input: oklch(0.899 0.017 85);
+  --border: oklch(0.905 0.007 250);
+  --input: oklch(0.905 0.007 250);
   --ring: oklch(0.346 0.068 252);
-  --sidebar: oklch(0.945 0.012 85);
+  --sidebar: oklch(0.96 0.004 250);
   --sidebar-foreground: oklch(0.252 0.028 251);
   --sidebar-primary: oklch(0.346 0.068 252);
-  --sidebar-primary-foreground: oklch(0.983 0.006 85);
-  --sidebar-accent: oklch(0.93 0.014 85);
+  --sidebar-primary-foreground: oklch(0.99 0.002 250);
+  --sidebar-accent: oklch(0.94 0.006 250);
   --sidebar-accent-foreground: oklch(0.252 0.028 251);
-  --sidebar-border: oklch(0.899 0.017 85);
+  --sidebar-border: oklch(0.905 0.007 250);
   --sidebar-ring: oklch(0.346 0.068 252);
   --logo-fg: oklch(0.346 0.068 252);
   --logo-water: oklch(0.709 0.056 248);
@@ -487,29 +477,29 @@
 .dark {
   color-scheme: dark;
   --background: oklch(0.214 0.029 251);
-  --foreground: oklch(0.955 0.008 85);
+  --foreground: oklch(0.955 0.005 250);
   --card: oklch(0.256 0.034 253);
-  --card-foreground: oklch(0.955 0.008 85);
+  --card-foreground: oklch(0.955 0.005 250);
   --popover: oklch(0.256 0.034 253);
-  --popover-foreground: oklch(0.955 0.008 85);
+  --popover-foreground: oklch(0.955 0.005 250);
   --primary: oklch(0.876 0.027 250);
   --primary-foreground: oklch(0.214 0.029 251);
   --secondary: oklch(0.3 0.032 252);
-  --secondary-foreground: oklch(0.955 0.008 85);
+  --secondary-foreground: oklch(0.955 0.005 250);
   --muted: oklch(0.3 0.032 252);
   --muted-foreground: oklch(0.7 0.025 250);
   --accent: oklch(0.3 0.032 252);
-  --accent-foreground: oklch(0.955 0.008 85);
+  --accent-foreground: oklch(0.955 0.005 250);
   --destructive: var(--danger);
   --border: oklch(0.33 0.035 252);
   --input: oklch(0.36 0.035 252);
   --ring: oklch(0.876 0.027 250);
   --sidebar: oklch(0.19 0.028 251);
-  --sidebar-foreground: oklch(0.955 0.008 85);
+  --sidebar-foreground: oklch(0.955 0.005 250);
   --sidebar-primary: oklch(0.876 0.027 250);
   --sidebar-primary-foreground: oklch(0.214 0.029 251);
   --sidebar-accent: oklch(0.3 0.032 252);
-  --sidebar-accent-foreground: oklch(0.955 0.008 85);
+  --sidebar-accent-foreground: oklch(0.955 0.005 250);
   --sidebar-border: oklch(0.33 0.035 252);
   --sidebar-ring: oklch(0.876 0.027 250);
   --logo-fg: oklch(0.94 0.01 250);

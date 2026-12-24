@@ -217,9 +217,9 @@ export const Landing = () => {
         </nav>
       </div>
 
-      <div className="relative">
+      <main className="relative">
         <LandingLines />
-        {/* hero: dawn glow behind the product tour */}
+        {/* hero: soft haze behind the product tour */}
         <section className="landing-hero relative flex items-center justify-center pt-[4.5rem]">
           <div className="w-full max-w-6xl mx-auto px-4 md:px-6 pt-16 pb-20 md:pt-24 md:pb-24 text-center relative z-10">
             <div
@@ -350,7 +350,7 @@ export const Landing = () => {
             )}
           </div>
         </section>
-      </div>
+      </main>
 
       <Footer />
     </div>

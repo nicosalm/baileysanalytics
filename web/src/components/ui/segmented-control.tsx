@@ -49,8 +49,8 @@ export function SegmentedControl<T extends string | number>({
               'inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-2.5 font-medium transition-all cursor-pointer',
               size === 'sm' ? 'text-xs' : 'text-sm',
               active
-                ? 'bg-background text-foreground shadow-sm dark:bg-input/30 dark:border-input'
-                : 'text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground',
+                ? 'bg-card text-foreground shadow-sm dark:bg-input/30 dark:border-input'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {Icon && <Icon className="w-3.5 h-3.5" aria-hidden />}

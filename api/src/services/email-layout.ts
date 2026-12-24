@@ -1,4 +1,4 @@
-// the one email layout: harbor and limestone colors (index.css tokens converted to hex, since
+// the one email layout: harbor colors (index.css tokens converted to hex, since
 // email clients don't support oklch), the harbor mark as a hosted png (Gmail strips inline svg and
 // blocks data uris), and tables with inline styles for Outlook. light is inline so every client
 // gets it; dark comes from a style block for clients that honor prefers-color-scheme (Apple Mail,
@@ -8,19 +8,19 @@
 export const SITE_URL = 'https://baileysanalytics.com';
 
 export const EMAIL_COLORS = {
-	background: '#f6f3ec',
-	card: '#fbf9f5',
+	background: '#f4f6f8',
+	card: '#ffffff',
 	text: '#18232f',
 	primary: '#1d3b5c',
-	primaryText: '#fbf9f5',
+	primaryText: '#fbfcfd',
 	muted: '#596570',
-	border: '#e3ddd1',
+	border: '#dce0e4',
 } as const;
 
 export const EMAIL_COLORS_DARK = {
 	background: '#0f1a26',
 	card: '#172433',
-	text: '#f3f0ea',
+	text: '#eef0f3',
 	primary: '#c9d8e8',
 	primaryText: '#0f1a26',
 	muted: '#93a0ae',

@@ -26,13 +26,13 @@ import {
 const LOGO_FILLS = [
   { hex: '#1d3b5c', label: 'Harbor', token: '--logo-fg' },
   { hex: '#86a5c3', label: 'Water', token: '--logo-water' },
-  { hex: '#f4f1ea', label: 'Limestone', token: '--background' },
+  { hex: '#f4f6f8', label: 'Daylight', token: '--background' },
   { hex: '#0f1a26', label: 'Night', token: '.dark --background' },
 ]
 
 // the light logo preview keeps its palette even when the app is in dark mode
 const LIGHT_PREVIEW = {
-  background: 'oklch(0.983 0.006 85)',
+  background: 'oklch(1 0 0)',
   color: 'oklch(0.252 0.028 251)',
   '--logo-fg': 'oklch(0.346 0.068 252)',
   '--logo-water': 'oklch(0.709 0.056 248)',

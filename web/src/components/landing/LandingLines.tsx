@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 type Point = [number, number]
 type Box = { x: number; y: number; w: number; h: number }
 
-const COLORS = ['var(--metric-revenue)', 'var(--metric-occupancy)', 'var(--metric-bookings)']
+const COLORS = ['var(--metric-revenue)', 'var(--metric-occupancy)', 'var(--metric-profit)']
 const SPACING = 14
 const STEP = 6
 // text farther than this from the curve can't touch the lines, so it gets no hole in the mask
