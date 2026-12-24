@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
@@ -14,6 +14,41 @@ const commitSha = (() => {
   }
 })()
 
+// recharts and everything only it uses must share one chunk. left out, a dependency can land in a
+// page's chunk, and the two chunks then import each other and crash when that page loads first
+const CHART_PACKAGES = [
+  'recharts',
+  'd3-[^\\\\/]+',
+  'victory-vendor',
+  'internmap',
+  'es-toolkit',
+  '@reduxjs[\\\\/]toolkit',
+  'redux',
+  'redux-thunk',
+  'react-redux',
+  'reselect',
+  'immer',
+  'react-is',
+  'eventemitter3',
+  'decimal\\.js-light',
+  'tiny-invariant',
+]
+
+const rejectChunkCycles = (): Plugin => ({
+  name: 'reject-chunk-cycles',
+  generateBundle(_, bundle) {
+    const done = new Set<string>()
+    const visit = (file: string, path: string[]) => {
+      if (path.includes(file)) this.error(`chunks import each other: ${[...path.slice(path.indexOf(file)), file].join(' -> ')}`)
+      const chunk = bundle[file]
+      if (done.has(file) || chunk?.type !== 'chunk') return
+      for (const next of chunk.imports) visit(next, [...path, file])
+      done.add(file)
+    }
+    for (const file of Object.keys(bundle)) visit(file, [])
+  },
+})
+
 export default defineConfig({
   define: {
     __COMMIT_SHA__: JSON.stringify(commitSha),
@@ -24,6 +59,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    rejectChunkCycles(),
     // ANALYZE=1 pnpm build writes the report outside dist so it is never deployed
     process.env.ANALYZE ? visualizer({ filename: 'bundle-stats.html', gzipSize: true, brotliSize: true }) : null,
   ],
@@ -41,7 +77,7 @@ export default defineConfig({
           includeDependenciesRecursively: false,
           groups: [
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/, priority: 30 },
-            { name: 'charts', test: /[\\/]node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor)[\\/]/, priority: 20 },
+            { name: 'charts', test: new RegExp(`[\\\\/]node_modules[\\\\/](${CHART_PACKAGES.join('|')})[\\\\/]`), priority: 20 },
             { name: 'icons', test: /[\\/]node_modules[\\/]lucide-react[\\/]/, priority: 10 },
           ],
         },
