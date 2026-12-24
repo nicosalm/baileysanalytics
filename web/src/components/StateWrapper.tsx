@@ -44,7 +44,7 @@ export const StateWrapper: React.FC<StateWrapperProps> = ({
 }) => {
   const heightValue = typeof minHeight === 'number' ? `${minHeight}px` : minHeight
 
-  const containerClasses = cn(centered && 'flex flex-col items-center justify-center', className)
+  const containerClasses = cn(centered && 'flex flex-col items-center justify-center px-6 text-center', className)
 
   if (loading) {
     if (loadingStyle === 'spinner') {

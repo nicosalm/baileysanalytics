@@ -73,7 +73,7 @@ const ConnectStep = () => {
   return (
     <div className={cardClass}>
       <OwnerRezLogo className="-ml-1" imgClassName="h-7 brightness-0 dark:invert group-hover:opacity-75" />
-      <h2 className="mt-5 text-xl font-semibold text-foreground">Connect OwnerRez</h2>
+      <h1 className="mt-5 text-xl font-semibold text-foreground">Connect OwnerRez</h1>
       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
         Baileys counts your active properties to price your plan, then imports four years of bookings and guests once you subscribe. You
         sign in on OwnerRez, so Baileys never sees your password.
@@ -163,7 +163,7 @@ export const OnboardingGate = ({ children }: { children: React.ReactNode }) => {
     return (
       <OnboardingShell step="plan">
         <div className={cardClass}>
-          <h2 className="text-xl font-semibold text-foreground">Payment received</h2>
+          <h1 className="text-xl font-semibold text-foreground">Payment received</h1>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
             Stripe is still confirming it. This usually takes a few seconds.
           </p>
@@ -186,7 +186,7 @@ export const OnboardingGate = ({ children }: { children: React.ReactNode }) => {
     return (
       <OnboardingShell step={null}>
         <div className={cardClass}>
-          <h2 className="text-xl font-semibold text-foreground">We couldn't load your account</h2>
+          <h1 className="text-xl font-semibold text-foreground">We couldn't load your account</h1>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">This is usually a brief connection problem.</p>
           <Button onClick={retry} loading={retryingProfile} loadingText="Retrying..." className="mt-6 w-full">
             Try again
@@ -207,6 +207,7 @@ export const OnboardingGate = ({ children }: { children: React.ReactNode }) => {
   if (step === 'plan') {
     return (
       <OnboardingShell step="plan">
+        <h1 className="sr-only">Choose billing</h1>
         <PlanStep />
       </OnboardingShell>
     )

@@ -61,7 +61,7 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
           </div>
 
           {/* Guest & Property Info */}
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="bg-muted/40 p-4 rounded-lg cursor-pointer hover:bg-muted" onClick={handleGuestClick}>
               <div className="flex items-center text-sm text-muted-foreground mb-2">
                 <User className="w-4 h-4 mr-1" />

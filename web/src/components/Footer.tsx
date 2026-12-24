@@ -112,7 +112,7 @@ export const Footer = () => {
           </p>
           <div className="flex items-center gap-4">
             {__COMMIT_SHA__ && (
-              <span className="font-mono opacity-60" title="Deployed version">
+              <span className="font-mono" title="Deployed version">
                 {__COMMIT_SHA__.slice(0, 7)}
               </span>
             )}

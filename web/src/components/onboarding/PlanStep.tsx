@@ -158,6 +158,9 @@ export const PlanStep = ({ className }: { className?: string }) => {
       <Button onClick={handleSubscribe} loading={submitting} loadingText="Opening checkout..." className="mt-6 w-full">
         Continue to payment
       </Button>
+      <p className="mt-3 text-center text-xs text-muted-foreground">
+        Cancel anytime and keep access until your billing period ends. Payments are non-refundable.
+      </p>
 
       <ul className="mt-6 space-y-2 border-t border-border pt-6">
         {TIERS[0].features.map((feature) => (

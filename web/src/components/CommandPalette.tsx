@@ -328,12 +328,14 @@ export const CommandPalette = () => {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Search"
         className="flex h-9 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground transition-colors cursor-pointer hover:bg-muted hover:text-foreground lg:w-44 lg:border lg:border-border lg:px-3"
       >
         <Search className="size-4 shrink-0" aria-hidden />
-        <span className="hidden lg:inline">Search</span>
-        <kbd className="ml-auto hidden rounded border border-border px-1.5 font-sans text-[11px] text-muted-foreground lg:inline">
+        <span className="sr-only lg:not-sr-only">Search</span>
+        <kbd
+          aria-hidden
+          className="ml-auto hidden rounded border border-border px-1.5 font-sans text-[11px] text-muted-foreground lg:inline"
+        >
           {isMac ? '⌘K' : 'Ctrl K'}
         </kbd>
       </button>

@@ -659,7 +659,7 @@ export const OverviewDashboard = () => {
                 {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : metrics.revenue.operatingExpenses > 0 ? (
-              `Profit: ${formatCompactCurrency(metrics.revenue.operatingProfit)} · Host fees + Expenses: ${formatCompactCurrency(metrics.revenue.platformFees + metrics.revenue.operatingExpenses)}`
+              `Host fees and expenses: ${formatCompactCurrency(metrics.revenue.platformFees + metrics.revenue.operatingExpenses)}`
             ) : (
               `After host fees: ${formatCompactCurrency(metrics.revenue.net)}`
             )
@@ -687,7 +687,7 @@ export const OverviewDashboard = () => {
                 {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : (
-              `${actualUpcoming} coming up · ${Number(metrics.bookings.avgNights || 0).toFixed(1)} nights average`
+              `${actualUpcoming} coming up`
             )
           }
           trend={
@@ -715,7 +715,7 @@ export const OverviewDashboard = () => {
                 {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : (
-              `${metrics.properties.total} properties · ${formatPercentage(Number(metrics.occupancy.avgPropertyOccupancy || 0), 1)} average${metrics.occupancy.blockedNights ? ` · ${metrics.occupancy.blockedNights} owner-blocked` : ''}`
+              `${metrics.properties.total} properties${metrics.occupancy.blockedNights ? ` · ${metrics.occupancy.blockedNights} owner-blocked` : ''}`
             )
           }
           trend={
@@ -741,7 +741,7 @@ export const OverviewDashboard = () => {
                 {comparisonDateRange && <span className="block text-xs text-muted-foreground/70 mt-0.5">{comparisonDateRange}</span>}
               </>
             ) : (
-              `${metrics.guests.newThisMonth} ${metrics.guests.newThisMonth === 1 ? 'first-time guest' : 'first-time guests'} · ${formatPercentage(Number(metrics.guests.repeatRate || 0) * 100, 1)} returning`
+              `${metrics.guests.newThisMonth} ${metrics.guests.newThisMonth === 1 ? 'first-time guest' : 'first-time guests'}`
             )
           }
           trend={
@@ -820,7 +820,7 @@ export const OverviewDashboard = () => {
 
       <PacingSummary tagIds={tagIds} propertyIds={propertyIds} onOpen={() => handleMetricCardClick('occupancy')} />
 
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <ChartWrapper
           title="Revenue Composition by Property"
           height={340}
@@ -871,7 +871,7 @@ export const OverviewDashboard = () => {
           </div>
         </ChartWrapper>
 
-        <ChartWrapper title="Booking Sources" height={340} noData={charts.bookingsBySource.length === 0} responsive={false}>
+        <ChartWrapper title="Booking Sources" height="auto" noData={charts.bookingsBySource.length === 0} responsive={false}>
           <div style={{ height: 300 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -930,11 +930,11 @@ export const OverviewDashboard = () => {
         </ChartWrapper>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-card p-6 rounded-lg shadow-sm border border-border">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <h3 className="text-lg font-semibold">Goals</h3>
+              <h2 className="text-lg font-semibold">Goals</h2>
             </div>
             {enabledGoals.length > 0 && (
               <Button asChild variant="ghost" size="sm" className="-my-1 text-muted-foreground">
@@ -981,7 +981,7 @@ export const OverviewDashboard = () => {
         <div className="bg-card p-6 rounded-lg shadow-sm border border-border">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <h3 className="text-lg font-semibold">Recent activity</h3>
+              <h2 className="text-lg font-semibold">Recent activity</h2>
             </div>
             <span className="text-xs text-muted-foreground">
               {formatDateDisplay(filters.dateRange.from)} – {formatDateDisplay(filters.dateRange.to)}
@@ -1108,7 +1108,7 @@ const UpcomingSection = ({ upcoming }: { upcoming: UpcomingBooking[] }) => {
     <div className="bg-card p-6 rounded-lg shadow-sm border border-border">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <h3 className="text-lg font-semibold">Arrivals & Departures</h3>
+          <h2 className="text-lg font-semibold">Arrivals & Departures</h2>
           <span className="text-sm text-muted-foreground tabular-nums">{filtered.length}</span>
         </div>
         <SegmentedControl

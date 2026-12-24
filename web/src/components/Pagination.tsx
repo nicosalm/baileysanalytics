@@ -21,7 +21,14 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
         Showing {start}-{end} of {totalItems}
       </span>
       <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onPageChange(currentPage - 1)} disabled={currentPage === 1}>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8"
+          aria-label="Previous page"
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+        >
           <ChevronLeft className="w-4 h-4" />
         </Button>
         {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -41,6 +48,8 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
               variant={currentPage === pageNum ? 'default' : 'ghost'}
               size="sm"
               className="h-8 w-8 p-0"
+              aria-label={`Page ${pageNum}`}
+              aria-current={currentPage === pageNum ? 'page' : undefined}
               onClick={() => onPageChange(pageNum)}
             >
               {pageNum}
@@ -51,6 +60,7 @@ export function Pagination({ currentPage, totalPages, totalItems, pageSize, onPa
           variant="ghost"
           size="icon"
           className="h-8 w-8"
+          aria-label="Next page"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
         >

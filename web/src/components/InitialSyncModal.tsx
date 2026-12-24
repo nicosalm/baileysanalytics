@@ -252,7 +252,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
     return (
       <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center">
         <div className="bg-card rounded-xl shadow-xl p-8 max-w-md w-full mx-4">
-          <h2 className="text-xl font-semibold text-danger-fg mb-4">Sync Error</h2>
+          <h2 className="text-xl font-semibold text-danger-fg mb-4">The import stopped</h2>
           <p className="text-muted-foreground mb-6">{error}</p>
           <div className="flex gap-3">
             <Button
@@ -262,10 +262,10 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               }}
               className="flex-1"
             >
-              Try Again
+              Try again
             </Button>
             <Button variant="outline" onClick={() => navigate('/settings')} className="flex-1">
-              Go to Settings
+              Go to settings
             </Button>
           </div>
         </div>
@@ -274,7 +274,12 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
   }
 
   return (
-    <div className="fixed inset-0 bg-background z-50 flex items-center justify-center">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="initial-sync-title"
+      className="fixed inset-0 bg-background z-50 flex items-center justify-center"
+    >
       <div className="bg-card rounded-xl shadow-xl p-8 max-w-lg w-full mx-4">
         <div className="text-center">
           <div className="flex flex-col items-center mb-6">
@@ -282,8 +287,8 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
             {progress.step === 'complete' ? <CheckCircle className="w-6 h-6 text-success" /> : <LoadingState size="sm" />}
           </div>
 
-          <h2 className="text-2xl font-bold text-foreground mb-2">
-            {progress.step === 'complete' ? 'Welcome to Baileys!' : 'Setting Up Your Dashboard'}
+          <h2 id="initial-sync-title" className="text-2xl font-bold text-foreground mb-2">
+            {progress.step === 'complete' ? 'Your dashboard is ready' : 'Setting up your dashboard'}
           </h2>
 
           <p className="text-muted-foreground mb-6">
@@ -309,7 +314,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.propertiesLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Home className="w-5 h-5 text-info" />
+                    <Home className="w-5 h-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.propertiesLoaded}</div>
                   <div className="text-xs text-muted-foreground">Properties</div>
@@ -319,7 +324,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.bookingsLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Calendar className="w-5 h-5 text-success" />
+                    <Calendar className="w-5 h-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.bookingsLoaded}</div>
                   <div className="text-xs text-muted-foreground">Bookings</div>
@@ -329,7 +334,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.blocksLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Calendar className="w-5 h-5 text-purple-fg" />
+                    <Calendar className="w-5 h-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.blocksLoaded}</div>
                   <div className="text-xs text-muted-foreground">Blocks</div>
@@ -339,7 +344,7 @@ export const InitialSyncModal = ({ onComplete }: InitialSyncModalProps = {}) => 
               {progress.guestsLoaded !== undefined && (
                 <div className="text-center">
                   <div className="flex justify-center mb-2">
-                    <Users className="w-5 h-5 text-orange-fg" />
+                    <Users className="w-5 h-5 text-muted-foreground" aria-hidden />
                   </div>
                   <div className="text-2xl font-bold text-foreground">{progress.guestsLoaded}</div>
                   <div className="text-xs text-muted-foreground">Guests</div>

@@ -74,7 +74,7 @@ export const CancelledGuestsTab = () => {
       <div className="p-4 border-b border-border">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold">Cancellations ({data.bookings?.length || 0})</h3>
+            <h2 className="text-lg font-semibold">Cancellations ({data.bookings?.length || 0})</h2>
           </div>
           <span className="text-xs text-muted-foreground">All-time · sorted by cancellation date</span>
         </div>

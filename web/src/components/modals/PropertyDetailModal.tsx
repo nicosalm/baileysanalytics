@@ -190,7 +190,7 @@ export const PropertyDetailModal = ({ propertyId, propertyName, from, to }: Prop
             )}
 
             {/* Key Metrics */}
-            <div className="grid md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <MetricCard
                 label="Total Revenue"
                 value={data.metrics.totalRevenue}

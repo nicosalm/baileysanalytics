@@ -473,7 +473,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
 
       {/* Guest Spend Breakdown + Charge Composition */}
       {data?.chargeComposition && data.chargeComposition.details.length > 0 && (
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div>
             <GuestSpendChart
               grossRevenue={revenue.gross}
@@ -485,7 +485,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
           <div className="lg:col-span-2 bg-card rounded-lg shadow-sm border p-6">
             <div className="flex items-start justify-between mb-4">
               <div>
-                <h4 className="font-semibold text-foreground mb-1">Booking Charge Composition</h4>
+                <h2 className="text-lg font-semibold text-foreground mb-1">Booking Charge Composition</h2>
                 <p className="text-sm text-muted-foreground">Itemized charges from booking data, excluding base rent</p>
               </div>
               <Button variant="ghost" size="sm" onClick={handleDownloadCharges} className="text-muted-foreground hover:text-foreground">
@@ -546,7 +546,7 @@ export const PLView: React.FC<PLViewProps> = ({ data, loading, onPeriodClick, co
                 </button>
               )}
             </div>
-            <p className="text-xs text-muted-foreground/60 mt-4 pt-3 border-t border-border/40">
+            <p className="text-xs text-muted-foreground mt-4 pt-3 border-t border-border/40">
               Data sourced from OwnerRez. Counts may differ between tax types if a charge is missing in the source system.
             </p>
           </div>

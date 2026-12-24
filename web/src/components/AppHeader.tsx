@@ -33,7 +33,7 @@ export const AppHeader = ({ children, nav, menu, title, subtitle }: AppHeaderPro
   return (
     <header className="bg-background/80 backdrop-blur-sm border-b border-border sticky top-0 z-50">
       <div className="max-w-7xl mx-auto flex h-14 items-center justify-between gap-3 px-4 md:h-16 md:px-6">
-        <Link to={home} className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-3">
+        <Link to={home} className="flex min-w-0 items-center gap-2.5 sm:gap-3 md:shrink-0">
           <Logo />
           {/* with inline nav the wordmark only fits from lg up */}
           <div className={cn('min-w-0', nav && 'md:hidden lg:block')}>

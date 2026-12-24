@@ -67,7 +67,7 @@ const AccountAvatar = ({ photoUrl, email, initials }: { photoUrl?: string; email
           onError={() => setFailed((prev) => [...prev, src])}
         />
       ) : (
-        initials
+        <span aria-hidden>{initials}</span>
       )}
     </span>
   )
@@ -103,13 +103,13 @@ export const AccountMenu = () => {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Account menu"
+          aria-label={isDemo ? 'Demo menu' : 'Account menu'}
           className="group flex h-9 items-center gap-1.5 rounded-md pr-2 text-muted-foreground transition-colors cursor-pointer outline-none hover:bg-muted hover:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {isDemo ? (
             <span className="inline-flex h-9 items-center gap-1.5 pl-3 text-sm font-medium">
-              <Eye className="size-4" />
-              Demo
+              <Eye className="size-4" aria-hidden />
+              <span className="hidden sm:inline">Demo</span>
             </span>
           ) : (
             <AccountAvatar

@@ -222,7 +222,7 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
       </div>
 
       {/* Tax Remittance and Property Details Side by Side */}
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Tax Remittance Widget */}
         <TaxRemittanceWidget taxData={data?.tax} periodStart={filters.dateRange.from} periodEnd={filters.dateRange.to} />
 
@@ -231,10 +231,10 @@ export const TaxCenter: React.FC<TaxCenterProps> = ({
           <div className="p-4 border-b">
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="font-semibold text-foreground flex items-center">
+                <h2 className="font-semibold text-foreground flex items-center">
                   <Building className="w-4 h-4 mr-2" />
                   Tax by Property
-                </h3>
+                </h2>
                 <p className="text-sm text-muted-foreground mt-1">
                   {taxData.propertyCount} {taxData.propertyCount === 1 ? 'property' : 'properties'} with tax data
                 </p>

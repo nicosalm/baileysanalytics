@@ -47,10 +47,10 @@ export const TaxRemittanceWidget = ({ taxData, periodStart, periodEnd }: TaxRemi
       <div className="p-4 border-b">
         <div className="flex justify-between items-start">
           <div>
-            <h3 className="font-semibold text-foreground flex items-center">
+            <h2 className="font-semibold text-foreground flex items-center">
               <FileText className="w-4 h-4 mr-2" />
               Tax Remittance Summary
-            </h3>
+            </h2>
             <p className="text-sm text-muted-foreground mt-1">
               {format(parseDate(periodStart), 'MMM d')} - {format(parseDate(periodEnd), 'MMM d, yyyy')}
             </p>

@@ -54,7 +54,7 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
       <div className={baseCard}>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
-            <h3 className="text-lg font-semibold">{title}</h3>
+            <h2 className="text-lg font-semibold">{title}</h2>
           </div>
         </div>
         <div className="flex items-center justify-center" style={{ height: heightValue }}>
@@ -69,7 +69,7 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
       <div className={baseCard}>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
-            <h3 className="text-lg font-semibold">{title}</h3>
+            <h2 className="text-lg font-semibold">{title}</h2>
           </div>
         </div>
         <div className="flex flex-col items-center justify-center text-danger-fg" style={{ height: heightValue }}>
@@ -86,7 +86,7 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
       <div className={baseCard}>
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
-            <h3 className="text-lg font-semibold">{title}</h3>
+            <h2 className="text-lg font-semibold">{title}</h2>
           </div>
           {actions}
         </div>
@@ -104,7 +104,7 @@ export const ChartWrapper: React.FC<ChartWrapperProps> = ({
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center">
           <div>
-            <h3 className="text-lg font-semibold">{title}</h3>
+            <h2 className="text-lg font-semibold">{title}</h2>
             {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
           </div>
         </div>

@@ -18,7 +18,6 @@ import { useDashboard } from '@/contexts/dashboard'
 import { useTheme } from '@/contexts/theme'
 import { getPlatformColor, getTagColor, resolveToken } from '@/lib/theme'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { GuestListItem, GuestSourceData, GuestTagDistribution } from '@/types/api'
 import type { TooltipContentProps } from 'recharts'
 import { PieChart, Pie, Cell, Label, Tooltip, ResponsiveContainer } from 'recharts'
@@ -30,6 +29,12 @@ const CancelledGuestsTab = lazy(() => import('./CancelledGuestsTab').then((m) =>
 const InquiriesTab = lazy(() => import('./InquiriesTab').then((m) => ({ default: m.InquiriesTab })))
 
 type GuestSubTab = 'active' | 'cancelled' | 'inquiries'
+
+const GUEST_VIEWS = [
+  { value: 'active', label: 'Guests' },
+  { value: 'cancelled', label: 'Cancelled' },
+  { value: 'inquiries', label: 'Inquiries' },
+] as const
 
 interface TagChartItem {
   id: string
@@ -410,15 +415,7 @@ export const GuestsDashboard = () => {
     return { maxCount, totalTags }
   }, [tagChartData, tagDistribution])
 
-  const headerCard = (
-    <Tabs value={subTab} onValueChange={(v) => setSubTab(v as GuestSubTab)}>
-      <TabsList className="w-full sm:w-fit">
-        <TabsTrigger value="active">Guests</TabsTrigger>
-        <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
-        <TabsTrigger value="inquiries">Inquiries</TabsTrigger>
-      </TabsList>
-    </Tabs>
-  )
+  const headerCard = <SegmentedControl value={subTab} onChange={setSubTab} options={GUEST_VIEWS} label="Guest view" size="default" />
 
   if (subTab === 'cancelled') {
     return (
@@ -591,8 +588,8 @@ export const GuestsDashboard = () => {
         />
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <ChartWrapper title="Guest Sources" height={320} noData={sourceChartData.length === 0} responsive={false}>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ChartWrapper title="Guest Sources" height="auto" noData={sourceChartData.length === 0} responsive={false}>
           <div style={{ height: 280 }}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -698,7 +695,7 @@ export const GuestsDashboard = () => {
       <div className="bg-card rounded-lg shadow-sm border border-border">
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold">Guest list</h3>
+            <h2 className="text-lg font-semibold">Guest list</h2>
             <span className="text-sm text-muted-foreground tabular-nums">{sortedGuests.length}</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">

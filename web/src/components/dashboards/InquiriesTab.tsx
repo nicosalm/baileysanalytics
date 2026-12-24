@@ -70,7 +70,7 @@ export const InquiriesTab = () => {
       <div className="bg-card rounded-lg shadow-sm border border-border">
         <div className="p-4 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h3 className="text-lg font-semibold">Inquiries ({inquiries.length})</h3>
+            <h2 className="text-lg font-semibold">Inquiries ({inquiries.length})</h2>
           </div>
           <span className="text-xs text-muted-foreground">
             Received {formatDateDisplay(filters.dateRange.from)} – {formatDateDisplay(filters.dateRange.to)}

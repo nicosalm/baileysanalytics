@@ -390,9 +390,9 @@ export const OccupancyDashboard = () => {
 
       <section className="bg-card rounded-lg shadow-sm border border-border overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <h3 className="text-lg font-semibold flex items-center">
+          <h2 className="text-lg font-semibold flex items-center">
             {calendarView === 'calendar' ? 'Occupancy Calendar' : 'Booking Timeline'}
-          </h3>
+          </h2>
           <SegmentedControl
             label="Booking view"
             value={calendarView}
@@ -419,7 +419,7 @@ export const OccupancyDashboard = () => {
 
       <WhatIfCalculator byProperty={currentData.byProperty} dateRange={filters.dateRange} />
 
-      <div className="grid lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <ChartWrapper
             title={getChartTitle()}
@@ -512,7 +512,7 @@ export const OccupancyDashboard = () => {
         </div>
 
         <div className="bg-card p-6 rounded-lg shadow-sm border border-border flex flex-col min-h-0">
-          <h3 className="text-lg font-semibold flex items-center gap-2 mb-4">Property Occupancy</h3>
+          <h2 className="text-lg font-semibold flex items-center gap-2 mb-4">Property Occupancy</h2>
           {sortedProperties.length > 0 ? (
             <ul className="-mx-2 flex-1 overflow-y-auto lg:max-h-[372px]">
               {sortedProperties.map((property: OccupancyByProperty) => {

@@ -152,7 +152,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex items-start gap-4">
               <AlertTriangle className="mt-1 size-5 shrink-0 text-warning" aria-hidden />
               <div className="flex-1">
-                <h3 className="text-lg font-semibold text-foreground mb-1">Unable to load this section</h3>
+                <h2 className="text-lg font-semibold text-foreground mb-1">Unable to load this section</h2>
                 <p className="text-sm text-muted-foreground mb-3">
                   There was a problem loading this part of the page. You can try refreshing or continue using other sections.
                 </p>

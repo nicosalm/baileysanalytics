@@ -292,7 +292,7 @@ export const PropertiesDashboard = () => {
       </div>
 
       <section className="space-y-3">
-        <h3 className="text-lg font-semibold text-foreground">Property performance</h3>
+        <h2 className="text-lg font-semibold text-foreground">Property performance</h2>
         <PropertyTable
           properties={validProperties}
           previousProperties={previousProperties}
@@ -302,7 +302,7 @@ export const PropertiesDashboard = () => {
       </section>
 
       {/* Analysis Charts */}
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Net Profitability */}
         <ChartWrapper
           className="h-full"

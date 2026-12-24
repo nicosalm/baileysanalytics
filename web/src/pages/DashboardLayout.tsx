@@ -251,6 +251,7 @@ export const DashboardLayout = () => {
         <FilterBar />
 
         <main className="max-w-7xl mx-auto px-4 md:px-6 py-4 md:py-6 flex-1 w-full">
+          <h1 className="sr-only">{tabLabel}</h1>
           <DashboardContent />
         </main>
 

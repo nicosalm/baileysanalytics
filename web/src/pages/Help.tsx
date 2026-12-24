@@ -202,7 +202,7 @@ export const Help = () => {
               </summary>
               <div className="space-y-2 pb-4 text-sm leading-relaxed">
                 <p className="text-muted-foreground text-sm mb-2">
-                  Open <SLink tab="billing">Settings → Billing</SLink>, click "Manage Subscription," and cancel from the Stripe customer
+                  Open <SLink tab="billing">Settings → Billing</SLink>, click "Manage in Stripe," and cancel from the Stripe customer
                   portal.
                 </p>
                 <p className="text-muted-foreground text-sm">Access continues until the end of your current billing period.</p>

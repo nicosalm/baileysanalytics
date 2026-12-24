@@ -160,19 +160,25 @@ function buildSankeyData(data: RevenueFlowData): {
   return { sankeyData: { nodes, links }, nodeColors, linkMeta }
 }
 
+const LABEL_GAP = 8
+const CHART_MARGIN = { top: 24, right: 140, bottom: 10, left: 120 }
+
+// sources are labeled to the left, gross revenue above its bar, and outflows to the right
+const getLabelPosition = (depth: number | undefined, x: number, y: number, width: number, height: number) => {
+  if (depth === 0) return { x: x - LABEL_GAP, y: y + height / 2, textAnchor: 'end' as const }
+  if (depth === 1) return { x: x + width / 2, y: y - LABEL_GAP, textAnchor: 'middle' as const }
+  return { x: x + width + LABEL_GAP, y: y + height / 2, textAnchor: 'start' as const }
+}
+
 const SankeyNodeRenderer = memo<NodeProps & { nodeColors: string[] }>(({ x, y, width, height, index, payload, nodeColors }) => {
   const color = nodeColors[index] || resolveToken('--chart-comparison')
   const name = payload?.name || ''
-  const isLeftColumn = x < 100
-  const isRightColumn = !isLeftColumn && index !== undefined && payload?.depth === 2
 
   return (
     <g>
       <rect x={x} y={y} width={width} height={height} fill={color} rx={3} ry={3} opacity={0.9} />
       <text
-        x={isRightColumn ? x + width + 8 : isLeftColumn ? x - 8 : x + width / 2}
-        y={y + height / 2}
-        textAnchor={isRightColumn ? 'start' : isLeftColumn ? 'end' : 'middle'}
+        {...getLabelPosition(payload?.depth, x, y, width, height)}
         dominantBaseline="central"
         className="fill-foreground"
         fontSize={12}
@@ -274,7 +280,7 @@ export const RevenueFlowSankey: React.FC<RevenueFlowSankeyProps> = ({ data }) =>
         nodePadding={16}
         linkCurvature={0.5}
         iterations={64}
-        margin={{ top: 10, right: 140, bottom: 10, left: 120 }}
+        margin={CHART_MARGIN}
         node={renderNode}
         link={renderLink}
         onMouseEnter={handleMouseEnter as never}

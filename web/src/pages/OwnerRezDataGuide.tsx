@@ -3,7 +3,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { Link } from 'react-router-dom'
 
 const SLink = ({ tab, children }: { tab: string; children: React.ReactNode }) => (
-  <Link to={`/settings?tab=${tab}`} className="text-primary hover:text-primary/80">
+  <Link to={`/settings?tab=${tab}`} className="text-primary underline underline-offset-4 hover:text-primary/80">
     {children}
   </Link>
 )
@@ -235,11 +235,11 @@ export const OwnerRezDataGuide = () => {
             </p>
             <p className="text-muted-foreground text-sm">
               Email{' '}
-              <a href="mailto:support@baileysanalytics.com" className="text-primary hover:text-primary/80">
+              <a href="mailto:support@baileysanalytics.com" className="text-primary underline underline-offset-4 hover:text-primary/80">
                 support@baileysanalytics.com
               </a>{' '}
               or visit the{' '}
-              <Link to="/help" className="text-primary hover:text-primary/80">
+              <Link to="/help" className="text-primary underline underline-offset-4 hover:text-primary/80">
                 Help Center
               </Link>
               .
