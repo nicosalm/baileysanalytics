@@ -13,7 +13,7 @@ type CurveMode = 'nights' | 'revenue' | 'adr'
 const MODES: { key: CurveMode; label: string }[] = [
   { key: 'nights', label: 'Nights' },
   { key: 'revenue', label: 'Revenue' },
-  { key: 'adr', label: 'ADR' },
+  { key: 'adr', label: 'Avg rate' },
 ]
 
 interface CurveRow {
@@ -27,25 +27,19 @@ const formatValue = (value: number | null | undefined, mode: CurveMode) => {
   return mode === 'nights' ? `${value} nights` : formatCurrency(value)
 }
 
-// days relative to the first night of the month; each tick keeps its raw offset so x positions never collide
-const formatDaysOut = (daysOut: number) => {
-  if (daysOut === 0) return 'Month start'
-  const abs = Math.abs(daysOut)
-  const sign = daysOut < 0 ? '−' : '+'
-  if (abs < 30) return `${sign}${abs}d`
-  if (abs < 365) return `${sign}${Math.round(abs / 7)}w`
-  return `${sign}${(abs / 365).toFixed(1)}y`
-}
+// the curve is measured in days before the month starts; as dates it reads like any other chart
+const toDate = (daysOut: number, todayDaysOut: number) => new Date(Date.now() + (daysOut - todayDaysOut) * MS_PER_DAY)
+const formatTick = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
 function CurveTooltip({
   active,
   payload,
   mode,
-  monthStart,
-}: Partial<TooltipContentProps<number, string>> & { mode: CurveMode; monthStart: Date }) {
+  todayDaysOut,
+}: Partial<TooltipContentProps<number, string>> & { mode: CurveMode; todayDaysOut: number }) {
   if (!active || !payload?.length) return null
   const row = payload[0].payload as CurveRow
-  const date = new Date(monthStart.getTime() + row.daysOut * MS_PER_DAY)
+  const date = toDate(row.daysOut, todayDaysOut)
   const diff = row.current != null && row.prior != null ? row.current - row.prior : null
 
   return (
@@ -89,24 +83,30 @@ export function PaceCurveChart({
 }) {
   const [mode, setMode] = useState<CurveMode>('nights')
 
-  const monthStart = useMemo(() => {
-    const [y, m] = month.month.split('-').map(Number)
-    return new Date(y, m - 1, 1)
-  }, [month.month])
+  const rows = useMemo<CurveRow[]>(() => {
+    const pick = (nights: number, revenue: number) => {
+      if (mode === 'nights') return nights
+      if (mode === 'revenue') return revenue
+      return nights > 0 ? revenue / nights : null
+    }
+    // this year's line stops today, because later bookings haven't happened yet
+    const today: CurveRow = {
+      daysOut: todayDaysOut,
+      current: pick(month.current.bookedNights, month.current.revenue),
+      prior: pick(month.priorAtThisPoint.bookedNights, month.priorAtThisPoint.revenue),
+    }
+    const sampled = curve
+      .filter((pt) => pt.daysOut !== todayDaysOut)
+      .map((pt) => ({
+        daysOut: pt.daysOut,
+        current: pt.daysOut < todayDaysOut ? pick(pt.currentNights, pt.currentRevenue) : null,
+        prior: pick(pt.priorNights, pt.priorRevenue),
+      }))
+    return [...sampled, today].sort((a, b) => a.daysOut - b.daysOut)
+  }, [curve, mode, month, todayDaysOut])
 
-  const rows = useMemo<CurveRow[]>(
-    () =>
-      curve.map((pt) => {
-        if (mode === 'nights') return { daysOut: pt.daysOut, current: pt.currentNights, prior: pt.priorNights }
-        if (mode === 'revenue') return { daysOut: pt.daysOut, current: pt.currentRevenue, prior: pt.priorRevenue }
-        return {
-          daysOut: pt.daysOut,
-          current: pt.currentNights > 0 ? pt.currentRevenue / pt.currentNights : null,
-          prior: pt.priorNights > 0 ? pt.priorRevenue / pt.priorNights : null,
-        }
-      }),
-    [curve, mode],
-  )
+  // keeps the "Today" label clear of whichever edge it is near
+  const isTodayInFirstHalf = todayDaysOut < (rows[0].daysOut + rows[rows.length - 1].daysOut) / 2
 
   // last year's value on the same day as today, taken from the summary so it matches the table exactly
   const priorToday =
@@ -117,8 +117,9 @@ export function PaceCurveChart({
         : month.priorAtThisPoint.adr
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between gap-3 mb-3">
+    <div className="flex h-80 flex-col">
+      <h3 className="mb-3 text-sm font-semibold">How bookings built up</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="w-4 h-0.5 rounded-full" style={{ backgroundColor: METRIC_COLORS.occupancy }} />
@@ -145,7 +146,8 @@ export function PaceCurveChart({
               type="number"
               dataKey="daysOut"
               domain={['dataMin', 'dataMax']}
-              tickFormatter={formatDaysOut}
+              tickFormatter={(daysOut: number) => formatTick(toDate(daysOut, todayDaysOut))}
+              minTickGap={24}
               tick={{ fill: CHART_INFRA.axis, fontSize: 11 }}
               axisLine={false}
               tickLine={false}
@@ -157,12 +159,17 @@ export function PaceCurveChart({
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip content={<CurveTooltip mode={mode} monthStart={monthStart} />} isAnimationActive={false} />
+            <Tooltip content={<CurveTooltip mode={mode} todayDaysOut={todayDaysOut} />} isAnimationActive={false} />
             <ReferenceLine
               x={todayDaysOut}
               stroke={CHART_INFRA.reference}
               strokeDasharray="3 3"
-              label={{ value: 'Today', position: 'insideTopRight', fill: CHART_INFRA.axis, fontSize: 11 }}
+              label={{
+                value: 'Today',
+                position: isTodayInFirstHalf ? 'insideTopLeft' : 'insideTopRight',
+                fill: CHART_INFRA.axis,
+                fontSize: 11,
+              }}
             />
             {priorToday > 0 && (
               <ReferenceDot

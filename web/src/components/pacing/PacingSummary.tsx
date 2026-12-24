@@ -1,8 +1,8 @@
 import { ChevronRight } from 'lucide-react'
-import { formatCurrency, formatPercentage } from '@baileys/utils'
+import { formatPercentage } from '@baileys/utils'
 import { usePacing } from '@/hooks/use-api'
-import { PaceDelta, pctChange } from './PaceDelta'
-import { hasPriorYear, sumBuckets } from './summary'
+import { PaceSentence } from './PaceSentence'
+import { hasPriorYear, splitQuietMonths } from './summary'
 
 const BAR_HEIGHT = 32
 
@@ -11,17 +11,12 @@ export function PacingSummary({ tagIds, propertyIds, onOpen }: { tagIds?: string
   const months = data?.months ?? []
   if (!months.length || !hasPriorYear(months)) return null
 
-  const now = sumBuckets(months, 'current')
-  const then = sumBuckets(months, 'priorAtThisPoint')
-
   // nothing booked this year or last year at this point, so there is nothing to compare or open
-  if (now.occupancy === 0 && then.occupancy === 0) {
+  if (splitQuietMonths(months).active.length === 0) {
     return (
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 bg-card px-5 py-4 rounded-lg border border-border shadow-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 bg-card px-5 py-4 rounded-lg border border-border shadow-sm">
         <span className="text-sm font-semibold">Booking pace</span>
-        <span className="hidden sm:inline text-xs text-muted-foreground">{data?.window.label} vs. last year</span>
-        <span className="mr-auto" />
-        <span className="text-sm text-muted-foreground">No bookings yet</span>
+        <span className="text-sm text-muted-foreground">Nothing booked for {data?.window.label} yet</span>
       </div>
     )
   }
@@ -32,23 +27,9 @@ export function PacingSummary({ tagIds, propertyIds, onOpen }: { tagIds?: string
       onClick={onOpen}
       className="group w-full flex flex-wrap items-center gap-x-8 gap-y-4 bg-card px-5 py-4 rounded-lg border border-border shadow-sm text-left transition-[background-color,box-shadow] duration-200 hover:shadow-md hover:bg-muted/30 cursor-pointer"
     >
-      <span className="flex flex-col gap-2 mr-auto">
-        <span className="flex items-baseline gap-2">
-          <span className="text-sm font-semibold">Booking pace</span>
-          <span className="text-xs text-muted-foreground">{data?.window.label} vs. last year</span>
-        </span>
-        <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <span className="flex items-baseline gap-1.5">
-            <span className="text-xs text-muted-foreground">Occupancy</span>
-            <span className="text-sm font-semibold tabular-nums">{formatPercentage(now.occupancy, 1)}</span>
-            <PaceDelta value={now.occupancy - then.occupancy} />
-          </span>
-          <span className="flex items-baseline gap-1.5">
-            <span className="text-xs text-muted-foreground">Revenue</span>
-            <span className="text-sm font-semibold tabular-nums">{formatCurrency(now.revenue)}</span>
-            <PaceDelta value={pctChange(now.revenue, then.revenue)} unit="%" />
-          </span>
-        </span>
+      <span className="mr-auto">
+        <span className="block text-sm font-medium text-muted-foreground">Booking pace</span>
+        <PaceSentence months={months} windowLabel={data?.window.label ?? ''} />
       </span>
 
       <span className="flex items-end gap-2" aria-hidden>
