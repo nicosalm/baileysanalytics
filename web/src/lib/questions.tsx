@@ -345,12 +345,13 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
         question: 'How is my data protected?',
         answer: (
           <>
-            <ul>
-              <li>OwnerRez connection uses OAuth. Your OwnerRez password is never stored.</li>
-              <li>All data is transferred over HTTPS.</li>
-              <li>Data is hosted on Supabase (SOC 2 compliant).</li>
-              <li>Row-level security isolates your data from other accounts.</li>
-            </ul>
+            <p>
+              You connect through OwnerRez, so we never see your password. Your data is encrypted and stored in the United States. The{' '}
+              <Link to="/privacy" className={TEXT_LINK}>
+                Privacy policy
+              </Link>{' '}
+              has the details.
+            </p>
           </>
         ),
       },
@@ -360,20 +361,8 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
         answer: (
           <>
             <p>
-              Open <SettingsLink tab="account">Account</SettingsLink> and click "Delete Account." This permanently removes all data, cancels
-              your subscription, and revokes OwnerRez access.
-            </p>
-          </>
-        ),
-      },
-      {
-        id: 'where-is-my-data-stored',
-        question: 'Where is my data stored?',
-        answer: (
-          <>
-            <p>
-              PostgreSQL on Supabase, hosted in the United States. See the
-              <Link to="/privacy">Privacy Policy</Link> for details.
+              Open <SettingsLink tab="account">Account</SettingsLink> and click “Delete account”. This ends your access, cancels your
+              subscription, disconnects OwnerRez, and deletes your data. It cannot be undone.
             </p>
           </>
         ),

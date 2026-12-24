@@ -1,223 +1,118 @@
+import { SUPPORT_EMAIL } from '@/lib/site'
 import { DocsLayout, type DocsSection } from '@/components/DocsLayout'
 
 const SECTIONS: readonly DocsSection[] = [
   {
-    id: 'introduction',
-    title: 'Introduction',
+    id: 'what-we-collect',
+    title: 'What we collect',
+    content: (
+      <>
+        <p>Baileys Analytics LLC ("we", "us") runs this service and collects:</p>
+        <ul>
+          <li>
+            <strong>Your account.</strong> Email address and company name. If you sign in with Google or Microsoft, also the name and
+            profile photo they send us, which we use only for your account.
+          </li>
+          <li>
+            <strong>Your OwnerRez data.</strong> Properties, bookings, charges, quotes, inquiries, blocked dates, and guest records,
+            including names and contact details.
+          </li>
+          <li>
+            <strong>What you enter.</strong> Expenses, goals, and settings.
+          </li>
+          <li>
+            <strong>Payments.</strong> Your subscription and payment history. Stripe handles your card, and we never see the full number.
+          </li>
+          <li>
+            <strong>Use of the site.</strong> IP address, browser, device, pages visited, and errors. Your browser also stores your sign-in
+            and display settings.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: 'how-we-use-it',
+    title: 'How we use it',
     content: (
       <>
         <p>
-          This Privacy Policy describes how Baileys Analytics collects, uses, shares, and protects your information when you use the
-          Service.
+          We use this information to run, secure, support, and improve the service, to bill you, to email you about your account, and to
+          meet legal duties. Our staff may open your account to help you or to fix a problem. We may publish totals across all customers
+          that do not identify you, your properties, or your guests.
+        </p>
+        <p>
+          We do not sell personal information or use it for advertising. We do not track you across other websites or allow others to do so
+          through ours, so our site does not respond to Do Not Track signals.
         </p>
       </>
     ),
   },
   {
-    id: 'information-we-collect',
-    title: '1. Information we collect',
+    id: 'who-we-share-it-with',
+    title: 'Who we share it with',
     content: (
-      <>
-        <h3>Account Information</h3>
-        <p>When you create an account, we collect:</p>
-        <ul>
-          <li>Email address</li>
-          <li>Payment information (processed through Stripe; card numbers are never stored by Baileys Analytics)</li>
-        </ul>
-
-        <h3>OwnerRez Data</h3>
-        <p>When you connect your OwnerRez account, we access and store:</p>
-        <ul>
-          <li>Property details (names, addresses, configurations)</li>
-          <li>Booking information (dates, amounts, platforms)</li>
-          <li>Guest information (names, and if available: email addresses, phone numbers)</li>
-          <li>Financial data (revenue, fees)</li>
-        </ul>
-
-        <h3>Usage Data</h3>
-        <p>We automatically collect:</p>
-        <ul>
-          <li>Log data (IP address, browser type, pages visited)</li>
-          <li>Device information (operating system, device type)</li>
-          <li>Authentication cookies and preference cookies</li>
-          <li>Aggregated feature usage patterns</li>
-        </ul>
-      </>
+      <ul>
+        <li>
+          Companies that run parts of the service for us: hosting, database, payments, email, site monitoring, and profile pictures. Our
+          database is in the United States.
+        </li>
+        <li>Authorities, when the law requires it or to protect someone's rights or safety.</li>
+        <li>A buyer, if the business is sold.</li>
+      </ul>
     ),
   },
   {
-    id: 'how-we-use-your-information',
-    title: '2. How we use your information',
+    id: 'guests',
+    title: "Your guests' information",
     content: (
-      <>
-        <p>Your information is used to:</p>
-        <ul>
-          <li>Provide and maintain the analytics service</li>
-          <li>Generate reports, dashboards, and insights</li>
-          <li>Send service-related communications</li>
-          <li>Process payments and manage subscriptions</li>
-          <li>Improve the Service and develop new features</li>
-          <li>Provide customer support</li>
-          <li>Detect and prevent fraud or abuse</li>
-        </ul>
-      </>
+      <p>
+        We handle guest information on your behalf, to provide the service to you. If you are a guest, contact the host you booked with
+        about your information.
+      </p>
     ),
   },
   {
-    id: 'data-storage-and-security',
-    title: '3. Data storage and security',
+    id: 'how-long-we-keep-it',
+    title: 'How long we keep it',
     content: (
-      <>
-        <p>Data is stored on Supabase infrastructure in the United States. Security measures include:</p>
-        <ul>
-          <li>Encryption in transit (HTTPS) and at rest</li>
-          <li>Row-level security isolating each account's data</li>
-          <li>OAuth for OwnerRez connections (your OwnerRez password is never stored)</li>
-          <li>Regular automated backups</li>
-        </ul>
-        <p>
-          No method of transmission over the Internet is completely secure. Baileys Analytics takes reasonable measures to protect your data
-          but cannot guarantee absolute security.
-        </p>
-      </>
+      <p>
+        We keep your data while you have an account, even if you disconnect OwnerRez. When you delete your account, we delete your data
+        within 30 days, and backup copies expire after that. We keep payment records and a short record of the closed account, including
+        your email address and company name, for legal and accounting purposes.
+      </p>
     ),
   },
   {
-    id: 'information-sharing',
-    title: '4. Information sharing',
+    id: 'your-choices',
+    title: 'Your choices',
     content: (
-      <>
-        <p>Baileys Analytics does not sell, trade, or rent your personal information. Information may be shared only in these cases:</p>
-        <ul>
-          <li>With service providers that help operate the Service (Stripe for payments, Supabase for hosting)</li>
-          <li>When required by law, subpoena, or legal process</li>
-          <li>To protect the rights, property, or safety of Baileys Analytics, its users, or the public</li>
-          <li>In connection with a merger, acquisition, or sale of assets</li>
-        </ul>
-        <p>Your OwnerRez data and analytics are never shared with other users or third parties.</p>
-      </>
+      <p>
+        You can export reports, correct your details, and delete your account in the service. Correct booking and guest data in OwnerRez.
+        You can also email us to ask for a copy of your personal information, or to have it corrected or deleted.
+      </p>
     ),
   },
   {
-    id: 'your-rights',
-    title: '5. Your rights',
+    id: 'security',
+    title: 'Security',
     content: (
-      <>
-        <h3>Access and Export</h3>
-        <p>You can access your data at any time in the dashboard and export it as CSV.</p>
-
-        <h3>Correction</h3>
-        <p>Account information can be updated in Settings. Property and booking data syncs from OwnerRez and should be corrected there.</p>
-
-        <h3>Deletion</h3>
-        <p>
-          You can delete your account and all associated data from Settings → Account. Data is removed within 30 days unless retention is
-          required by law.
-        </p>
-
-        <h3>Communications</h3>
-        <p>
-          Promotional emails can be opted out of via the unsubscribe link. Service-related communications (billing, security) cannot be
-          opted out of while an account is active.
-        </p>
-      </>
+      <p>
+        We encrypt data in transit and at rest, and keep each customer's data separate. We never see your OwnerRez password. No system is
+        completely secure.
+      </p>
     ),
   },
   {
-    id: 'cookies',
-    title: '6. Cookies',
+    id: 'changes',
+    title: 'Changes and contact',
     content: (
-      <>
-        <p>Cookies are used to:</p>
-        <ul>
-          <li>Maintain authentication sessions</li>
-          <li>Store user preferences</li>
-          <li>Collect usage analytics</li>
-        </ul>
-        <p>Cookies can be controlled through browser settings. Disabling them may limit functionality.</p>
-      </>
-    ),
-  },
-  {
-    id: 'third-party-services',
-    title: '7. Third-Party services',
-    content: (
-      <>
-        <p>The Service integrates with:</p>
-        <ul>
-          <li>OwnerRez for property and booking data (under your authorization)</li>
-          <li>Stripe for payment processing</li>
-          <li>Supabase for database hosting and authentication</li>
-        </ul>
-        <p>Each provider operates under its own privacy policy.</p>
-      </>
-    ),
-  },
-  {
-    id: 'data-retention',
-    title: '8. Data retention',
-    content: (
-      <>
-        <p>Data is retained for the duration of an active account. After account deletion:</p>
-        <ul>
-          <li>Account data is deleted within 30 days</li>
-          <li>Backups may persist for up to 90 days</li>
-          <li>Aggregated, anonymized data may be retained indefinitely</li>
-          <li>Data required by law may be retained as legally required</li>
-        </ul>
-      </>
-    ),
-  },
-  {
-    id: 'california-privacy-rights',
-    title: '9. California privacy rights',
-    content: (
-      <>
-        <p>California residents have additional rights under the CCPA:</p>
-        <ul>
-          <li>Right to know what personal information is collected</li>
-          <li>Right to request deletion of personal information</li>
-          <li>Right to opt out of sale of personal information (Baileys Analytics does not sell personal information)</li>
-          <li>Right to non-discrimination for exercising these rights</li>
-        </ul>
-      </>
-    ),
-  },
-  {
-    id: 'childrens-privacy',
-    title: "10. Children's privacy",
-    content: (
-      <>
-        <p>
-          The Service is not intended for users under 13. Baileys Analytics does not knowingly collect information from children under 13.
-          If such information is discovered, it will be deleted promptly.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: 'changes-to-this-policy',
-    title: '11. Changes to this policy',
-    content: (
-      <>
-        <p>
-          This Privacy Policy may be updated from time to time. Material changes will be communicated via email or through the Service.
-          Continued use after changes constitutes acceptance.
-        </p>
-      </>
-    ),
-  },
-  {
-    id: 'contact',
-    title: '12. Contact',
-    content: (
-      <>
-        <p>
-          For questions about this Privacy Policy, email <a href="mailto:support@baileysanalytics.com">support@baileysanalytics.com</a>.
-        </p>
-      </>
+      <p>
+        We will email you before a significant change to this policy takes effect. Questions or requests? Email{' '}
+        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+      </p>
     ),
   },
 ]
 
-export const Privacy = () => <DocsLayout title="Privacy policy" summary="Effective January 1, 2025" sections={SECTIONS} />
+export const Privacy = () => <DocsLayout title="Privacy policy" summary="Effective January 1, 2027" sections={SECTIONS} />

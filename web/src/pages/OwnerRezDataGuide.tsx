@@ -167,19 +167,15 @@ const SECTIONS: readonly DocsSection[] = [
     ),
   },
   {
-    id: 'security-and-privacy',
-    title: 'Security and privacy',
+    id: 'privacy-and-contact',
+    title: 'Privacy and contact',
     content: (
       <>
-        <ul>
-          <li>Connection uses OAuth. Your OwnerRez password is never stored.</li>
-          <li>All data transfers are encrypted over HTTPS.</li>
-          <li>Row-level security isolates your data from other accounts.</li>
-          <li>We verify that every update really comes from OwnerRez.</li>
-          <li>
-            You can disconnect at any time from <SettingsLink tab="integrations">Integrations</SettingsLink>.
-          </li>
-        </ul>
+        <p>
+          We never see your OwnerRez password, and you can disconnect at any time from{' '}
+          <SettingsLink tab="integrations">Integrations</SettingsLink>. The <Link to="/privacy">Privacy policy</Link> explains how we handle
+          your data.
+        </p>
         <p>Something missing, wrong, or unclear? Tell us. Feature requests and feedback shape what we build next.</p>
         <p>
           Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or visit the <Link to="/help">Help center</Link>.

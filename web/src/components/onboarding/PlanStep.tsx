@@ -154,7 +154,8 @@ export const PlanStep = ({ className }: { className?: string }) => {
         Continue to payment
       </Button>
       <p className="mt-3 text-center text-xs text-muted-foreground">
-        Cancel anytime and keep access until your billing period ends. Payments are non-refundable.
+        Renews automatically every {yearly ? 'year' : 'month'} until you cancel. Cancel anytime and keep access until your billing period
+        ends. Payments are non-refundable.
       </p>
 
       <ul className="mt-6 space-y-2 border-t border-border pt-6">
