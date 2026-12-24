@@ -3,6 +3,9 @@ main = "src/index.ts"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 
+# ADMIN_EMAILS is set in the Cloudflare dashboard; without this a deploy would delete it
+keep_vars = true
+
 [observability]
 enabled = true
 
@@ -28,7 +31,6 @@ crons = ["0 * * * *"]
 
 [vars]
 FRONTEND_URL = "http://localhost:5173"
-ADMIN_EMAILS = "admin4@example.com,admin3@example.com,admin1@example.com,admin2@example.com"
 
 [env.production]
 name = "baileysanalytics-api-production"
@@ -46,4 +48,3 @@ id = "7d9626e159cb4c97b4c9912ddf0523fe"
 
 [env.production.vars]
 FRONTEND_URL = "https://baileysanalytics.com"
-ADMIN_EMAILS = "admin3@example.com,admin1@example.com,admin2@example.com"
