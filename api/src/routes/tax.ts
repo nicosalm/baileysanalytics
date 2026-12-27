@@ -4,6 +4,7 @@ import { authMiddleware } from '../middleware/auth';
 import { createSupabaseClient } from '../services/supabase';
 import { normalizePlatform } from '../utils/platform';
 import { csvEscape } from '../utils/csv';
+import { getBookingIdsForTags } from '../utils/tag-filter';
 import type { AppEnv } from '../types';
 
 const tax = new Hono<AppEnv>();
@@ -15,13 +16,15 @@ tax.get('/export', async (c) => {
 	const tenantId = c.get('tenantId');
 	const from = c.req.query('from');
 	const to = c.req.query('to');
+	const tagIds = c.req.query('tags')?.split(',').filter(Boolean) ?? [];
+	const propertyIds = c.req.query('properties')?.split(',').filter(Boolean) ?? [];
 
 	if (!from || !to) {
 		return c.json({ error: 'Date range (from, to) required' }, 400);
 	}
 
 	// Get all bookings with tax charges in date range
-	const { data: bookings } = await supabase
+	let query = supabase
 		.from('bookings')
 		.select(`
 			id,
@@ -38,6 +41,9 @@ tax.get('/export', async (c) => {
 		.lte('arrival', to)
 		.neq('status', 'canceled')
 		.order('arrival');
+	if (propertyIds.length > 0) query = query.in('property_id', propertyIds);
+	if (tagIds.length > 0) query = query.in('id', (await getBookingIdsForTags(supabase, tenantId, tagIds)) ?? []);
+	const { data: bookings } = await query;
 
 	if (!bookings) {
 		return c.json({ error: 'No bookings found' }, 404);

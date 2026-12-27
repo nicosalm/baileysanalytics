@@ -11,7 +11,8 @@ import { ChartWrapper } from '@/components/ChartWrapper'
 import { Button } from '@/components/ui/button'
 import { useDashboard } from '@/contexts/dashboard'
 import { useToast } from '@/contexts/toast'
-import { useGoalProgress } from '@/hooks/use-api'
+import { useGoalProgress, viewParams } from '@/hooks/use-api'
+import { usePropertyIds, useTagIds } from '@/hooks/use-dashboard-utils'
 import { authenticatedFetch } from '@/lib/api'
 import { CARD_SPLIT } from '@/lib/layout'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
@@ -112,6 +113,8 @@ export const PLView = ({ data, onPeriodClick }: { data: PLData; onPeriodClick: (
     comparison,
   } = useDashboard()
   const { addToast } = useToast()
+  const tagIds = useTagIds()
+  const propertyIds = usePropertyIds()
   const { data: goalProgress } = useGoalProgress()
 
   const { metrics, platforms, monthlyTrend, chargeComposition, previousPeriod: previous } = data
@@ -127,7 +130,10 @@ export const PLView = ({ data, onPeriodClick }: { data: PLData; onPeriodClick: (
 
   const downloadCharges = async () => {
     try {
-      const response = await authenticatedFetch(`/financial/charges-export?from=${dateRange.from}&to=${dateRange.to}`, { method: 'GET' })
+      const response = await authenticatedFetch(
+        `/financial/charges-export?${viewParams(dateRange.from, dateRange.to, tagIds, propertyIds)}`,
+        { method: 'GET' },
+      )
       if (!response.ok) throw new Error('Export failed')
       downloadCsv(`charge-composition-${dateRange.from}-to-${dateRange.to}.csv`, await response.text())
       addToast('success', 'Charges exported')

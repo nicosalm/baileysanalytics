@@ -6,6 +6,8 @@ import { DataTable } from '@/components/tables/DataTable'
 import { Button } from '@/components/ui/button'
 import { useDashboard } from '@/contexts/dashboard'
 import { useToast } from '@/contexts/toast'
+import { viewParams } from '@/hooks/use-api'
+import { usePropertyIds, useTagIds } from '@/hooks/use-dashboard-utils'
 import { authenticatedFetch } from '@/lib/api'
 import { CARD, CARD_HEADER } from '@/lib/layout'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
@@ -49,12 +51,16 @@ export const TaxCenter = ({ data, onPropertyClick, onPeriodClick }: TaxCenterPro
     comparison,
   } = useDashboard()
   const { addToast } = useToast()
+  const tagIds = useTagIds()
+  const propertyIds = usePropertyIds()
   const { summary, byMonth, byProperty } = data
   const previous = data.previousPeriod?.summary
 
   const downloadReport = async () => {
     try {
-      const response = await authenticatedFetch(`/tax/export?from=${dateRange.from}&to=${dateRange.to}`, { method: 'GET' })
+      const response = await authenticatedFetch(`/tax/export?${viewParams(dateRange.from, dateRange.to, tagIds, propertyIds)}`, {
+        method: 'GET',
+      })
       if (!response.ok) throw new Error('Export failed')
       downloadCsv(`tax-report-${dateRange.from}-to-${dateRange.to}.csv`, await response.text())
       addToast('success', 'Taxes exported')

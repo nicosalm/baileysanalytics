@@ -353,7 +353,7 @@ export function useBookingDetail(bookingId?: string) {
   })
 }
 
-const viewParams = (from?: string, to?: string, tagIds: string[] = [], propertyIds: string[] = []) => {
+export const viewParams = (from?: string, to?: string, tagIds: string[] = [], propertyIds: string[] = []) => {
   const params = new URLSearchParams()
   if (from) params.append('from', from)
   if (to) params.append('to', to)

@@ -85,11 +85,13 @@ export async function getOverviewData(
 			: null,
 	]);
 
+	const taggedBookingIds = tagIds.length > 0 ? ((await getBookingIdsForTags(supabase, tenantId, tagIds)) ?? []) : null;
+
 	const [currentMetrics, charts, recentActivity, upcoming] = await Promise.all([
 		getCurrentPeriodMetrics(supabase, tenantId, from, to, currentBookings, sharedProperties, tagIds, currentBlocks),
 		getChartsData(currentBookings, sharedProperties, allProperties, from, to, currentBlocks),
-		getRecentActivity(supabase, tenantId, from, to),
-		getUpcomingBookings(supabase, tenantId),
+		getRecentActivity(supabase, tenantId, from, to, filterPropertyIds, taggedBookingIds),
+		getUpcomingBookings(supabase, tenantId, filterPropertyIds, taggedBookingIds),
 	]);
 
 	let previousMetrics = null;
@@ -479,42 +481,47 @@ function buildOccupancyChartData(
 	}
 }
 
-async function getRecentActivity(supabase: SupabaseClient, tenantId: string, from: string, to: string) {
-	const [{ data: recentBookings }, { data: recentInquiries }] = await Promise.all([
-		supabase
-			.from('bookings')
-			.select(`
+export async function getRecentActivity(
+	supabase: SupabaseClient,
+	tenantId: string,
+	from: string,
+	to: string,
+	propertyIds: string[] = [],
+	taggedBookingIds: string[] | null = null,
+) {
+	// inquiries store the ownerrez id of their property, not ours
+	let propertiesQuery = supabase.from('properties').select('name, ownerrez_id').eq('tenant_id', tenantId);
+	if (propertyIds.length > 0) propertiesQuery = propertiesQuery.in('id', propertyIds);
+	const { data: properties } = await propertiesQuery;
+	const propertyByOrId = new Map((properties ?? []).filter((p) => p.ownerrez_id).map((p) => [String(p.ownerrez_id), p.name as string]));
+
+	let bookingsQuery = supabase
+		.from('bookings')
+		.select(`
 				id, guest_name, ownerrez_guest_id, ownerrez_booking_id,
 				total_amount, arrival, departure, platform, status,
 				booked_utc, canceled_utc, created_at,
 				properties!inner(name)
 			`)
-			.eq('tenant_id', tenantId)
-			.gte('booked_utc', `${from}T00:00:00Z`)
-			.lte('booked_utc', `${to}T23:59:59Z`)
-			.order('booked_utc', { ascending: false, nullsFirst: false })
-			.limit(20),
-		supabase
-			.from('inquiries')
-			.select('id, ownerrez_inquiry_id, guest_name, guest_email, property_id, arrival, departure, data, created_at')
-			.eq('tenant_id', tenantId)
-			.gte('created_at', `${from}T00:00:00Z`)
-			.lte('created_at', `${to}T23:59:59Z`)
-			.order('created_at', { ascending: false })
-			.limit(10),
-	]);
+		.eq('tenant_id', tenantId)
+		.gte('booked_utc', `${from}T00:00:00Z`)
+		.lte('booked_utc', `${to}T23:59:59Z`)
+		.order('booked_utc', { ascending: false, nullsFirst: false })
+		.limit(20);
+	if (propertyIds.length > 0) bookingsQuery = bookingsQuery.in('property_id', propertyIds);
+	if (taggedBookingIds) bookingsQuery = bookingsQuery.in('id', taggedBookingIds);
 
-	// build property lookup for inquiries (they store ownerrez numeric id, not uuid)
-	const inquiryPropertyIds = (recentInquiries || []).map((i) => i.property_id).filter(Boolean);
-	const propertyByOrId = new Map<string, string>();
-	if (inquiryPropertyIds.length > 0) {
-		const { data: props } = await supabase.from('properties').select('name, ownerrez_id').eq('tenant_id', tenantId);
-		if (props) {
-			for (const p of props) {
-				if (p.ownerrez_id) propertyByOrId.set(String(p.ownerrez_id), p.name);
-			}
-		}
-	}
+	let inquiriesQuery = supabase
+		.from('inquiries')
+		.select('id, ownerrez_inquiry_id, guest_name, guest_email, property_id, arrival, departure, data, created_at')
+		.eq('tenant_id', tenantId)
+		.gte('created_at', `${from}T00:00:00Z`)
+		.lte('created_at', `${to}T23:59:59Z`)
+		.order('created_at', { ascending: false })
+		.limit(10);
+	if (propertyIds.length > 0) inquiriesQuery = inquiriesQuery.in('property_id', [...propertyByOrId.keys()]);
+
+	const [{ data: recentBookings }, { data: recentInquiries }] = await Promise.all([bookingsQuery, inquiriesQuery]);
 
 	const bookingItems = (recentBookings || []).map((b) => ({
 		id: b.id,
@@ -567,14 +574,19 @@ async function getRecentActivity(supabase: SupabaseClient, tenantId: string, fro
 	return all;
 }
 
-async function getUpcomingBookings(supabase: SupabaseClient, tenantId: string) {
+export async function getUpcomingBookings(
+	supabase: SupabaseClient,
+	tenantId: string,
+	propertyIds: string[] = [],
+	taggedBookingIds: string[] | null = null,
+) {
 	const today = new Date().toISOString().split('T')[0];
 	const thirtyDaysOut = new Date(Date.now() + 30 * MS_PER_DAY).toISOString().split('T')[0];
 	const sevenDaysOut = new Date(Date.now() + 7 * MS_PER_DAY).toISOString().split('T')[0];
 
 	// the third OR clause covers in-house guests whose departure is past the
 	// 30-day window, so a 60-day stay doesn't disappear from the widget mid-stay.
-	const { data: bookings } = await supabase
+	let query = supabase
 		.from('bookings')
 		.select(`
 			id,
@@ -593,6 +605,9 @@ async function getUpcomingBookings(supabase: SupabaseClient, tenantId: string) {
 		)
 		.order('arrival', { ascending: true })
 		.limit(500);
+	if (propertyIds.length > 0) query = query.in('property_id', propertyIds);
+	if (taggedBookingIds) query = query.in('id', taggedBookingIds);
+	const { data: bookings } = await query;
 
 	if (!bookings || bookings.length === 0) return [];
 
