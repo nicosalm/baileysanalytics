@@ -1,6 +1,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fetchAllRows } from '../utils/fetch-all';
 import { buildYearMonthFilter } from '../utils/date-filters';
+import { effectiveDaysInMonth } from '../utils/prorate';
+
+export interface ExpenseRow {
+	property_id: string;
+	category: string;
+	amount: number;
+	month: string; // YYYY-MM
+}
+
+const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+// expenses are entered for whole months. a range that covers part of a month is charged for those days
+export const shareOfMonth = (year: number, month: number, from: string, to: string): number =>
+	effectiveDaysInMonth(year, month - 1, from, to) / daysInMonth(year, month);
+
+const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
 
 export async function getExpensesWithTemplateFallback(
 	supabase: SupabaseClient,
@@ -9,7 +25,7 @@ export async function getExpensesWithTemplateFallback(
 	to: string,
 	propertyIds: string[],
 	propertyFilter?: string,
-): Promise<{ property_id: string; category: string; amount: number }[]> {
+): Promise<ExpenseRow[]> {
 	if (propertyIds.length === 0) return [];
 
 	// parse the YYYY-MM-DD string directly; new Date(from).getFullYear/Month
@@ -49,17 +65,20 @@ export async function getExpensesWithTemplateFallback(
 	});
 
 	// generate fallback entries for months without explicit entries
-	const fallback: { property_id: string; category: string; amount: number }[] = [];
+	const fallback: ExpenseRow[] = [];
 	for (let year = fromYear; year <= toYear; year++) {
 		const monthStart = year === fromYear ? fromMonth : 1;
 		const monthEnd = year === toYear ? toMonth : 12;
 		for (let month = monthStart; month <= monthEnd; month++) {
+			const share = shareOfMonth(year, month, from, to);
 			for (const propertyId of filteredIds) {
 				const key = `${propertyId}_${year}_${month}`;
 				if (!explicitKeys.has(key)) {
 					const propTemplates = templatesByProperty.get(propertyId);
 					if (propTemplates) {
-						fallback.push(...propTemplates.map((t) => ({ ...t, property_id: propertyId })));
+						fallback.push(
+							...propTemplates.map((t) => ({ ...t, amount: t.amount * share, property_id: propertyId, month: monthKey(year, month) })),
+						);
 					}
 				}
 			}
@@ -67,7 +86,12 @@ export async function getExpensesWithTemplateFallback(
 	}
 
 	return [
-		...expenses.map((e: any) => ({ property_id: e.property_id, category: e.category, amount: parseFloat(e.amount) || 0 })),
+		...expenses.map((e: any) => ({
+			property_id: e.property_id,
+			category: e.category,
+			amount: (parseFloat(e.amount) || 0) * shareOfMonth(e.year, e.month, from, to),
+			month: monthKey(e.year, e.month),
+		})),
 		...fallback,
 	];
 }

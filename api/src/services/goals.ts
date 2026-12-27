@@ -60,7 +60,7 @@ async function getGoalMetrics(supabase: SupabaseClient, tenantId: string, from: 
 			.select('*')
 			.eq('tenant_id', tenantId)
 			.lte('arrival', to)
-			.gte('departure', from)
+			.gt('departure', from)
 			.neq('status', 'canceled')
 			.order('id'),
 	);

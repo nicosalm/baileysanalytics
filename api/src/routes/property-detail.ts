@@ -61,7 +61,7 @@ propertyDetail.get('/:propertyId/detail', async (c) => {
 					.eq('tenant_id', tenantId)
 					.eq('property_id', propertyId)
 					.lte('arrival', to)
-					.gte('departure', from)
+					.gt('departure', from)
 					.neq('status', 'canceled')
 					// desc so `.slice(0, 10)` downstream actually returns the 10 most recent
 					// bookings, matching the "Recent Bookings" label in the detail modal

@@ -3,7 +3,14 @@ import { getExpensesWithTemplateFallback } from './expense-utils';
 import { normalizePlatform } from '../utils/platform';
 import { fetchAllRows, fetchChunked } from '../utils/fetch-all';
 import { getBookingIdsForTags } from '../utils/tag-filter';
-import { prorateBooking, bucketBooking, enumerateBuckets, arrivalInPeriodMap, sumChargesForArrivalsInPeriod } from '../utils/prorate';
+import {
+	prorateBooking,
+	bucketBooking,
+	enumerateBuckets,
+	arrivalInPeriodMap,
+	sumChargesForArrivalsInPeriod,
+	type Granularity,
+} from '../utils/prorate';
 import {
 	fetchBlocks,
 	collectBlockedNights,
@@ -36,7 +43,7 @@ async function fetchBookings(
 			)
 			.eq('tenant_id', tenantId)
 			.lte('arrival', to)
-			.gte('departure', from)
+			.gt('departure', from)
 			.neq('status', 'canceled')
 			.order('id');
 		if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -55,7 +62,7 @@ export async function getOverviewData(
 	comparisonTo?: string,
 	filterPropertyIds: string[] = [],
 ) {
-	let propertiesQuery = supabase.from('properties').select('id, name, internal_code').eq('tenant_id', tenantId).eq('active', true);
+	let propertiesQuery = supabase.from('properties').select('id, name, internal_code, active').eq('tenant_id', tenantId);
 
 	if (filterPropertyIds.length > 0) {
 		propertiesQuery = propertiesQuery.in('id', filterPropertyIds);
@@ -63,7 +70,9 @@ export async function getOverviewData(
 
 	const { data: properties } = await propertiesQuery;
 
-	const sharedProperties = properties || [];
+	// figures count active properties. the revenue chart also names inactive ones, whose past stays are in the total
+	const allProperties = properties || [];
+	const sharedProperties = allProperties.filter((p) => p.active);
 
 	const sharedPropertyIds = sharedProperties.map((p) => p.id);
 
@@ -78,7 +87,7 @@ export async function getOverviewData(
 
 	const [currentMetrics, charts, recentActivity, upcoming] = await Promise.all([
 		getCurrentPeriodMetrics(supabase, tenantId, from, to, currentBookings, sharedProperties, tagIds, currentBlocks),
-		getChartsData(currentBookings, sharedProperties, from, to, currentBlocks),
+		getChartsData(currentBookings, sharedProperties, allProperties, from, to, currentBlocks),
 		getRecentActivity(supabase, tenantId, from, to),
 		getUpcomingBookings(supabase, tenantId),
 	]);
@@ -144,7 +153,7 @@ async function getCurrentPeriodMetrics(
 			.eq('tenant_id', tenantId)
 			.in('property_id', propertyIds)
 			.lte('arrival', to)
-			.gte('departure', from)
+			.gt('departure', from)
 			.eq('status', 'canceled');
 
 		if (canceledTagBookingIds) {
@@ -268,12 +277,11 @@ async function getCurrentPeriodMetrics(
 	};
 }
 
-function getChartsData(bookings: any[], properties: any[], from: string, to: string, blocks: TranslatedBlock[] = []) {
+function getChartsData(bookings: any[], properties: any[], allProperties: any[], from: string, to: string, blocks: TranslatedBlock[] = []) {
 	const daysDiff = Math.ceil((new Date(to).getTime() - new Date(from).getTime()) / (1000 * 60 * 60 * 24));
-	const revenueUseDaily = daysDiff <= 30;
-	const revenueUseWeekly = daysDiff > 30 && daysDiff <= 180;
+	const revenueGranularity: Granularity = daysDiff <= 30 ? 'day' : daysDiff <= 180 ? 'week' : 'month';
 
-	const revenueData = buildRevenueChartData(bookings, from, to, revenueUseDaily, revenueUseWeekly);
+	const { revenue, revenueByProperty } = buildRevenueCharts(bookings, allProperties, from, to, revenueGranularity);
 
 	const propertyById = new Map(properties.map((p) => [p.id, p]));
 	const propertyRevenue = new Map();
@@ -313,28 +321,54 @@ function getChartsData(bookings: any[], properties: any[], from: string, to: str
 	const occupancyData = buildOccupancyChartData(bookings, properties, from, to, daysDiff <= 60, blocks);
 
 	return {
-		revenueLastWeek: revenueData,
+		revenueLastWeek: revenue,
+		revenueByProperty,
 		topProperties,
 		bookingsBySource,
 		occupancyTrend: occupancyData,
 	};
 }
 
-function buildRevenueChartData(bookings: any[], from: string, to: string, useDaily: boolean, useWeekly: boolean) {
-	const granularity = useDaily ? 'day' : useWeekly ? 'week' : 'month';
-	const revenueMap = new Map<string, { day: string; date: string; revenue: number }>();
+interface PropertyRevenue {
+	propertyId: string;
+	propertyName: string;
+	// one amount for each row of `revenue`
+	amounts: number[];
+}
 
-	// allocate every booking's revenue across every bucket it overlaps
-	for (const b of bookings) {
-		for (const bkt of bucketBooking(b, from, to, granularity)) {
-			const current = revenueMap.get(bkt.key) || { day: bkt.label, date: bkt.key, revenue: 0 };
-			current.revenue += bkt.revenue;
-			revenueMap.set(bkt.key, current);
+// revenue for each day, week or month, in total and for each property. a stay is spread over its nights,
+// and a date without one is 0, so the chart shows the gap
+export function buildRevenueCharts(
+	bookings: any[],
+	properties: { id: string; name: string }[],
+	from: string,
+	to: string,
+	granularity: Granularity,
+) {
+	const buckets = enumerateBuckets(from, to, granularity);
+	const position = new Map(buckets.map(({ key }, i) => [key, i]));
+	const totals = buckets.map(() => 0);
+	const amountsByProperty = new Map<string, number[]>();
+
+	for (const booking of bookings) {
+		for (const { key, revenue } of bucketBooking(booking, from, to, granularity)) {
+			const i = position.get(key)!;
+			let amounts = amountsByProperty.get(booking.property_id);
+			if (!amounts) {
+				amounts = buckets.map(() => 0);
+				amountsByProperty.set(booking.property_id, amounts);
+			}
+			totals[i] += revenue;
+			amounts[i] += revenue;
 		}
 	}
 
-	// zero-fill empty buckets across the full period so the chart shows gaps correctly
-	return enumerateBuckets(from, to, granularity).map((b) => revenueMap.get(b.key) || { day: b.label, date: b.key, revenue: 0 });
+	const revenueByProperty: PropertyRevenue[] = properties.flatMap(({ id, name }) => {
+		const amounts = amountsByProperty.get(id);
+		return amounts ? [{ propertyId: id, propertyName: name, amounts }] : [];
+	});
+
+	return { revenue: buckets.map(({ key, label }, i) => ({ day: label, date: key, revenue: totals[i] })), revenueByProperty };
 }
 
 function buildOccupancyChartData(

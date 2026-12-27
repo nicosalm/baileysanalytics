@@ -56,7 +56,7 @@ periodDetail.get('/', async (c) => {
 					.eq('tenant_id', tenantId)
 					.in('property_id', propertyIds)
 					.lte('arrival', endDate)
-					.gte('departure', startDate)
+					.gt('departure', startDate)
 					.neq('status', 'canceled')
 					.order('id');
 				if (matchedBookingIds) q = q.in('id', matchedBookingIds);

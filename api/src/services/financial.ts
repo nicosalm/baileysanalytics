@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getExpensesWithTemplateFallback } from './expense-utils';
+import { getExpensesWithTemplateFallback, type ExpenseRow } from './expense-utils';
 import { normalizePlatform, PLATFORM_REMITS_TAX } from '../utils/platform';
 import { fetchAllRows } from '../utils/fetch-all';
 import { getBookingIdsForTags } from '../utils/tag-filter';
@@ -74,6 +74,8 @@ interface MonthlyTrend {
 	avgBookingValue: number;
 	hostFees: number;
 	taxes: number;
+	// month rows only. expenses are entered by month, so a day or a week has none of its own
+	operatingExpenses?: number;
 }
 
 interface WeeklyRevenue {
@@ -249,7 +251,7 @@ export async function getPLData(
 					.select('*, booking_charges(amount, type, description, is_taxable)')
 					.eq('tenant_id', tenantId)
 					.lte('arrival', to)
-					.gte('departure', from)
+					.gt('departure', from)
 					.neq('status', 'canceled')
 					.order('id');
 				if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -522,7 +524,8 @@ export async function getPLData(
 		byChannel: { direct: channelDirect, ota: channelOta },
 	};
 
-	const monthlyData = buildTrendData(bookings, from, to, useDaily, useWeekly);
+	const trend = buildTrendData(bookings, from, to, useDaily, useWeekly);
+	const monthlyData = useDaily || useWeekly ? trend : withMonthlyExpenses(trend, operatingExpensesList);
 	const weeklyData = buildWeeklyData(bookings, from, to);
 
 	return {
@@ -595,7 +598,7 @@ export async function getRevenueData(
 				.select('*, booking_charges(amount, type)')
 				.eq('tenant_id', tenantId)
 				.lte('arrival', to)
-				.gte('departure', from)
+				.gt('departure', from)
 				.neq('status', 'canceled')
 				.order('id');
 			if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -653,7 +656,7 @@ export async function getRevenueData(
 				.select('id, arrival, departure, total_amount, host_service_fee, guest_listing_site_fee, booking_charges(amount, type)')
 				.eq('tenant_id', tenantId)
 				.lte('arrival', lastYearTo)
-				.gte('departure', lastYearFrom)
+				.gt('departure', lastYearFrom)
 				.neq('status', 'canceled')
 				.order('id');
 			if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -731,7 +734,7 @@ export async function getCashflowData(
 					.select('*')
 					.eq('tenant_id', tenantId)
 					.lte('arrival', to)
-					.gte('departure', from)
+					.gt('departure', from)
 					.neq('status', 'canceled')
 					.order('id');
 				if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -828,7 +831,7 @@ export async function getTaxData(
 				.select('*, properties!inner(id, name, internal_code), booking_charges(amount, type, is_taxable)')
 				.eq('tenant_id', tenantId)
 				.lte('arrival', to)
-				.gte('departure', from)
+				.gt('departure', from)
 				.neq('status', 'canceled')
 				.order('id');
 			if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -952,7 +955,7 @@ export async function getFinancialBatchData(
 			.select('*, booking_charges(amount, type, description, is_taxable)')
 			.eq('tenant_id', tenantId)
 			.lte('arrival', to)
-			.gte('departure', from)
+			.gt('departure', from)
 			.neq('status', 'canceled')
 			.order('id');
 		if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -995,7 +998,7 @@ export async function getFinancialBatchData(
 			.select('id, arrival, departure, total_amount, host_service_fee, guest_listing_site_fee, booking_charges(amount, type)')
 			.eq('tenant_id', tenantId)
 			.lte('arrival', lastYearTo)
-			.gte('departure', lastYearFrom)
+			.gt('departure', lastYearFrom)
 			.neq('status', 'canceled')
 			.order('id');
 		if (filterPropertyIds.length > 0) q = q.in('property_id', filterPropertyIds);
@@ -1024,6 +1027,12 @@ export async function getFinancialBatchData(
 
 	return { pl, revenue, cashflow, tax };
 }
+
+export const withMonthlyExpenses = <T extends { month: string }>(rows: T[], expenses: ExpenseRow[]) => {
+	const byMonth = new Map<string, number>();
+	for (const { month, amount } of expenses) byMonth.set(month, (byMonth.get(month) ?? 0) + amount);
+	return rows.map((row) => ({ ...row, operatingExpenses: byMonth.get(row.month) ?? 0 }));
+};
 
 function buildTrendData(bookings: any[], from: string, to: string, useDaily: boolean, useWeekly: boolean): MonthlyTrend[] {
 	const granularity: Granularity = useDaily ? 'day' : useWeekly ? 'week' : 'month';

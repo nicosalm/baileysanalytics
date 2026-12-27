@@ -376,7 +376,7 @@ async function fetchBookings(
 			.eq('tenant_id', tenantId)
 			.in('property_id', propertyIds)
 			.lte('arrival', to)
-			.gte('departure', from)
+			.gt('departure', from)
 			.neq('status', 'canceled')
 			.order('id');
 		if (tagBookingIds) q = q.in('id', tagBookingIds);

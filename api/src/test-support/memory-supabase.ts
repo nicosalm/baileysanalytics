@@ -54,6 +54,10 @@ class Query {
 		this.filters.push((r) => values.includes(r[column]));
 		return this;
 	}
+	gt(column: string, value: any) {
+		this.filters.push((r) => r[column] != null && r[column] > value);
+		return this;
+	}
 	gte(column: string, value: any) {
 		this.filters.push((r) => r[column] != null && r[column] >= value);
 		return this;
@@ -69,6 +73,21 @@ class Query {
 	not(column: string, operator: 'is', value: null) {
 		if (operator !== 'is') throw new Error(`memory-supabase: not(${operator}) is not supported`);
 		this.filters.push((r) => (r[column] ?? null) !== value);
+		return this;
+	}
+
+	// rows come back in insertion order, and every table fits on one page
+	order(_column: string, _options?: object) {
+		return this;
+	}
+	limit(_count: number) {
+		return this;
+	}
+	range(_from: number, _to: number) {
+		return this;
+	}
+	// `or` takes postgrest syntax. tests pass only the rows it would keep
+	or(_filters: string) {
 		return this;
 	}
 
