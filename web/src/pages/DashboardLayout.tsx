@@ -6,10 +6,12 @@ import { useDashboard } from '@/contexts/dashboard'
 import { useNavigate, Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Menu } from 'lucide-react'
 import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { mutate } from 'swr'
 import { Sheet, SheetTrigger, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { loadTab } from '@/pages/dashboard-preload'
 import { preloadDashboardBatch } from '@/hooks/use-api'
 import { useTagIds, usePropertyIds } from '@/hooks/use-dashboard-utils'
+import { useUpdateParams } from '@/hooks/use-update-params'
 
 const OverviewDashboard = lazy(() => loadTab.overview().then((m) => ({ default: m.OverviewDashboard })))
 const FinancialDashboard = lazy(() => loadTab.financial().then((m) => ({ default: m.FinancialDashboard })))
@@ -23,7 +25,7 @@ import type { DashboardTab } from '@/types/dashboard'
 import { api } from '@/lib/api'
 import { Footer } from '@/components/Footer'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import { InitialSyncModal } from '@/components/InitialSyncModal'
+import { FirstImport } from '@/components/onboarding/FirstImport'
 import { Button } from '@/components/ui/button'
 import { AppHeader } from '@/components/AppHeader'
 import { usePageTitle } from '@/hooks/use-page-title'
@@ -142,28 +144,23 @@ export const DashboardLayout = () => {
   const { state } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const [showInitialSync, setShowInitialSync] = useState(false)
+  const [searchParams] = useSearchParams()
+  const updateParams = useUpdateParams()
+  const [importing, setImporting] = useState<'setup' | 'again' | null>(null)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const syncChecked = useRef(false)
+  const syncParam = searchParams.get('sync')
 
+  // the address says when to import: after connecting OwnerRez, or from Settings
   useEffect(() => {
-    const syncParam = searchParams.get('sync')
+    if (!syncParam) return
+    setImporting(syncParam === 'again' ? 'again' : 'setup')
+    updateParams((params) => params.delete('sync'))
+  }, [syncParam, updateParams])
 
-    if (syncParam === 'initial') {
-      setShowInitialSync(true)
-      // clean up the URL
-      setTimeout(() => {
-        const newParams = new URLSearchParams(searchParams)
-        newParams.delete('sync')
-        setSearchParams(newParams, { replace: true })
-      }, 100)
-    }
-  }, [searchParams, setSearchParams])
-
-  // detect incomplete initial sync (e.g. user refreshed mid-sync)
+  // an import cut short, such as by closing the page, starts over on the next visit
   useEffect(() => {
-    if (syncChecked.current || showInitialSync) return
+    if (syncChecked.current || importing) return
     if (state.status !== 'authenticated') return
     if (!state.user.hasOwnerRezConnection || state.user.isDemo) return
 
@@ -171,12 +168,10 @@ export const DashboardLayout = () => {
     api
       .request<{ needed: boolean; completed: boolean }>('/sync/status')
       .then((result) => {
-        if (result.success && result.data.needed && !result.data.completed) {
-          setShowInitialSync(true)
-        }
+        if (result.success && result.data.needed && !result.data.completed) setImporting('setup')
       })
       .catch(() => {})
-  }, [state.status, showInitialSync])
+  }, [state, importing])
 
   if (state.status !== 'authenticated') return null
 
@@ -190,15 +185,21 @@ export const DashboardLayout = () => {
     setMobileMenuOpen(false)
   }
 
+  if (importing) {
+    return (
+      <FirstImport
+        isSetup={importing === 'setup'}
+        onComplete={() => {
+          setImporting(null)
+          // everything read before the import is out of date
+          mutate(() => true)
+        }}
+      />
+    )
+  }
+
   return (
     <>
-      {showInitialSync && (
-        <InitialSyncModal
-          onComplete={() => {
-            setShowInitialSync(false)
-          }}
-        />
-      )}
       <div className="min-h-screen bg-background flex flex-col">
         <AppHeader
           nav={<DashboardNav />}

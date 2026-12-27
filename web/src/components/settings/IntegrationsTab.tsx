@@ -82,7 +82,7 @@ export const IntegrationsTab = () => {
     try {
       const result = await api.request('/sync/reset', { method: 'POST' })
       if (result.success) {
-        navigate('/dashboard/overview?sync=initial')
+        navigate('/dashboard/overview?sync=again')
       } else {
         addToast('error', 'Failed to start sync')
       }

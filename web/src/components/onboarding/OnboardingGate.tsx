@@ -56,7 +56,7 @@ const SetupSteps = ({ current }: { current: (typeof STEPS)[number]['id'] }) => {
   )
 }
 
-const OnboardingShell = ({ step, children }: { step: (typeof STEPS)[number]['id'] | null; children: React.ReactNode }) => (
+export const OnboardingShell = ({ step, children }: { step: (typeof STEPS)[number]['id'] | null; children: React.ReactNode }) => (
   <div className="min-h-screen bg-background flex flex-col">
     <AppHeader />
     <main className="flex-1 flex items-start justify-center px-4 py-12 sm:items-center">
