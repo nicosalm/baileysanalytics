@@ -1,6 +1,6 @@
 import { useMemo, useState, useCallback, useEffect } from 'react'
 import { ChevronDown, ChevronRight, ChevronUp, Info } from 'lucide-react'
-import { formatCurrency, formatDateDisplay } from '@baileys/utils'
+import { formatDateDisplay, formatDollars } from '@baileys/utils'
 import { MS_PER_DAY } from '@baileys/constants'
 import { useBlocksForRange, useBookingsForRange, type BookingRow } from '@/hooks/use-api'
 import { useModal } from '@/contexts/modal'
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/Pagination'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Badge } from '@/components/ui/badge'
+import { CARD_FOOTER } from '@/lib/layout'
 import { cn } from '@/lib/utils'
 
 interface OccupancyListViewProps {
@@ -259,6 +260,8 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
         }
       })
       .sort((a, b) => {
+        // a property blocked for all of these dates has nothing to compare
+        if (a.totalNights === 0 || b.totalNights === 0) return Number(a.totalNights === 0) - Number(b.totalNights === 0)
         const diff = sort.key === 'name' ? a.name.localeCompare(b.name) : SORT_VALUE[sort.key](a) - SORT_VALUE[sort.key](b)
         return sort.dir === 'asc' ? diff : -diff
       })
@@ -294,7 +297,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
     return (
       <StateWrapper
         error={error || blocksError}
-        errorMessage="Failed to load bookings"
+        errorMessage="The bookings didn't load"
         minHeight={300}
         className="py-12 border-t border-border"
       >
@@ -372,7 +375,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
                     title={`Sort by ${label.toLowerCase()}`}
                     className={cn(
                       'flex items-center gap-1 text-xs font-medium whitespace-nowrap cursor-pointer select-none transition-colors',
-                      align === 'right' && 'justify-end',
+                      align === 'right' && 'flex-row-reverse',
                       key === 'name' && 'pl-6',
                       active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                     )}
@@ -408,7 +411,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
                       <span className="text-muted-foreground"> / {group.totalNights}</span>
                     </span>
                     <span className="text-right tabular-nums">{group.gapCount}</span>
-                    <span className="text-right tabular-nums">{group.avgNightlyRate > 0 ? formatCurrency(group.avgNightlyRate) : '—'}</span>
+                    <span className="text-right tabular-nums">{group.avgNightlyRate > 0 ? formatDollars(group.avgNightlyRate) : '–'}</span>
                     {group.totalNights > 0 ? (
                       <span className="flex items-center justify-end gap-2">
                         <span className="h-1.5 w-12 rounded-full bg-muted" aria-hidden>
@@ -424,7 +427,7 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
                   {isExpanded && (
                     <div className="border-t border-border/60 bg-muted/20 divide-y divide-border/60">
                       {group.entries.length === 0 && (
-                        <p className={cn(entryRow, 'text-sm text-muted-foreground')}>Owner blocked for these dates</p>
+                        <p className={cn(entryRow, 'text-sm text-muted-foreground')}>You blocked these dates</p>
                       )}
                       {group.entries.map((entry, idx) =>
                         entry.type === 'booking' ? (
@@ -454,23 +457,25 @@ export const OccupancyListView = ({ properties }: OccupancyListViewProps) => {
         </div>
       )}
 
-      {groupBy === 'property' ? (
-        <Pagination
-          currentPage={propertyPage}
-          totalPages={Math.ceil(propertyGroups.length / PAGE_SIZE)}
-          totalItems={propertyGroups.length}
-          pageSize={PAGE_SIZE}
-          onPageChange={setPropertyPage}
-        />
-      ) : (
-        <Pagination
-          currentPage={timePage}
-          totalPages={Math.ceil(chronologicalEntries.length / PAGE_SIZE)}
-          totalItems={chronologicalEntries.length}
-          pageSize={PAGE_SIZE}
-          onPageChange={setTimePage}
-        />
-      )}
+      <div className={cn(CARD_FOOTER, 'empty:hidden')}>
+        {groupBy === 'property' ? (
+          <Pagination
+            currentPage={propertyPage}
+            totalPages={Math.ceil(propertyGroups.length / PAGE_SIZE)}
+            totalItems={propertyGroups.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPropertyPage}
+          />
+        ) : (
+          <Pagination
+            currentPage={timePage}
+            totalPages={Math.ceil(chronologicalEntries.length / PAGE_SIZE)}
+            totalItems={chronologicalEntries.length}
+            pageSize={PAGE_SIZE}
+            onPageChange={setTimePage}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -502,9 +507,7 @@ function BookingListRow({
           {entry.nights === 1 ? 'night' : 'nights'}
         </span>
       </span>
-      {entry.amount > 0 && (
-        <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">{formatCurrency(entry.amount)}</span>
-      )}
+      {entry.amount > 0 && <span className="shrink-0 text-sm font-medium tabular-nums text-foreground">{formatDollars(entry.amount)}</span>}
     </button>
   )
 }
@@ -525,7 +528,7 @@ function GapRow({ entry, showProperty }: { entry: Extract<ListEntry, { type: 'ga
         </span>
       </span>
       {entry.estimatedLoss > 0 && (
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">worth about {formatCurrency(entry.estimatedLoss)}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">worth about {formatDollars(entry.estimatedLoss)}</span>
       )}
     </div>
   )

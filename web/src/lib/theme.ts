@@ -98,9 +98,14 @@ export const getTagColor = (tag: { color?: string; id?: string; name?: string })
   return getChartColor(Math.abs(hash) % CHART_SERIES_VARS.length)
 }
 
+// the line for the dates compared with: the color of the line it belongs to, thinner and dashed
+export const EARLIER_LINE = { strokeWidth: 1.5, strokeDasharray: '5 4', strokeOpacity: 0.8, dot: false } as const
+
 // bar marks: capped thickness, 4px rounded data end, 2px surface gap between stacked segments
 export const BAR_SPEC = {
   maxBarSize: 24,
+  // columns that stand on a date axis
+  maxColumnSize: 40,
   radiusUp: [4, 4, 0, 0] as [number, number, number, number],
   radiusRight: [0, 4, 4, 0] as [number, number, number, number],
   gap: 2,

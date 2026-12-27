@@ -1,216 +1,113 @@
-import { Dot } from '@/components/Dot'
-import type React from 'react'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
-import type { MouseHandlerDataParam } from 'recharts'
-import { ChartLegend } from '@/components/charts/ChartLegend'
+import { formatDollars } from '@baileys/utils'
 import { ChartWrapper } from '@/components/ChartWrapper'
-import { METRIC_COLORS, CHART_INFRA } from '@/lib/theme'
-import { chartFormatters, formatChartData } from '@/utils/chart-helpers'
-import { formatCurrency } from '@/utils/formatters'
+import { ChartLegend } from '@/components/charts/ChartLegend'
+import { FigureTooltip } from '@/components/charts/FigureTooltip'
+import { CHART_INFRA, EARLIER_LINE, METRIC_COLORS } from '@/lib/theme'
+import { formatMoneyTick, clickedRow, formatDateLabels, moneyAxis, labelInterval } from '@/utils/chart-helpers'
+
+export interface RevenuePoint {
+  // the month, or the day or week that starts on this date
+  month: string
+  revenue: number
+  profit: number
+  previousRevenue?: number
+  previousProfit?: number
+}
 
 interface RevenueChartProps {
-  data: Array<{
-    month: string
-    revenue: number
-    profit?: number
-    previousRevenue?: number
-    previousProfit?: number
-  }>
-  title?: string
-  subtitle?: string
-  height?: number
-  showProfit?: boolean
-  showComparison?: boolean
-  comparisonLabel?: string
-  onPeriodClick?: (period: string) => void
-  revenueGoal?: number | null
+  title: string
+  data: RevenuePoint[]
+  // what is left of the revenue: operating profit by month, net revenue by day or week
+  profitLabel: string
+  // what the earlier lines are called. without it there are none
+  earlierLabel?: string
+  goal?: number | null
+  height: number
+  onPeriodClick: (period: string) => void
 }
 
-type RevenueChartTooltipProps = Partial<TooltipContentProps<number, string>> & {
-  showProfit?: boolean
-  showComparison?: boolean
-  comparisonLabel?: string
-}
+export const RevenueChart = ({ title, data, profitLabel, earlierLabel, goal, height, onPeriodClick }: RevenueChartProps) => {
+  const labels = formatDateLabels(data.map(({ month }) => month))
+  const rows = data.map((point, i) => ({ ...point, label: labels[i] }))
+  const axis = moneyAxis([
+    ...data.flatMap(({ revenue, profit, previousRevenue = 0, previousProfit = 0 }) => [
+      revenue,
+      profit,
+      ...(earlierLabel ? [previousRevenue, previousProfit] : []),
+    ]),
+    goal ?? 0,
+  ])
 
-const RevenueChartTooltip = ({ active, payload, label, showProfit, showComparison, comparisonLabel }: RevenueChartTooltipProps) => {
-  if (!active || !payload?.length) return null
-  const data = payload[0].payload
-
-  return (
-    <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-      <p className="font-semibold text-sm mb-2">{label}</p>
-      <div className="space-y-1 text-xs">
-        <div className="flex justify-between gap-4">
-          <div className="flex items-center gap-1">
-            <Dot color={METRIC_COLORS.revenue} />
-            <span className="text-muted-foreground">Revenue:</span>
-          </div>
-          <span className="font-medium">{formatCurrency(data.revenue)}</span>
-        </div>
-        {showComparison && data.previousRevenue !== undefined && (
-          <div className="flex justify-between gap-4">
-            <div className="flex items-center gap-1">
-              <Dot className="bg-chart-comparison" />
-              <span className="text-muted-foreground">{comparisonLabel || 'Previous'}:</span>
-            </div>
-            <span className="font-medium">{formatCurrency(data.previousRevenue)}</span>
-          </div>
-        )}
-        {showProfit && data.profit !== undefined && (
-          <>
-            <div className="pt-1 mt-1 border-t border-border" />
-            <div className="flex justify-between gap-4">
-              <div className="flex items-center gap-1">
-                <Dot color={METRIC_COLORS.profit} />
-                <span className="text-muted-foreground">Profit:</span>
-              </div>
-              <span className={`font-medium ${data.profit >= 0 ? 'text-foreground' : 'text-danger-fg'}`}>
-                {formatCurrency(data.profit)}
-              </span>
-            </div>
-            {data.revenue > 0 && (
-              <div className="flex justify-between gap-4">
-                <span className="text-muted-foreground">Profit margin:</span>
-                <span className="font-medium">{((data.profit / data.revenue) * 100).toFixed(1)}%</span>
-              </div>
-            )}
-            {showComparison && data.previousProfit !== undefined && (
-              <div className="flex justify-between gap-4">
-                <div className="flex items-center gap-1">
-                  <Dot className="bg-chart-comparison/70" />
-                  <span className="text-muted-foreground">{comparisonLabel || 'Previous'}:</span>
-                </div>
-                <span className="font-medium">{formatCurrency(data.previousProfit)}</span>
-              </div>
-            )}
-          </>
-        )}
-        <p className="text-muted-foreground pt-1 mt-1 border-t border-border">Click for details</p>
-      </div>
-    </div>
-  )
-}
-
-export const RevenueChart: React.FC<RevenueChartProps> = ({
-  data,
-  title = 'Revenue',
-  subtitle,
-  height = 320,
-  showProfit = false,
-  showComparison = false,
-  comparisonLabel = '',
-  onPeriodClick,
-  revenueGoal,
-}) => {
-  if (!data || data.length === 0) {
+  const renderTooltip = ({ active, payload }: TooltipContentProps) => {
+    if (!active || !payload?.length) return null
+    const point = payload[0].payload as (typeof rows)[number]
+    const figure = (name: string, value: number, color?: string) => ({ name, value: formatDollars(value), color, isNegative: value < 0 })
+    const earlier = (value: number | undefined) => (earlierLabel && value !== undefined ? [figure(earlierLabel, value)] : [])
     return (
-      <ChartWrapper title={title} height={height} noData noDataMessage="No data">
-        <div />
-      </ChartWrapper>
+      <FigureTooltip
+        label={point.label}
+        figures={[
+          figure('Revenue', point.revenue, METRIC_COLORS.revenue),
+          ...earlier(point.previousRevenue),
+          figure(profitLabel, point.profit, METRIC_COLORS.profit),
+          ...earlier(point.previousProfit),
+        ]}
+      />
     )
   }
 
-  const formattedData = formatChartData(data, 'month')
   return (
-    <ChartWrapper title={title} subtitle={subtitle} height={height} responsive={false}>
-      <div className="h-full flex flex-col">
-        <div className="flex-1 min-h-0">
+    <ChartWrapper title={title} height={height}>
+      <div className="flex h-full flex-col">
+        <div className="min-h-0 flex-1">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
-              data={formattedData}
-              onClick={(e: MouseHandlerDataParam) => {
-                if (e?.activeLabel && onPeriodClick) {
-                  const dataPoint = formattedData.find((d) => d.month === e.activeLabel)
-                  if (dataPoint) {
-                    // Look for the original date in the source data
-                    const index = formattedData.indexOf(dataPoint)
-                    const originalDate = data[index]?.month
-                    if (originalDate) {
-                      onPeriodClick(originalDate)
-                    } else {
-                      // Fallback to the formatted label
-                      onPeriodClick(String(e.activeLabel))
-                    }
-                  }
-                }
+              data={rows}
+              onClick={(event) => {
+                const row = clickedRow(rows, event)
+                if (row) onPeriodClick(row.month)
               }}
-              style={{ cursor: onPeriodClick ? 'pointer' : 'default' }}
+              style={{ cursor: 'pointer' }}
             >
               <CartesianGrid vertical={false} stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
-              <XAxis dataKey="month" tick={{ fill: CHART_INFRA.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
-              <YAxis
-                tickFormatter={chartFormatters.currency}
+              <XAxis
+                dataKey="label"
+                interval={labelInterval(rows.length)}
                 tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
-              <Tooltip
-                content={<RevenueChartTooltip showProfit={showProfit} showComparison={showComparison} comparisonLabel={comparisonLabel} />}
-                isAnimationActive={false}
+              <YAxis
+                domain={axis.domain}
+                ticks={axis.ticks}
+                tickFormatter={formatMoneyTick}
+                tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
+                axisLine={false}
+                tickLine={false}
               />
+              <Tooltip content={renderTooltip} isAnimationActive={false} />
+              {/* the earlier dates keep each line's color and are dashed */}
+              {earlierLabel && <Line type="linear" dataKey="previousRevenue" stroke={METRIC_COLORS.revenue} {...EARLIER_LINE} />}
+              {earlierLabel && <Line type="linear" dataKey="previousProfit" stroke={METRIC_COLORS.profit} {...EARLIER_LINE} />}
               <Line
-                type="monotone"
+                type="linear"
                 dataKey="revenue"
                 stroke={METRIC_COLORS.revenue}
                 strokeWidth={2}
                 dot={{ fill: METRIC_COLORS.revenue, r: 4 }}
                 activeDot={{ r: 6 }}
-                cursor={onPeriodClick ? 'pointer' : undefined}
-                name="Revenue"
               />
-              {showProfit && (
-                <Line
-                  type="monotone"
-                  dataKey="profit"
-                  stroke={METRIC_COLORS.profit}
-                  strokeWidth={2}
-                  dot={{ fill: METRIC_COLORS.profit, r: 4 }}
-                  activeDot={{ r: 6 }}
-                  cursor={onPeriodClick ? 'pointer' : undefined}
-                  name="Net profit"
-                />
-              )}
-              {showComparison && (
-                <>
-                  <Line
-                    type="monotone"
-                    dataKey="previousRevenue"
-                    stroke={CHART_INFRA.comparison}
-                    strokeWidth={2}
-                    strokeDasharray="5 5"
-                    dot={false}
-                    name={comparisonLabel ? `${comparisonLabel} revenue` : 'Previous revenue'}
-                  />
-                  {showProfit && (
-                    <Line
-                      type="monotone"
-                      dataKey="previousProfit"
-                      stroke={CHART_INFRA.comparison}
-                      strokeWidth={2}
-                      strokeDasharray="3 3"
-                      dot={false}
-                      name={comparisonLabel ? `${comparisonLabel} profit` : 'Previous profit'}
-                    />
-                  )}
-                </>
-              )}
-              {revenueGoal != null && (
-                <ReferenceLine
-                  y={revenueGoal}
-                  stroke={CHART_INFRA.goal}
-                  strokeDasharray="6 4"
-                  strokeWidth={1.5}
-                  label={{
-                    value: `⬥ Goal: ${formatCurrency(revenueGoal)}`,
-                    position: 'insideTopLeft',
-                    fill: CHART_INFRA.goal,
-                    fontSize: 12,
-                    fontWeight: 600,
-                    offset: 4,
-                  }}
-                />
-              )}
+              <Line
+                type="linear"
+                dataKey="profit"
+                stroke={METRIC_COLORS.profit}
+                strokeWidth={2}
+                dot={{ fill: METRIC_COLORS.profit, r: 4 }}
+                activeDot={{ r: 6 }}
+              />
+              {goal != null && <ReferenceLine y={goal} stroke={CHART_INFRA.goal} strokeDasharray="6 4" strokeWidth={1.5} />}
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -218,25 +115,9 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
           className="mt-3"
           items={[
             { label: 'Revenue', color: METRIC_COLORS.revenue },
-            ...(showProfit ? [{ label: 'Profit', color: METRIC_COLORS.profit }] : []),
-            ...(showComparison
-              ? [
-                  {
-                    label: comparisonLabel ? `${comparisonLabel} revenue` : 'Previous revenue',
-                    color: CHART_INFRA.comparison,
-                    dashed: true,
-                  },
-                  ...(showProfit
-                    ? [
-                        {
-                          label: comparisonLabel ? `${comparisonLabel} profit` : 'Previous profit',
-                          color: CHART_INFRA.comparison,
-                          dashed: true,
-                        },
-                      ]
-                    : []),
-                ]
-              : []),
+            { label: profitLabel, color: METRIC_COLORS.profit },
+            ...(earlierLabel ? [{ label: earlierLabel, color: CHART_INFRA.comparison, dashed: true }] : []),
+            ...(goal != null ? [{ label: `Goal, ${formatDollars(goal)}`, color: CHART_INFRA.goal, dashed: true }] : []),
           ]}
         />
       </div>

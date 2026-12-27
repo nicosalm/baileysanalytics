@@ -13,5 +13,4 @@ export const tableStyles = {
   row: 'border-b border-border/60 last:border-0 transition-colors',
   rowInteractive: 'cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 outline-none',
   td: `${CELL} text-foreground`,
-  index: `${CELL} w-12 text-xs text-muted-foreground tabular-nums`,
 } as const

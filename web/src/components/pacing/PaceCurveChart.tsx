@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { TooltipContentProps } from 'recharts'
 import { MS_PER_DAY } from '@baileys/constants'
-import { formatCompactCurrency, formatCurrency } from '@baileys/utils'
+import { formatCompactCurrency, formatDollars } from '@baileys/utils'
+import { ChartLegend } from '@/components/charts/ChartLegend'
+import { FigureTooltip } from '@/components/charts/FigureTooltip'
 import type { PacingCurvePoint, PacingMonthSummary } from '@/hooks/use-api'
-import { CHART_INFRA, METRIC_COLORS, resolveToken } from '@/lib/theme'
-import { cn } from '@/lib/utils'
+import { CHART_INFRA, EARLIER_LINE, METRIC_COLORS, resolveToken } from '@/lib/theme'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 
 type CurveMode = 'nights' | 'revenue' | 'adr'
@@ -22,53 +23,41 @@ interface CurveRow {
   prior: number | null
 }
 
-const formatValue = (value: number | null | undefined, mode: CurveMode) => {
-  if (value == null) return '—'
-  return mode === 'nights' ? `${value} nights` : formatCurrency(value)
-}
+const formatValue = (value: number, mode: CurveMode) =>
+  mode === 'nights'
+    ? `${Math.round(value).toLocaleString()} ${Math.abs(Math.round(value)) === 1 ? 'night' : 'nights'}`
+    : formatDollars(value)
 
 // the curve is measured in days before the month starts; as dates it reads like any other chart
 const toDate = (daysOut: number, todayDaysOut: number) => new Date(Date.now() + (daysOut - todayDaysOut) * MS_PER_DAY)
 const formatTick = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-function CurveTooltip({
-  active,
-  payload,
-  mode,
-  todayDaysOut,
-}: Partial<TooltipContentProps<number, string>> & { mode: CurveMode; todayDaysOut: number }) {
-  if (!active || !payload?.length) return null
-  const row = payload[0].payload as CurveRow
-  const date = toDate(row.daysOut, todayDaysOut)
-  const diff = row.current != null && row.prior != null ? row.current - row.prior : null
+interface CurveTooltipProps extends Partial<TooltipContentProps<number, string>> {
+  mode: CurveMode
+  todayDaysOut: number
+}
 
+const CurveTooltip = ({ active, payload, mode, todayDaysOut }: CurveTooltipProps) => {
+  if (!active || !payload?.length) return null
+  const { daysOut, current, prior } = payload[0].payload as CurveRow
+  const difference = current != null && prior != null ? current - prior : null
   return (
-    <div className="bg-card p-3 rounded-lg shadow-lg border border-border text-xs space-y-1 min-w-44">
-      <p className="font-semibold text-sm">{date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
-      <div className="flex justify-between gap-4">
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <span className="w-3 h-0.5 rounded-full" style={{ backgroundColor: METRIC_COLORS.occupancy }} />
-          This year
-        </span>
-        <span className="font-medium tabular-nums">{formatValue(row.current, mode)}</span>
-      </div>
-      <div className="flex justify-between gap-4">
-        <span className="flex items-center gap-1.5 text-muted-foreground">
-          <span className="w-3 border-t-2 border-dashed" style={{ borderColor: CHART_INFRA.comparison }} />
-          Last year
-        </span>
-        <span className="font-medium tabular-nums">{formatValue(row.prior, mode)}</span>
-      </div>
-      {diff !== null && (
-        <div className="flex justify-between gap-4 pt-1 border-t border-border">
-          <span className="text-muted-foreground">Difference</span>
-          <span className={cn('font-medium tabular-nums', diff >= 0 ? 'text-success-fg' : 'text-danger-fg')}>
-            {diff > 0 ? '+' : ''}
-            {mode === 'nights' ? `${Math.round(diff)} nights` : formatCurrency(diff)}
-          </span>
-        </div>
-      )}
-    </div>
+    <FigureTooltip
+      label={toDate(daysOut, todayDaysOut).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+      figures={[
+        ...(current != null ? [{ name: 'This year', value: formatValue(current, mode), color: METRIC_COLORS.occupancy }] : []),
+        ...(prior != null ? [{ name: 'Last year', value: formatValue(prior, mode) }] : []),
+      ]}
+      total={
+        difference === null
+          ? undefined
+          : {
+              name: 'Difference',
+              value: `${difference > 0 ? '+' : ''}${formatValue(difference, mode)}`,
+              isNegative: difference < 0,
+            }
+      }
+    />
   )
 }
 
@@ -120,16 +109,12 @@ export function PaceCurveChart({
     <div className="flex h-80 flex-col">
       <h3 className="mb-3 text-sm font-semibold">How bookings built up</h3>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <span className="w-4 h-0.5 rounded-full" style={{ backgroundColor: METRIC_COLORS.occupancy }} />
-            This year
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-4 border-t-2 border-dashed" style={{ borderColor: CHART_INFRA.comparison }} />
-            Last year
-          </span>
-        </div>
+        <ChartLegend
+          items={[
+            { label: 'This year', color: METRIC_COLORS.occupancy },
+            { label: 'Last year', color: METRIC_COLORS.occupancy, dashed: true },
+          ]}
+        />
         <SegmentedControl
           label="Curve measure"
           value={mode}
@@ -176,26 +161,15 @@ export function PaceCurveChart({
                 x={todayDaysOut}
                 y={priorToday}
                 r={4}
-                fill={CHART_INFRA.comparison}
+                fill={METRIC_COLORS.occupancy}
                 stroke={resolveToken('--card')}
                 strokeWidth={2}
               />
             )}
+            <Line type="linear" dataKey="prior" stroke={METRIC_COLORS.occupancy} {...EARLIER_LINE} activeDot={{ r: 4 }} connectNulls />
             <Line
-              type="monotone"
-              dataKey="prior"
-              name="Last year"
-              stroke={CHART_INFRA.comparison}
-              strokeWidth={2}
-              strokeDasharray="4 4"
-              dot={false}
-              activeDot={{ r: 4 }}
-              connectNulls
-            />
-            <Line
-              type="monotone"
+              type="linear"
               dataKey="current"
-              name="This year"
               stroke={METRIC_COLORS.occupancy}
               strokeWidth={2}
               dot={false}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatCompactCurrency, formatCurrency, formatPercentage } from '@baileys/utils'
-import { chartFormatters } from '@/utils/chart-helpers'
+import { formatMoneyTick } from '@/utils/chart-helpers'
 import { SITE_PANEL, TEXT_LINK } from '@/lib/site'
 import { CARD_HEADER, CARD_INSET } from '@/lib/layout'
 import { cn } from '@/lib/utils'
@@ -56,7 +56,7 @@ export const HeroPreview = ({ onOpen, opening, hasAccount }: { onOpen: () => voi
           {GRID_LINES.map((amount) => (
             <div key={amount} className="absolute left-10 right-0 h-px bg-border" style={{ bottom: `${(amount / CHART_MAX) * 100}%` }}>
               <span className="absolute -left-10 -top-2 text-xs leading-4 text-muted-foreground tabular-nums">
-                {chartFormatters.currency(amount)}
+                {formatMoneyTick(amount)}
               </span>
             </div>
           ))}

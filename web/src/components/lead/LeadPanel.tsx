@@ -5,6 +5,7 @@ import { formatPercentage, sumBy } from '@baileys/utils'
 import { InfoTip } from '@/components/InfoTip'
 import { CARD_INSET } from '@/lib/layout'
 import { cn } from '@/lib/utils'
+import { startLabel, type Comparison } from '@/utils/comparison'
 
 interface LeadPanelProps {
   label: string
@@ -51,7 +52,8 @@ export const LeadPanel = ({ label, tooltip, value, isNegative = false, note, act
 
 interface ChangeProps {
   value: number
-  previous: { value: number; label: string }
+  previous: number
+  comparison: Comparison
   format: (value: number) => string
   // a share is compared by its two values, because a percentage of a percentage is hard to read
   isShare?: boolean
@@ -60,13 +62,21 @@ interface ChangeProps {
 // a change that rounds to 0% reads as the same
 const FLAT_BELOW = 0.5
 
-export const LeadChange = ({ value, previous, format, isShare = false }: ChangeProps) => {
-  const change = ((value - previous.value) / Math.abs(previous.value)) * 100
-  if (isShare ? format(value) === format(previous.value) : Math.abs(change) < FLAT_BELOW) return <>The same as {previous.label}</>
+// how the main figure compares, as one line: "5% more than Peak Season 2025 ($269,486)"
+export const LeadChange = ({ value, previous, comparison: { label, isUnfinished }, format, isShare = false }: ChangeProps) => {
+  if (isUnfinished) {
+    return (
+      <>
+        {startLabel(label)}: {format(previous)}
+      </>
+    )
+  }
+  const change = ((value - previous) / Math.abs(previous)) * 100
+  if (isShare ? format(value) === format(previous) : Math.abs(change) < FLAT_BELOW) return <>The same as {label}</>
   const isUp = change > 0
   const Icon = isUp ? ArrowUpRight : ArrowDownRight
   // past a total loss a percentage says nothing, so the amount is used
-  const amount = value < 0 ? format(Math.abs(value - previous.value)) : `${Math.round(Math.abs(change))}%`
+  const amount = value < 0 ? format(Math.abs(value - previous)) : `${Math.round(Math.abs(change))}%`
   return (
     <>
       <span className={cn('whitespace-nowrap font-semibold', isUp ? 'text-success-fg' : 'text-danger-fg')}>
@@ -75,11 +85,11 @@ export const LeadChange = ({ value, previous, format, isShare = false }: ChangeP
       </span>{' '}
       {isShare ? (
         <>
-          from {format(previous.value)} in {previous.label}
+          from {format(previous)} for {label}
         </>
       ) : (
         <>
-          than {previous.label}, which was {format(previous.value)}
+          than {label} ({format(previous)})
         </>
       )}
     </>
@@ -89,7 +99,8 @@ export const LeadChange = ({ value, previous, format, isShare = false }: ChangeP
 export interface SharePart {
   label: string
   value: number
-  display: string
+  // left out when the amount is already given above
+  display?: string
 }
 
 interface ShareBarProps {
@@ -115,7 +126,8 @@ export const ShareBar = ({
   const fills = hasLead ? [fill, ...NEUTRALS] : NEUTRALS
   const shown = parts.map((part, i) => ({ ...part, fill: fills[Math.min(i, fills.length - 1)] })).filter(({ value }) => value > 0)
   return (
-    <>
+    // the parts line up by the width of the panel, not of the screen
+    <div className="@container">
       {heading && <p className="mb-3 text-sm text-muted-foreground">{heading}</p>}
       <div className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-foreground/10" aria-hidden>
         {shown.map((part) => (
@@ -131,13 +143,13 @@ export const ShareBar = ({
             </dt>
             <dd className="mt-1 text-sm font-semibold tabular-nums">
               {part.display}
-              <span className="ml-1.5 font-normal text-muted-foreground">
+              <span className={part.display ? 'ml-1.5 font-normal text-muted-foreground' : undefined}>
                 {formatPercentage(total > 0 ? (part.value / total) * 100 : 0, 0)}
               </span>
             </dd>
           </div>
         ))}
       </dl>
-    </>
+    </div>
   )
 }

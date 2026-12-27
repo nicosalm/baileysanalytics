@@ -1,264 +1,198 @@
-import { memo, useState, useMemo, useCallback, useEffect } from 'react'
-import { formatCurrency, formatCompactCurrency, formatPercentage } from '@baileys/utils'
+import { type ReactNode, useMemo, useState } from 'react'
+import { formatPercentage, sumBy } from '@baileys/utils'
+import { Trend } from '@/components/MetricCard'
+import { Pagination } from '@/components/Pagination'
+import type { PropertyProfitability } from '@/components/charts/ProfitabilityChart'
 import { useHeldHeight } from '@/hooks/use-held-height'
 import { CARD_FOOTER } from '@/lib/layout'
-import type { PropertyMetrics } from '@/types/api'
-import { TrendingUp, TrendingDown } from 'lucide-react'
-import { useModal } from '@/contexts/modal'
-import { Pagination } from '@/components/Pagination'
-import { SortButton, ariaSort, type SortOrder } from './SortButton'
-import { tableStyles } from './table-styles'
 import { cn } from '@/lib/utils'
+import type { PropertyMetrics } from '@/types/api'
+import { formatDollars } from '@/utils/formatters'
+import { ariaSort, SortButton, type SortOrder } from './SortButton'
+import { tableStyles } from './table-styles'
 
 const PAGE_SIZE = 15
 
-type ComparisonMode = 'none' | 'previous-period' | 'previous-year'
-type SortField = 'name' | 'revenue' | 'revpan' | 'bookings' | 'occupancy' | 'trend' | 'margin'
-
-interface PropertyProfitability {
-  propertyId: string
-  grossRevenue: number
-  netRevenue: number
-}
-
-export interface PropertyTableProps {
+interface PropertyTableProps {
   properties: PropertyMetrics[]
-  previousProperties?: PropertyMetrics[] | null
-  comparisonMode: ComparisonMode
-  profitability?: PropertyProfitability[]
+  previous?: PropertyMetrics[]
+  profitability: PropertyProfitability[]
+  // the change since the dates compared with. left out while the chosen dates aren't over
+  hasChange: boolean
+  onOpen: (propertyId: string, propertyName: string) => void
 }
 
-const getTrend = (current: number, previous?: number) => {
-  if (!previous) return 0
-  return ((current - previous) / previous) * 100
+type Counts = Pick<PropertyMetrics, 'revenue' | 'bookings' | 'bookedNights' | 'availableNights'>
+
+interface Row extends Counts {
+  id: string
+  name: string
+  before?: Counts
+  profit?: number
 }
 
-export const PropertyTable = memo(({ properties, previousProperties, comparisonMode, profitability }: PropertyTableProps) => {
-  const { openModal } = useModal()
-  const [sortField, setSortField] = useState<SortField>('revenue')
-  const [sortDirection, setSortDirection] = useState<SortOrder>('desc')
-  const [currentPage, setCurrentPage] = useState(1)
+const perNight = ({ revenue, availableNights }: Counts) => revenue / Math.max(availableNights, 1)
+const occupancy = ({ bookedNights, availableNights }: Counts) => (availableNights > 0 ? (bookedNights / availableNights) * 100 : 0)
+const margin = ({ revenue, profit = 0 }: Row) => (revenue > 0 ? (profit / revenue) * 100 : 0)
+const change = ({ revenue, before }: Row) => (before?.revenue ? ((revenue - before.revenue) / before.revenue) * 100 : null)
 
-  // reset page when data or sort changes
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [properties, sortField, sortDirection])
+const SORT_VALUE = {
+  name: ({ name }: Row) => name.toLowerCase(),
+  revenue: ({ revenue }: Row) => revenue,
+  change: (row: Row) => change(row) ?? Number.NEGATIVE_INFINITY,
+  margin,
+  perNight,
+  bookings: ({ bookings }: Row) => bookings,
+  occupancy,
+}
+type SortField = keyof typeof SORT_VALUE
 
-  const handleSort = useCallback((field: SortField) => {
-    setSortField((prevField) => {
-      if (prevField === field) {
-        setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
-        return prevField
-      }
-      setSortDirection('desc')
-      return field
+const sumCounts = (rows: Counts[]): Counts => ({
+  revenue: sumBy(rows, (row) => row.revenue),
+  bookings: sumBy(rows, (row) => row.bookings),
+  bookedNights: sumBy(rows, (row) => row.bookedNights),
+  availableNights: sumBy(rows, (row) => row.availableNights),
+})
+
+const Cell = ({ children, note }: { children: ReactNode; note?: ReactNode }) => (
+  <td className={cn(tableStyles.td, 'whitespace-nowrap text-right tabular-nums')}>
+    <span className="block font-medium">{children}</span>
+    {note && <span className="block text-xs text-muted-foreground">{note}</span>}
+  </td>
+)
+
+export const PropertyTable = ({ properties, previous, profitability, hasChange, onOpen }: PropertyTableProps) => {
+  const [sort, setSort] = useState<{ field: SortField; order: SortOrder }>({ field: 'revenue', order: 'desc' })
+  const [chosenPage, setPage] = useState(1)
+  const hasProfit = profitability.length > 0
+
+  const { rows, total } = useMemo(() => {
+    const before = new Map(previous?.map((property) => [property.propertyId, property]))
+    const profit = new Map(profitability.map(({ propertyId, netRevenue }) => [propertyId, netRevenue]))
+    const rows: Row[] = properties.map((property) => ({
+      ...property,
+      id: property.propertyId,
+      name: property.propertyName,
+      before: before.get(property.propertyId),
+      profit: profit.get(property.propertyId),
+    }))
+    const total: Row = {
+      ...sumCounts(properties),
+      id: 'total',
+      name: 'All properties',
+      before: previous && sumCounts(previous),
+      profit: sumBy(profitability, ({ netRevenue }) => netRevenue),
+    }
+    return { rows, total }
+  }, [properties, previous, profitability])
+
+  const sorted = useMemo(() => {
+    const value = SORT_VALUE[sort.field]
+    const direction = sort.order === 'asc' ? 1 : -1
+    return [...rows].sort((a, b) => {
+      const [x, y] = [value(a), value(b)]
+      return x === y ? 0 : (x > y ? 1 : -1) * direction
     })
-  }, [])
+  }, [rows, sort])
 
-  const handlePropertyClick = useCallback(
-    (property: PropertyMetrics) => {
-      openModal({
-        type: 'property',
-        propertyId: property.propertyId,
-        propertyName: property.propertyName,
-      })
-    },
-    [openModal],
-  )
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
+  const page = Math.min(chosenPage, totalPages)
+  const heldRef = useHeldHeight<HTMLDivElement>(page, totalPages > 1, sorted.length)
 
-  const profitabilityMap = useMemo(() => new Map(profitability?.map((p) => [p.propertyId, p]) ?? []), [profitability])
-
-  const previousMap = useMemo(() => new Map(previousProperties?.map((p) => [p.propertyId, p]) ?? []), [previousProperties])
-
-  const sortedProperties = useMemo(() => {
-    const sorted = [...properties].sort((a, b) => {
-      let aValue: string | number, bValue: string | number
-
-      switch (sortField) {
-        case 'name':
-          aValue = a.propertyName.toLowerCase()
-          bValue = b.propertyName.toLowerCase()
-          break
-        case 'revenue':
-          aValue = a.revenue
-          bValue = b.revenue
-          break
-        case 'bookings':
-          aValue = a.bookings
-          bValue = b.bookings
-          break
-        case 'occupancy':
-          aValue = a.occupancyRate
-          bValue = b.occupancyRate
-          break
-        case 'revpan':
-          aValue = a.revenue / Math.max(a.availableNights, 1)
-          bValue = b.revenue / Math.max(b.availableNights, 1)
-          break
-        case 'margin': {
-          const aProf = profitabilityMap.get(a.propertyId)
-          const bProf = profitabilityMap.get(b.propertyId)
-          aValue = aProf && aProf.grossRevenue > 0 ? (aProf.netRevenue / aProf.grossRevenue) * 100 : 0
-          bValue = bProf && bProf.grossRevenue > 0 ? (bProf.netRevenue / bProf.grossRevenue) * 100 : 0
-          break
-        }
-        case 'trend': {
-          const aPrev = previousMap.get(a.propertyId)
-          const bPrev = previousMap.get(b.propertyId)
-          aValue = getTrend(a.revenue, aPrev?.revenue)
-          bValue = getTrend(b.revenue, bPrev?.revenue)
-          break
-        }
-        default:
-          return 0
-      }
-
-      if (sortDirection === 'asc') {
-        return aValue > bValue ? 1 : -1
-      } else {
-        return aValue < bValue ? 1 : -1
-      }
-    })
-
-    return sorted
-  }, [properties, profitabilityMap, previousMap, sortField, sortDirection])
-
-  const totalPages = Math.ceil(sortedProperties.length / PAGE_SIZE)
-  const heldRef = useHeldHeight<HTMLDivElement>(currentPage, totalPages > 1, sortedProperties.length)
-  const paginatedProperties = sortedProperties.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-
-  const sortHeader = (field: SortField, label: string) => {
-    const order = sortField === field ? sortDirection : null
+  const heading = (field: SortField, label: string) => {
+    const order = sort.field === field ? sort.order : null
+    const align = field === 'name' ? 'left' : 'right'
     return (
-      <th className={tableStyles.th} aria-sort={ariaSort(order)}>
-        <SortButton order={order} onClick={() => handleSort(field)}>
+      <th className={cn(tableStyles.th, align === 'right' && 'text-right')} aria-sort={ariaSort(order)}>
+        <SortButton
+          order={order}
+          align={align}
+          onClick={() => {
+            setSort({ field, order: order === 'desc' ? 'asc' : 'desc' })
+            setPage(1)
+          }}
+        >
           {label}
         </SortButton>
       </th>
     )
   }
 
+  // a property's row and the total are read the same way
+  const figures = (row: Row) => {
+    const { before, profit = 0 } = row
+    const difference = change(row)
+    return (
+      <>
+        <Cell note={before && `vs ${formatDollars(before.revenue)}`}>{formatDollars(row.revenue)}</Cell>
+        {hasChange && <Cell>{difference === null ? '–' : <Trend value={difference} isPositive={difference > 0} />}</Cell>}
+        {hasProfit && (
+          <Cell note={`${formatDollars(Math.abs(profit))} ${profit < 0 ? 'loss' : 'profit'}`}>
+            <span className={profit < 0 ? 'text-danger-fg' : undefined}>{formatPercentage(margin(row), 1)}</span>
+          </Cell>
+        )}
+        <Cell note={before && `vs ${formatDollars(perNight(before))}`}>{formatDollars(perNight(row))}</Cell>
+        <Cell note={before && `vs ${before.bookings.toLocaleString()}`}>{row.bookings.toLocaleString()}</Cell>
+        <Cell note={`${row.bookedNights.toLocaleString()} of ${row.availableNights.toLocaleString()} nights`}>
+          <span className="flex items-center justify-end gap-2">
+            <span className="h-1.5 w-16 rounded-full bg-muted" aria-hidden>
+              <span className="block h-full rounded-full bg-primary" style={{ width: `${Math.min(occupancy(row), 100)}%` }} />
+            </span>
+            <span className="w-12">{formatPercentage(occupancy(row), 1)}</span>
+          </span>
+        </Cell>
+      </>
+    )
+  }
+
   return (
-    <div className={tableStyles.card}>
+    <section aria-label="All properties" className={tableStyles.card}>
       <div ref={heldRef} className="scroll-cue overflow-x-auto">
-        <table className={cn(tableStyles.table, 'w-full')}>
+        <table className={tableStyles.table}>
           <thead>
             <tr className={tableStyles.headRow}>
-              {sortHeader('name', 'Property')}
-              {sortHeader('revenue', 'Revenue')}
-              {profitability && profitability.length > 0 && sortHeader('margin', 'Margin')}
-              {sortHeader('revpan', 'Per available night')}
-              {sortHeader('bookings', 'Bookings')}
-              {sortHeader('occupancy', 'Occupancy')}
-              {comparisonMode !== 'none' && sortHeader('trend', 'Trend')}
+              {heading('name', 'Property')}
+              {heading('revenue', 'Revenue')}
+              {hasChange && heading('change', 'Change')}
+              {hasProfit && heading('margin', 'Margin')}
+              {heading('perNight', 'Per available night')}
+              {heading('bookings', 'Bookings')}
+              {heading('occupancy', 'Occupancy')}
             </tr>
           </thead>
           <tbody>
-            {paginatedProperties.map((property) => {
-              const previousProperty = previousMap.get(property.propertyId)
-              const trend = getTrend(property.revenue, previousProperty?.revenue)
-              const isPositive = trend > 0
-
-              return (
-                <tr
-                  key={property.propertyId}
-                  className={cn(tableStyles.row, tableStyles.rowInteractive)}
-                  tabIndex={0}
-                  onClick={() => handlePropertyClick(property)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handlePropertyClick(property)
-                  }}
-                >
-                  <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
-                    <div className="text-sm font-medium text-foreground flex items-center gap-2">
-                      {property.propertyName}
-                      {property.propertyCode && (
-                        <span className="text-[10px] font-mono font-medium text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
-                          {property.propertyCode}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
-                    <div className="text-sm font-semibold text-foreground">{formatCurrency(property.revenue)}</div>
-                    {comparisonMode !== 'none' && previousProperty && (
-                      <div className="text-xs text-muted-foreground">vs {formatCompactCurrency(previousProperty.revenue)}</div>
-                    )}
-                  </td>
-                  {profitability &&
-                    profitability.length > 0 &&
-                    (() => {
-                      const prof = profitabilityMap.get(property.propertyId)
-                      const margin = prof && prof.grossRevenue > 0 ? (prof.netRevenue / prof.grossRevenue) * 100 : 0
-                      return (
-                        <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
-                          <div className={`text-sm font-medium ${margin < 0 ? 'text-danger-fg' : 'text-foreground'}`}>
-                            {formatPercentage(margin, 1)}
-                          </div>
-                          {prof && <div className="text-xs text-muted-foreground">{formatCompactCurrency(prof.netRevenue)} profit</div>}
-                        </td>
-                      )
-                    })()}
-                  <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
-                    <div className="text-sm text-foreground">
-                      {formatCurrency(property.revenue / Math.max(property.availableNights, 1))}
-                    </div>
-                    {comparisonMode !== 'none' && previousProperty && (
-                      <div className="text-xs text-muted-foreground">
-                        vs {formatCompactCurrency(previousProperty.revenue / Math.max(previousProperty.availableNights, 1))}
-                      </div>
-                    )}
-                  </td>
-                  <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
-                    <div className="text-sm text-foreground">{property.bookings}</div>
-                    {comparisonMode !== 'none' && previousProperty && (
-                      <div className="text-xs text-muted-foreground">vs {previousProperty.bookings}</div>
-                    )}
-                  </td>
-                  <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
-                    <div className="flex items-center gap-2">
-                      <div className="w-16 bg-muted rounded-full h-2">
-                        <div className={`h-2 rounded-full ${'bg-primary'}`} style={{ width: `${property.occupancyRate * 100}%` }} />
-                      </div>
-                      <span className={`text-sm font-medium ${'text-foreground'}`}>
-                        {formatPercentage(property.occupancyRate * 100, 1)}
-                      </span>
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {property.bookedNights} of {property.availableNights} nights
-                    </div>
-                  </td>
-                  {comparisonMode !== 'none' && (
-                    <td className={cn(tableStyles.td, 'whitespace-nowrap')}>
-                      {previousProperty ? (
-                        <div
-                          className={`flex items-center gap-1 ${isPositive ? 'text-success-fg' : trend < 0 ? 'text-danger-fg' : 'text-muted-foreground'}`}
-                        >
-                          {isPositive ? <TrendingUp className="size-4" /> : trend < 0 ? <TrendingDown className="size-4" /> : null}
-                          <span className="text-sm font-medium">{trend !== 0 ? `${Math.abs(trend).toFixed(0)}%` : '—'}</span>
-                        </div>
-                      ) : (
-                        <span className="text-sm text-muted-foreground/70">—</span>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              )
-            })}
+            {sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((row) => (
+              <tr
+                key={row.id}
+                className={cn(tableStyles.row, tableStyles.rowInteractive)}
+                tabIndex={0}
+                onClick={() => onOpen(row.id, row.name)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') onOpen(row.id, row.name)
+                }}
+              >
+                <td className={cn(tableStyles.td, 'whitespace-nowrap font-medium')}>{row.name}</td>
+                {figures(row)}
+              </tr>
+            ))}
           </tbody>
+          {rows.length > 1 && (
+            <tfoot>
+              <tr className="border-t border-border bg-muted/30">
+                <th scope="row" className={cn(tableStyles.td, 'whitespace-nowrap text-left font-medium')}>
+                  {total.name}
+                </th>
+                {figures(total)}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
-      <div className={CARD_FOOTER}>
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          totalItems={sortedProperties.length}
-          pageSize={PAGE_SIZE}
-          onPageChange={setCurrentPage}
-        />
-      </div>
-    </div>
+      {totalPages > 1 && (
+        <div className={CARD_FOOTER}>
+          <Pagination currentPage={page} totalPages={totalPages} totalItems={sorted.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
+        </div>
+      )}
+    </section>
   )
-})
-
-PropertyTable.displayName = 'PropertyTable'
+}

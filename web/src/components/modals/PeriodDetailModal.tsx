@@ -13,6 +13,7 @@ import { usePeriodDetail } from '@/hooks/use-api'
 import { CARD_FLAT, CARD_HEADER, CARD_INSET } from '@/lib/layout'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
 import { cn } from '@/lib/utils'
+import type { DateGranularity } from '@/utils/chart-helpers'
 import { formatStay } from '@/utils/formatters'
 
 const PAGE_SIZE = 8
@@ -73,8 +74,7 @@ interface PeriodDetailModalProps {
   month: string
   year: string
   day?: string
-  originalDate?: string
-  granularity?: 'daily' | 'weekly' | 'monthly'
+  granularity: DateGranularity
 }
 
 export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetailModalProps) => {
@@ -86,7 +86,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
     const clampStart = (d: string) => (d < filters.dateRange.from ? filters.dateRange.from : d)
     const clampEnd = (d: string) => (d > filters.dateRange.to ? filters.dateRange.to : d)
 
-    if (granularity === 'daily' && day) {
+    if (granularity === 'Daily' && day) {
       const dateStr = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
       const date = parseISO(dateStr)
       return {
@@ -94,7 +94,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
         dateRangeStart: dateStr,
         dateRangeEnd: dateStr,
       }
-    } else if (granularity === 'weekly' && day) {
+    } else if (granularity === 'Weekly' && day) {
       const dateStr = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
       const date = parseISO(dateStr)
       return {
@@ -136,8 +136,8 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
     filters.selectedTags.map((t) => t.id),
   )
 
-  // expenses are entered by month, so a day or a week leaves them out instead of carrying a whole month's
-  const isPartOfMonth = granularity === 'daily' || granularity === 'weekly'
+  // expenses are entered by month, so a day or a week shows net revenue, like the chart it was opened from
+  const isPartOfMonth = granularity === 'Daily' || granularity === 'Weekly'
   const operatingExpenses = isPartOfMonth ? 0 : (data?.costs?.operatingExpenses ?? 0)
   const revenueKept = (data?.costs?.netRevenue ?? 0) + (isPartOfMonth ? (data?.costs?.operatingExpenses ?? 0) : 0)
 
@@ -167,7 +167,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        errorMessage="Failed to load period details"
+        errorMessage="These dates didn't load"
         emptyMessage="No data for these dates"
         minHeight={400}
       >

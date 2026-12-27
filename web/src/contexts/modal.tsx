@@ -1,17 +1,11 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
+import type { DateGranularity } from '@/utils/chart-helpers'
 
 export type ModalType =
   | { type: 'property'; propertyId: string; propertyName: string; from?: string; to?: string }
-  | {
-      type: 'guest'
-      guestId: string
-      guestName: string
-      performanceData?: { isTopSpender?: boolean; isFrequent?: boolean; isNew?: boolean }
-    }
-  | { type: 'period'; month: string; year: string; day?: string; originalDate?: string; granularity?: 'daily' | 'weekly' | 'monthly' }
+  | { type: 'guest'; guestId: string; guestName: string }
+  | { type: 'period'; month: string; year: string; day?: string; granularity: DateGranularity }
   | { type: 'booking'; bookingId: string; guestName?: string }
-  | { type: 'property-month'; propertyId: string; propertyName: string; month: string; year: string }
-  | { type: 'financial-summary'; propertyId?: string; propertyName?: string }
   | {
       type: 'operating-expense-entry'
       propertyId: string

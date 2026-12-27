@@ -1,179 +1,134 @@
-import { Dot } from '@/components/Dot'
-import type React from 'react'
-import { useMemo } from 'react'
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { TooltipContentProps } from 'recharts'
 import { StatStrip } from '@/components/lead/StatStrip'
-import { StateWrapper } from '@/components/StateWrapper'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { ChartWrapper } from '@/components/ChartWrapper'
-import { formatCurrency } from '@/utils/formatters'
-import { chartFormatters, detectGranularity } from '@/utils/chart-helpers'
-import { CHART_INFRA, METRIC_COLORS, resolveToken, BAR_SPEC } from '@/lib/theme'
-import type { TooltipContentProps, MouseHandlerDataParam } from 'recharts'
-import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
+import { NoBookings } from '@/components/NoBookings'
 import { ChartLegend } from '@/components/charts/ChartLegend'
+import { FigureTooltip } from '@/components/charts/FigureTooltip'
+import { BAR_SPEC, CHART_INFRA, METRIC_COLORS, resolveToken } from '@/lib/theme'
+import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
+import { formatMoneyTick, clickedRow, detectGranularity, formatDateLabels, GRANULARITY_WORD, labelInterval } from '@/utils/chart-helpers'
+import { formatDollars } from '@/utils/formatters'
 
-// 'YYYY-MM' becomes 'Apr'; other granularities pass through unchanged
-const formatMonthTick = (value: string) =>
-  /^\d{4}-\d{2}$/.test(value) ? new Date(`${value}-01T00:00:00`).toLocaleDateString('en-US', { month: 'short' }) : value
+export interface CashFlowData {
+  collected: number
+  pending: number
+  upcoming: { next30Days: number; next90Days: number }
+  byMonth: { month: string; amount: number }[]
+}
 
-const CashFlowChartTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
+const HEIGHT = 360
+
+const CashFlowTooltip = ({ active, payload, label }: Partial<TooltipContentProps<number, string>>) => {
   if (!active || !payload?.length) return null
-  const rows = payload.filter((p) => (p.value as number) > 0)
+  const parts = payload.filter(({ value }) => Number(value) > 0)
   return (
-    <div className="bg-card p-3 rounded-lg shadow-lg border border-border">
-      <p className="font-semibold text-sm mb-2">{formatMonthTick(String(label))}</p>
-      <div className="space-y-1 text-xs">
-        {(rows.length ? rows : payload.slice(0, 1)).map((p) => (
-          <div key={String(p.dataKey)} className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Dot color={p.color} />
-              {p.name}
-            </span>
-            <span className="font-medium tabular-nums">{formatCurrency(p.value as number)}</span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <FigureTooltip
+      label={String(label)}
+      figures={(parts.length > 0 ? parts : payload.slice(0, 1)).map(({ name, value, color }) => ({
+        name: String(name),
+        value: formatDollars(Number(value)),
+        color,
+      }))}
+    />
   )
 }
 
-interface MonthEntry {
-  month: string
-  amount?: number
-  revenue?: number
-}
-
-interface CashFlowData {
-  collected: number
-  pending: number
-  collectionRate: number
-  upcoming: {
-    next30Days: number
-    next60Days: number
-    next90Days: number
-  }
-  byMonth: MonthEntry[]
-}
-
-interface CashFlowViewProps {
-  data: CashFlowData | null
-  loading: boolean
-  onPeriodClick?: (period: string) => void
-  comparisonMode?: string
-}
-
-export const CashFlowView: React.FC<CashFlowViewProps> = ({ data, loading, onPeriodClick }) => {
-  const monthlyData = useMemo(() => {
-    if (!data?.byMonth) return []
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    return data.byMonth.map((m) => {
-      const [year, month] = m.month.split('-').map(Number)
-      const monthStart = new Date(year, month - 1, 1)
-      const amount = m.amount || 0
-      return {
-        month: m.month,
-        collected: monthStart <= today ? amount : 0,
-        pending: monthStart > today ? amount : 0,
-      }
-    })
-  }, [data])
-
-  if (loading || !data) {
-    return (
-      <StateWrapper
-        loading={loading}
-        empty={!data && !loading}
-        emptyMessage="No cash flow data"
-        emptySubMessage="Choose dates to see your cash flow"
-        minHeight={300}
-      >
-        <div />
-      </StateWrapper>
-    )
-  }
+export const CashFlowView = ({ data, onPeriodClick }: { data: CashFlowData; onPeriodClick: (period: string) => void }) => {
+  const { collected, pending, upcoming, byMonth } = data
+  const labels = formatDateLabels(byMonth.map(({ month }) => month))
+  const now = new Date()
+  const rows = byMonth.map(({ month, amount }, i) => {
+    const [year, monthNumber, day = 1] = month.split('-').map(Number)
+    const hasStarted = new Date(year, monthNumber - 1, day) <= now
+    return { month, label: labels[i], collected: hasStarted ? amount : 0, pending: hasStarted ? 0 : amount }
+  })
+  const hasPending = rows.some((row) => row.pending > 0)
+  const hasRevenue = byMonth.some(({ amount }) => amount > 0)
 
   return (
     <div className="space-y-6">
       <StatStrip
         stats={[
+          { label: 'Collected', value: formatDollars(collected), tooltip: METRIC_DEFINITIONS.collected },
+          { label: 'Pending', value: formatDollars(pending), tooltip: METRIC_DEFINITIONS.pending },
           {
-            label: 'Collected',
-            value: formatCurrency(data.collected),
-            tooltip: METRIC_DEFINITIONS.collected,
-            note: `${data.collectionRate.toFixed(0)}% of revenue`,
+            label: 'Stays in the next 30 days',
+            value: formatDollars(upcoming.next30Days),
+            tooltip: METRIC_DEFINITIONS.pipeline30,
           },
-          { label: 'Pending', value: formatCurrency(data.pending), tooltip: METRIC_DEFINITIONS.pending },
-          { label: 'Next 30 days', value: formatCurrency(data.upcoming.next30Days), tooltip: METRIC_DEFINITIONS.pipeline30 },
-          { label: 'Next 90 days', value: formatCurrency(data.upcoming.next90Days), tooltip: METRIC_DEFINITIONS.pipeline90 },
+          {
+            label: 'Stays in the next 90 days',
+            value: formatDollars(upcoming.next90Days),
+            tooltip: METRIC_DEFINITIONS.pipeline90,
+          },
         ]}
       />
 
-      <ChartWrapper
-        responsive={false}
-        title={`${detectGranularity(monthlyData, 'month')} revenue`}
-        height={360}
-        noData={monthlyData.length === 0}
-        noDataMessage="No revenue in the selected dates"
-      >
-        <div className="h-full flex flex-col">
-          <div className="flex-1 min-h-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={monthlyData}
-                onClick={(e: MouseHandlerDataParam) => {
-                  if (e?.activeLabel && onPeriodClick) {
-                    onPeriodClick(String(e.activeLabel))
-                  }
-                }}
-                style={{ cursor: onPeriodClick ? 'pointer' : 'default' }}
-              >
-                <CartesianGrid vertical={false} stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
-                <XAxis
-                  dataKey="month"
-                  tickFormatter={formatMonthTick}
-                  tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  tickFormatter={chartFormatters.currency}
-                  tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip content={<CashFlowChartTooltip />} cursor={{ fill: 'var(--muted)', opacity: 0.3 }} isAnimationActive={false} />
-                <Bar
-                  dataKey="collected"
-                  stackId="revenue"
-                  name="Collected"
-                  fill={METRIC_COLORS.revenue}
-                  radius={BAR_SPEC.radiusUp}
-                  maxBarSize={BAR_SPEC.maxBarSize}
-                />
-                {/* the surface-colored stroke opens the gap between stacked segments */}
-                <Bar
-                  dataKey="pending"
-                  stackId="revenue"
-                  name="Pending"
-                  fill={CHART_INFRA.comparison}
-                  radius={BAR_SPEC.radiusUp}
-                  maxBarSize={BAR_SPEC.maxBarSize}
-                  stroke={resolveToken('--card')}
-                  strokeWidth={BAR_SPEC.gap}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+      {hasRevenue ? (
+        <ChartWrapper title={`Revenue by ${GRANULARITY_WORD[detectGranularity(byMonth.map(({ month }) => month))]}`} height={HEIGHT}>
+          <div className="flex h-full flex-col">
+            <div className="min-h-0 flex-1">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={rows}
+                  onClick={(event) => {
+                    const row = clickedRow(rows, event)
+                    if (row) onPeriodClick(row.month)
+                  }}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <CartesianGrid vertical={false} stroke={CHART_INFRA.grid} strokeOpacity={0.6} />
+                  <XAxis
+                    dataKey="label"
+                    interval={labelInterval(rows.length)}
+                    tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={formatMoneyTick}
+                    tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip content={<CashFlowTooltip />} cursor={{ fill: 'var(--muted)', opacity: 0.5 }} isAnimationActive={false} />
+                  <Bar
+                    dataKey="collected"
+                    stackId="revenue"
+                    name="Collected"
+                    fill={METRIC_COLORS.revenue}
+                    radius={BAR_SPEC.radiusUp}
+                    maxBarSize={BAR_SPEC.maxColumnSize}
+                  />
+                  {/* the surface-colored stroke opens the gap between stacked segments */}
+                  <Bar
+                    dataKey="pending"
+                    stackId="revenue"
+                    name="Pending"
+                    fill={CHART_INFRA.comparison}
+                    radius={BAR_SPEC.radiusUp}
+                    maxBarSize={BAR_SPEC.maxColumnSize}
+                    stroke={resolveToken('--card')}
+                    strokeWidth={BAR_SPEC.gap}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            {hasPending && (
+              <ChartLegend
+                className="mt-3"
+                items={[
+                  { label: 'Collected', color: METRIC_COLORS.revenue, shape: 'square' },
+                  { label: 'Pending', color: CHART_INFRA.comparison, shape: 'square' },
+                ]}
+              />
+            )}
           </div>
-          <ChartLegend
-            className="mt-3"
-            items={[
-              { label: 'Collected', color: METRIC_COLORS.revenue, shape: 'square' },
-              { label: 'Pending', color: CHART_INFRA.comparison, shape: 'square' },
-            ]}
-          />
-        </div>
-      </ChartWrapper>
+        </ChartWrapper>
+      ) : (
+        <NoBookings />
+      )}
     </div>
   )
 }

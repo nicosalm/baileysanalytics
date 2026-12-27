@@ -1,79 +1,22 @@
-import { getChartColor } from '@/lib/theme'
-import { formatCompactCurrency, formatPercentage } from './formatters'
+import type { MouseHandlerDataParam } from 'recharts'
+import { formatCompactCurrency } from './formatters'
 import { differenceInDays, parseISO } from 'date-fns'
 
-export const chartFormatters = {
-  // axis ticks fall on round numbers, so $75.0k reads as $75k
-  currency: (value: number) => formatCompactCurrency(value).replace(/\.0(?=[kM]$)/, ''),
-  percentage: (value: number) => formatPercentage(value, 1),
-  number: (value: number) => value.toLocaleString(),
-  compact: (value: number) => {
-    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`
-    if (value >= 1000) return `${(value / 1000).toFixed(1)}K`
-    return value.toString()
-  },
-}
-
-export { getChartColor }
-
-export interface ComparisonData {
-  label: string
-  current: number
-  previous: number
-  change: number
-  changePercent: number
-}
+// axis ticks fall on round numbers, so $75.0k reads as $75k
+export const formatMoneyTick = (value: number) => formatCompactCurrency(value).replace(/\.0(?=[kM]$)/, '')
 
 export type DateGranularity = 'Daily' | 'Weekly' | 'Monthly'
 
-export function detectGranularity(data: Array<Record<string, string | number | undefined>>, dateField = 'month'): DateGranularity {
-  if (!data || data.length === 0) return 'Monthly'
+// for titles, as in "Tax by month"
+export const GRANULARITY_WORD: Record<DateGranularity, string> = { Daily: 'day', Weekly: 'week', Monthly: 'month' }
 
-  const rawFirst = data[0][dateField]
-  if (!rawFirst || typeof rawFirst !== 'string') return 'Monthly'
-  const firstDate = rawFirst
+const DAYS_IN_WEEK = 7
 
-  // Check if it's explicitly marked as weekly (contains "Week of")
-  if (firstDate.includes('Week of')) {
-    return 'Weekly'
-  }
-
-  // Check if it's a monthly format (YYYY-MM)
-  if (firstDate.match(/^\d{4}-\d{2}$/)) {
-    return 'Monthly'
-  }
-
-  // For YYYY-MM-DD format, we need to check the interval between dates
-  if (firstDate.match(/^\d{4}-\d{2}-\d{2}$/) && data.length >= 2) {
-    const rawSecond = data[1][dateField]
-    if (rawSecond && typeof rawSecond === 'string' && rawSecond.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      const date1 = parseISO(firstDate)
-      const date2 = parseISO(rawSecond)
-      // Use date-fns for consistent date difference calculation
-      const diffDays = differenceInDays(date2, date1)
-
-      // Weekly data: exactly 7 days between points
-      if (diffDays === 7) {
-        return 'Weekly'
-      }
-      // Daily data: 1 day between points (allowing 2 for weekends/gaps)
-      if (diffDays >= 1 && diffDays <= 2) {
-        return 'Daily'
-      }
-      // Monthly data: 28-31 days (varies by month)
-      if (diffDays >= 28 && diffDays <= 31) {
-        return 'Monthly'
-      }
-    }
-  }
-
-  // Check if it's a daily format (YYYY-MM-DD or MM/DD) as fallback
-  if (firstDate.match(/^\d{4}-\d{2}-\d{2}$/) || firstDate.match(/^\d{2}\/\d{2}$/)) {
-    return 'Daily'
-  }
-
-  // Default to monthly
-  return 'Monthly'
+// how far apart the dates of a chart are. the server writes a month as YYYY-MM, and a week or a day as its first date
+export const detectGranularity = (dates: string[]): DateGranularity => {
+  const [first, second] = dates
+  if (!first || first.length === 'YYYY-MM'.length) return 'Monthly'
+  return second && differenceInDays(parseISO(second), parseISO(first)) === DAYS_IN_WEEK ? 'Weekly' : 'Daily'
 }
 
 export function formatChartDate(dateStr: string): string {
@@ -98,9 +41,38 @@ export function formatChartDate(dateStr: string): string {
   return dateStr
 }
 
-export function formatChartData<T extends Record<string, string | number | undefined | null>>(data: T[], dateField = 'month'): T[] {
-  return data.map((item) => ({
-    ...item,
-    [dateField]: typeof item[dateField] === 'string' ? formatChartDate(item[dateField]) : item[dateField],
-  }))
+// labels for a run of dates; the year is left out when they all share it
+export const formatDateLabels = (dates: string[]): string[] => {
+  const isOneYear = new Set(dates.map((date) => date.slice(0, 4))).size <= 1
+  return dates.map((date) => {
+    const label = formatChartDate(date)
+    return isOneYear && /^\d{4}-\d{2}$/.test(date) ? label.slice(0, 3) : label
+  })
 }
+
+// up to a year of months shows every label that fits. a longer run is labeled at an even step
+const MAX_FREE_LABELS = 12
+export const labelInterval = (count: number) => (count > MAX_FREE_LABELS ? 'equidistantPreserveStart' : 'preserveEnd')
+
+const AXIS_STEPS = [1, 2, 2.5, 5, 10]
+const AXIS_INTERVALS = 4
+// an axis below this would label cents
+const SMALLEST_AMOUNT = 100
+
+// round amounts that hold every value. a small loss dips under the zero line instead of adding a whole empty step
+export const moneyAxis = (values: number[]) => {
+  const max = Math.max(...values, 0)
+  const min = Math.min(...values, 0)
+  const rough = Math.max(max, -min, SMALLEST_AMOUNT) / AXIS_INTERVALS
+  const size = 10 ** Math.floor(Math.log10(rough))
+  const step = size * (AXIS_STEPS.find((n) => n * size >= rough) ?? 10)
+  const isSmallLoss = min < 0 && -min < step / 2
+  const first = isSmallLoss ? 0 : Math.floor(min / step)
+  const last = Math.max(Math.ceil(max / step), 1)
+  const ticks = Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step)
+  return { ticks, domain: [isSmallLoss ? min * 1.5 : first * step, last * step] as [number, number] }
+}
+
+// the row under the pointer when a chart is clicked
+export const clickedRow = <T>(rows: T[], event: MouseHandlerDataParam): T | undefined =>
+  event?.activeTooltipIndex == null ? undefined : rows[Number(event.activeTooltipIndex)]

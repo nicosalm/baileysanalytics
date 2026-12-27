@@ -1,29 +1,27 @@
-import { createContext, useContext, useState, type ReactNode, useCallback, useEffect, useRef } from 'react'
-import { useSearchParams, useLocation } from 'react-router-dom'
-import type { DashboardTab, FilterState, Tag, DateRange } from '@/types/dashboard'
-import { formatDateISO, getYear, getMonth } from '@baileys/utils'
-import { MS_PER_DAY } from '@baileys/constants'
-import { isValidDateString, filterValidUUIDs } from '@/utils/validation'
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
+import { formatDateISO, startOfYear } from '@baileys/utils'
+import type { DashboardTab, DateRange, FilterState, Tag } from '@/types/dashboard'
 import type { Season } from '@/types/season'
-import { useEarliestBookingDate, useSeasons } from '@/hooks/use-api'
-import { openingComparison } from '@/utils/comparison'
+import { useEarliestBookingDate, useSeasons, useTags } from '@/hooks/use-api'
+import { useUpdateParams } from '@/hooks/use-update-params'
+import { filterValidUUIDs, isValidDateString } from '@/utils/validation'
+import { getComparison, readChoice, writeChoice, type Comparison, type ComparisonChoice } from '@/utils/comparison'
 import { getCurrentSeasonDates, getPreviousSeasonDates, hasSeasonStartedThisYear } from '@/utils/season-dates'
 
 type DashboardContextValue = {
   activeTab: DashboardTab
-  setActiveTab: (tab: DashboardTab) => void
   filters: FilterState
-  comparisonMode: 'none' | 'previous-period' | 'previous-year'
-  comparisonRange?: DateRange
-  comparisonLabel: string
-  updateDateRange: (range: DateRange, comparison?: DateRange, label?: string) => void
-  resetDateRange: () => void
+  // what the figures are compared with, if anything
+  comparison: Comparison | null
+  // null until the owner chooses one
+  comparisonChoice: ComparisonChoice | null
+  setComparison: (choice: ComparisonChoice) => void
+  updateDateRange: (range: DateRange) => void
   toggleTag: (tag: Tag) => void
-  clearTags: () => void
   toggleProperty: (propertyId: string) => void
   applyGroupSelection: (propertyIds: string[], action: 'add' | 'remove') => void
   clearFilters: () => void
-  getShareableUrl: () => string
   // false until the opening period is known; tabs wait for it so their first request is the right one
   periodSettled: boolean
 }
@@ -39,328 +37,127 @@ export const useDashboard = () => {
   return context
 }
 
-const getDefaultDateRange = (activeSeasons?: Season[]): DateRange => {
+const TABS: readonly DashboardTab[] = ['overview', 'financial', 'properties', 'occupancy', 'guests']
+
+// a tenant with exactly one active season opens on that season, and every other on the year to date
+const getOpeningRange = (seasons: Season[] | undefined): DateRange => {
+  const active = (seasons ?? []).filter((season) => season.isActive)
+  if (active.length === 1) return hasSeasonStartedThisYear(active[0]) ? getCurrentSeasonDates(active[0]) : getPreviousSeasonDates(active[0])
   const today = new Date()
-  const currentYear = getYear(today)
-  const currentMonth = getMonth(today) + 1
-  const currentDay = today.getDate()
+  return { from: formatDateISO(startOfYear(today)), to: formatDateISO(today) }
+}
 
-  if (activeSeasons && activeSeasons.length > 0) {
-    const season = activeSeasons[0]
-
-    const inSeason =
-      season.startMonth <= season.endMonth
-        ? (currentMonth > season.startMonth || (currentMonth === season.startMonth && currentDay >= season.startDay)) &&
-          (currentMonth < season.endMonth || (currentMonth === season.endMonth && currentDay <= season.endDay))
-        : currentMonth > season.startMonth ||
-          (currentMonth === season.startMonth && currentDay >= season.startDay) ||
-          currentMonth < season.endMonth ||
-          (currentMonth === season.endMonth && currentDay <= season.endDay)
-
-    const seasonStart = new Date(currentYear, season.startMonth - 1, season.startDay)
-    const hasStarted = today >= seasonStart || (season.startMonth > season.endMonth && currentMonth <= season.endMonth)
-
-    if (!hasStarted) {
-      const startDate = new Date(currentYear - 1, season.startMonth - 1, season.startDay)
-      const endDate =
-        season.startMonth <= season.endMonth
-          ? new Date(currentYear - 1, season.endMonth - 1, season.endDay)
-          : new Date(currentYear, season.endMonth - 1, season.endDay)
-      return {
-        from: formatDateISO(startDate),
-        to: formatDateISO(endDate),
-      }
-    } else if (inSeason) {
-      const startDate =
-        season.startMonth > season.endMonth && currentMonth <= season.endMonth
-          ? new Date(currentYear - 1, season.startMonth - 1, season.startDay)
-          : new Date(currentYear, season.startMonth - 1, season.startDay)
-      return {
-        from: formatDateISO(startDate),
-        to: formatDateISO(today),
-      }
-    } else {
-      const startDate = new Date(currentYear, season.startMonth - 1, season.startDay)
-      const endDate =
-        season.startMonth <= season.endMonth
-          ? new Date(currentYear, season.endMonth - 1, season.endDay)
-          : new Date(currentYear + 1, season.endMonth - 1, season.endDay)
-      return {
-        from: formatDateISO(startDate),
-        to: formatDateISO(endDate > today ? today : endDate),
-      }
-    }
+const readDateRange = (params: URLSearchParams, opening: DateRange): DateRange => {
+  const read = (key: 'from' | 'to') => {
+    const date = params.get(key)
+    return date && isValidDateString(date) ? date : opening[key]
   }
-
-  return {
-    from: formatDateISO(new Date(currentYear, 0, 1)),
-    to: formatDateISO(today),
-  }
+  const range = { from: read('from'), to: read('to') }
+  return range.from <= range.to ? range : opening
 }
 
-// a tenant with exactly one active season opens on that season instead of year to date
-const seasonOpeningRange = (seasons: Season[] | undefined): DateRange | null => {
-  const active = (seasons ?? []).filter((s) => s.isActive)
-  if (active.length !== 1) return null
-  return hasSeasonStartedThisYear(active[0]) ? getCurrentSeasonDates(active[0]) : getPreviousSeasonDates(active[0])
+const readIds = (list: string | null) => filterValidUUIDs((list ?? '').split(',').filter(Boolean))
+
+const writeIds = (params: URLSearchParams, key: 'tags' | 'properties', ids: string[]) => {
+  if (ids.length > 0) params.set(key, ids.join(','))
+  else params.delete(key)
 }
 
-const initialFilters: FilterState = {
-  dateRange: getDefaultDateRange(),
-  selectedTags: [],
-  selectedProperties: [],
-}
+const toggle = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id])
 
-const parseUrlFilters = (searchParams: URLSearchParams): Partial<FilterState> => {
-  const filters: Partial<FilterState> = {}
-  const defaultRange = getDefaultDateRange()
+// the dates, filters and comparison live in the URL, so a refresh, the back button and a shared link show the same view
+export const DashboardProvider = ({ children }: { children: ReactNode }) => {
+  const [searchParams] = useSearchParams()
+  const update = useUpdateParams()
+  const { pathname } = useLocation()
+  const { data: seasons, isLoading: seasonsLoading } = useSeasons()
+  const { data: earliestBooking, isLoading: earliestLoading } = useEarliestBookingDate()
+  const { data: tags } = useTags()
+
+  const activeTab = TABS.find((tab) => pathname.endsWith(`/${tab}`)) ?? 'overview'
+
+  // once settled it stays settled, so a later refetch never takes the page away
+  const [periodSettled, setPeriodSettled] = useState(false)
+  if (!periodSettled && !seasonsLoading && !earliestLoading) setPeriodSettled(true)
 
   const from = searchParams.get('from')
   const to = searchParams.get('to')
+  const tagList = searchParams.get('tags')
+  const propertyList = searchParams.get('properties')
+  const compare = searchParams.get('compare')
 
-  if (from || to) {
-    const validFrom = from && isValidDateString(from) ? from : defaultRange.from
-    const validTo = to && isValidDateString(to) ? to : defaultRange.to
+  // biome-ignore lint/correctness/useExhaustiveDependencies: from and to are all it reads from the URL
+  const dateRange = useMemo(() => readDateRange(searchParams, getOpeningRange(seasons)), [from, to, seasons])
+  const selectedTags = useMemo(
+    () => readIds(tagList).map((id) => tags?.find((tag) => tag.id === id) ?? { id, name: '', type: 'custom' as const }),
+    [tagList, tags],
+  )
+  const selectedProperties = useMemo(() => readIds(propertyList), [propertyList])
+  const filters = useMemo(() => ({ dateRange, selectedTags, selectedProperties }), [dateRange, selectedTags, selectedProperties])
 
-    if (new Date(validFrom) <= new Date(validTo)) {
-      filters.dateRange = {
-        from: validFrom,
-        to: validTo,
-      }
-    } else {
-      filters.dateRange = defaultRange
-    }
-  }
+  const comparisonChoice = useMemo(() => readChoice(compare), [compare])
+  const comparison = useMemo(
+    () =>
+      getComparison(dateRange, comparisonChoice, {
+        season: seasons?.find((season) => season.isActive),
+        earliestBooking,
+        today: formatDateISO(new Date()),
+      }),
+    [dateRange, comparisonChoice, seasons, earliestBooking],
+  )
 
-  const tags = searchParams.get('tags')
-  if (tags) {
-    const tagIds = tags.split(',').filter(Boolean)
-    const validTagIds = filterValidUUIDs(tagIds)
+  const updateDateRange = useCallback(
+    (range: DateRange) =>
+      update((params) => {
+        params.set('from', range.from)
+        params.set('to', range.to)
+      }),
+    [update],
+  )
 
-    filters.selectedTags = validTagIds.map((id) => ({
-      id,
-      name: '',
-      type: 'custom' as const,
-    }))
-  }
+  const setComparison = useCallback((choice: ComparisonChoice) => update((params) => params.set('compare', writeChoice(choice))), [update])
 
-  const properties = searchParams.get('properties')
-  if (properties) {
-    const propertyIds = properties.split(',').filter(Boolean)
-    filters.selectedProperties = filterValidUUIDs(propertyIds)
-  }
+  const toggleTag = useCallback(
+    (tag: Tag) => update((params) => writeIds(params, 'tags', toggle(readIds(params.get('tags')), tag.id))),
+    [update],
+  )
 
-  return filters
-}
+  const toggleProperty = useCallback(
+    (propertyId: string) => update((params) => writeIds(params, 'properties', toggle(readIds(params.get('properties')), propertyId))),
+    [update],
+  )
 
-const serializeFiltersToUrl = (filters: FilterState, searchParams: URLSearchParams): URLSearchParams => {
-  const newParams = new URLSearchParams(searchParams)
-  const defaultRange = getDefaultDateRange()
+  const applyGroupSelection = useCallback(
+    (propertyIds: string[], action: 'add' | 'remove') =>
+      update((params) => {
+        const others = readIds(params.get('properties')).filter((id) => !propertyIds.includes(id))
+        writeIds(params, 'properties', action === 'add' ? [...others, ...propertyIds] : others)
+      }),
+    [update],
+  )
 
-  // Date range
-  if (filters.dateRange.from !== defaultRange.from) {
-    newParams.set('from', filters.dateRange.from)
-  } else {
-    newParams.delete('from')
-  }
-
-  if (filters.dateRange.to !== defaultRange.to) {
-    newParams.set('to', filters.dateRange.to)
-  } else {
-    newParams.delete('to')
-  }
-
-  if (filters.selectedTags.length > 0) {
-    newParams.set('tags', filters.selectedTags.map((t) => t.id).join(','))
-  } else {
-    newParams.delete('tags')
-  }
-
-  if (filters.selectedProperties.length > 0) {
-    newParams.set('properties', filters.selectedProperties.join(','))
-  } else {
-    newParams.delete('properties')
-  }
-
-  return newParams
-}
-
-export const DashboardProvider = ({ children }: { children: ReactNode }) => {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const location = useLocation()
-  const [comparisonMode, setComparisonMode] = useState<'none' | 'previous-period' | 'previous-year'>('none')
-  const [comparisonRange, setComparisonRange] = useState<DateRange | undefined>()
-  const [comparisonLabel, setComparisonLabel] = useState('')
-  const isInitialMount = useRef(true)
-
-  const getActiveTabFromPath = (): DashboardTab => {
-    const pathSegments = location.pathname.split('/')
-    const tab = pathSegments[pathSegments.length - 1] as DashboardTab
-    const validTabs = ['overview', 'financial', 'occupancy', 'properties', 'guests']
-    if (tab && validTabs.includes(tab)) {
-      return tab
-    }
-    return 'overview'
-  }
-
-  const [activeTab, setActiveTab] = useState<DashboardTab>(getActiveTabFromPath)
-
-  const getInitialFilters = (): FilterState => {
-    const urlFilters = parseUrlFilters(searchParams)
-    return {
-      ...initialFilters,
-      ...urlFilters,
-    }
-  }
-
-  const [filters, setFilters] = useState<FilterState>(getInitialFilters)
-
-  // decided during render rather than in an effect, so no tab ever fetches the
-  // year-to-date range that a season is about to replace
-  const { data: seasons, isLoading: seasonsLoading } = useSeasons()
-  const [periodSettled, setPeriodSettled] = useState(() => filters.dateRange.from !== initialFilters.dateRange.from)
-  const { data: earliestBooking, isLoading: earliestLoading } = useEarliestBookingDate()
-  const [comparisonSettled, setComparisonSettled] = useState(false)
-  if (!comparisonSettled && !seasonsLoading && !earliestLoading) {
-    const dateRange = (!periodSettled && seasonOpeningRange(seasons)) || filters.dateRange
-    if (!periodSettled) {
-      setPeriodSettled(true)
-      setFilters((prev) => ({ ...prev, dateRange }))
-    }
-    setComparisonSettled(true)
-    const comparison = openingComparison(
-      dateRange,
-      seasons?.find((s) => s.isActive),
-      earliestBooking,
-    )
-    if (comparison) {
-      setComparisonRange(comparison.range)
-      setComparisonLabel(comparison.label)
-      setComparisonMode('previous-year')
-    }
-  }
-
-  useEffect(() => {
-    const newTab = getActiveTabFromPath()
-    setActiveTab(newTab)
-  }, [location.pathname])
-
-  useEffect(() => {
-    if (isInitialMount.current) {
-      isInitialMount.current = false
-      return
-    }
-
-    const newParams = serializeFiltersToUrl(filters, searchParams)
-    setSearchParams(newParams, { replace: true })
-  }, [filters, searchParams, setSearchParams])
-
-  useEffect(() => {
-    const handlePopState = () => {
-      const urlFilters = parseUrlFilters(new URLSearchParams(window.location.search))
-      setFilters((prev) => ({
-        ...prev,
-        ...urlFilters,
-      }))
-    }
-
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [])
-
-  const updateDateRange = useCallback((range: DateRange, comparison?: DateRange, label?: string) => {
-    setFilters((prev) => ({ ...prev, dateRange: range }))
-    setComparisonRange(comparison)
-    setComparisonLabel(label || '')
-    if (!comparison) {
-      setComparisonMode('none')
-    } else {
-      const mainFrom = new Date(range.from)
-      const compFrom = new Date(comparison.from)
-      const daysDiff = Math.abs((mainFrom.getTime() - compFrom.getTime()) / MS_PER_DAY)
-
-      // detect year-based comparisons (1 year, 2 years, etc.)
-      const nearestYearMultiple = Math.round(daysDiff / 365)
-      if (nearestYearMultiple >= 1 && Math.abs(daysDiff - nearestYearMultiple * 365) < 65) {
-        setComparisonMode('previous-year')
-      } else {
-        setComparisonMode('previous-period')
-      }
-    }
-  }, [])
-
-  const resetDateRange = useCallback(() => {
-    setFilters((prev) => ({ ...prev, dateRange: getDefaultDateRange() }))
-  }, [])
-
-  const toggleTag = useCallback((tag: Tag) => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedTags: prev.selectedTags.some((t) => t.id === tag.id)
-        ? prev.selectedTags.filter((t) => t.id !== tag.id)
-        : [...prev.selectedTags, tag],
-    }))
-  }, [])
-
-  const clearTags = useCallback(() => {
-    setFilters((prev) => ({ ...prev, selectedTags: [] }))
-  }, [])
-
-  const toggleProperty = useCallback((propertyId: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedProperties: prev.selectedProperties.includes(propertyId)
-        ? prev.selectedProperties.filter((id) => id !== propertyId)
-        : [...prev.selectedProperties, propertyId],
-    }))
-  }, [])
-
-  const applyGroupSelection = useCallback((propertyIds: string[], action: 'add' | 'remove') => {
-    setFilters((prev) => {
-      const current = new Set(prev.selectedProperties)
-      if (action === 'add') {
-        propertyIds.forEach((id) => current.add(id))
-      } else {
-        propertyIds.forEach((id) => current.delete(id))
-      }
-      return { ...prev, selectedProperties: Array.from(current) }
-    })
-  }, [])
-
-  const clearFilters = useCallback(() => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedTags: [],
-      selectedProperties: [],
-    }))
-    setComparisonRange(undefined)
-    setComparisonMode('none')
-    setComparisonLabel('')
-  }, [])
-
-  const getShareableUrl = useCallback(() => {
-    const url = new URL(window.location.href)
-    url.search = searchParams.toString()
-    return url.toString()
-  }, [searchParams])
+  const clearFilters = useCallback(
+    () =>
+      update((params) => {
+        params.delete('tags')
+        params.delete('properties')
+      }),
+    [update],
+  )
 
   return (
     <DashboardContext.Provider
       value={{
         activeTab,
-        setActiveTab,
         filters,
-        comparisonMode,
-        comparisonRange,
-        comparisonLabel,
+        comparison,
+        comparisonChoice,
+        setComparison,
         updateDateRange,
-        resetDateRange,
         toggleTag,
-        clearTags,
         toggleProperty,
         applyGroupSelection,
         clearFilters,
-        getShareableUrl,
         periodSettled,
       }}
     >

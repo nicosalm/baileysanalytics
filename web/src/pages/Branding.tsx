@@ -23,6 +23,8 @@ import {
   ReferenceLine,
 } from 'recharts'
 
+const noop = () => {}
+
 const LOGO_FILLS = [
   { hex: '#1d3b5c', label: 'Harbor', token: '--logo-fg' },
   { hex: '#86a5c3', label: 'Water', token: '--logo-water' },
@@ -365,25 +367,19 @@ export const Branding = () => {
         {/* Metric Cards */}
         <Section title="Metric Cards">
           <p className="text-sm text-muted-foreground mb-6">
-            Main figures lead a page and secondary ones support them. A click opens the figure's page, or copies it where there is none.
+            The main figures of the Overview. The whole card opens the page the figure comes from.
           </p>
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <MetricCard label="Revenue" value={48250} format="currency" trend={{ value: 12.3, isPositive: true }} />
-              <MetricCard
-                label="Occupancy"
-                value={62.1}
-                format="percent"
-                trend={{ value: -4.2, isPositive: false }}
-                progress={{ previous: 66 }}
-              />
-              <MetricCard label="Bookings" value={47} format="number" />
-              <MetricCard label="Guests" value={126} format="number" />
-            </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <MetricCard label="Average stay" value="4.2 nights" size="secondary" />
-              <MetricCard label="Repeat guests" value={8.3} format="percent" size="secondary" />
-            </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <MetricCard label="Revenue" value="$48,250" trend={{ value: 12.3, isPositive: true }} onClick={noop} />
+            <MetricCard
+              label="Occupancy"
+              value="62.1%"
+              trend={{ value: -4.2, isPositive: false }}
+              share={{ value: 62.1, previous: 66 }}
+              onClick={noop}
+            />
+            <MetricCard label="Bookings" value="47" note="12 upcoming" onClick={noop} />
+            <MetricCard label="Guests" value="126" onClick={noop} />
           </div>
         </Section>
 
@@ -391,8 +387,8 @@ export const Branding = () => {
         <Section title="Chart Styling">
           <p className="text-sm text-muted-foreground mb-6">
             All charts use Recharts, wrapped in <code className="text-xs bg-muted px-1.5 py-0.5 rounded">ChartWrapper</code> for consistent
-            card framing, loading/error/empty states, and optional info banners. Colors resolve from CSS custom properties at render time
-            via <code className="text-xs bg-muted px-1.5 py-0.5 rounded">resolveToken()</code> so charts stay in sync with the theme.
+            card framing and empty states. Colors resolve from CSS custom properties at render time via{' '}
+            <code className="text-xs bg-muted px-1.5 py-0.5 rounded">resolveToken()</code> so charts stay in sync with the theme.
           </p>
 
           <div className="space-y-8">
@@ -522,13 +518,7 @@ export const Branding = () => {
             <div>
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">Chart Wrapper States</h3>
               <div className="grid md:grid-cols-3 gap-4">
-                <ChartWrapper title="Loading State" loading height={160}>
-                  <span />
-                </ChartWrapper>
-                <ChartWrapper title="Error State" error="Connection timeout" height={160}>
-                  <span />
-                </ChartWrapper>
-                <ChartWrapper title="Empty State" noData noDataMessage="No bookings in period" height={160}>
+                <ChartWrapper title="Empty State" noData noDataMessage="No bookings in these dates" height={160}>
                   <span />
                 </ChartWrapper>
               </div>

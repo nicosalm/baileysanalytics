@@ -22,25 +22,41 @@ const capRows = (rows: RankedRow[]): RankedRow[] => {
 }
 
 // shares of a whole as rows, largest first, so names, amounts and shares are read without a legend
-export const RankedBars = ({ rows, format }: { rows: RankedRow[]; format: (value: number) => string }) => {
+export const RankedBars = ({
+  rows,
+  format,
+  isCompact = false,
+}: {
+  rows: RankedRow[]
+  format: (value: number) => string
+  // the amount sits beside the share instead of under the bar
+  isCompact?: boolean
+}) => {
   const total = sumBy(rows, (row) => row.value)
   return (
-    <ul className="space-y-5">
+    <ul className={isCompact ? 'space-y-3.5' : 'space-y-5'}>
       {capRows(rows).map(({ name, value, color, detail }) => {
         const share = total > 0 ? (value / total) * 100 : 0
         return (
           <li key={name}>
             <div className="flex items-baseline justify-between gap-4 text-sm">
               <span className="min-w-0 truncate font-medium">{name}</span>
-              <span className="shrink-0 font-semibold tabular-nums">{formatPercentage(share, 0)}</span>
+              <span className="shrink-0 font-semibold tabular-nums">
+                {isCompact ? format(value) : formatPercentage(share, 0)}
+                {isCompact && (
+                  <span className="ml-2 inline-block w-8 text-right font-normal text-muted-foreground">{formatPercentage(share, 0)}</span>
+                )}
+              </span>
             </div>
-            <div className="mt-2 h-2 rounded-full bg-muted" aria-hidden>
+            <div className={isCompact ? 'mt-1.5 h-1.5 rounded-full bg-muted' : 'mt-2 h-2 rounded-full bg-muted'} aria-hidden>
               <div className="h-full rounded-full" style={{ width: `${share}%`, backgroundColor: color }} />
             </div>
-            <p className="mt-1.5 flex justify-between gap-4 text-xs text-muted-foreground tabular-nums">
-              <span>{format(value)}</span>
-              {detail && <span>{detail}</span>}
-            </p>
+            {!isCompact && (
+              <p className="mt-1.5 flex justify-between gap-4 text-xs text-muted-foreground tabular-nums">
+                <span>{format(value)}</span>
+                {detail && <span>{detail}</span>}
+              </p>
+            )}
           </li>
         )
       })}

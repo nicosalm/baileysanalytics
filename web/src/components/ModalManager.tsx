@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react'
+import { dialogStyles } from '@/components/ui/dialog-styles'
 import { useModal } from '@/contexts/modal'
+import { cn } from '@/lib/utils'
 import { LoadingState } from './LoadingState'
 
 // Lazy load all modals for better performance
@@ -29,9 +31,7 @@ export const ModalManager = () => {
         )
 
       case 'guest':
-        return (
-          <GuestDetailModal guestId={activeModal.guestId} guestName={activeModal.guestName} performanceData={activeModal.performanceData} />
-        )
+        return <GuestDetailModal guestId={activeModal.guestId} guestName={activeModal.guestName} />
 
       case 'period':
         return (
@@ -39,23 +39,12 @@ export const ModalManager = () => {
             month={activeModal.month}
             year={activeModal.year}
             day={activeModal.day}
-            originalDate={activeModal.originalDate}
             granularity={activeModal.granularity}
           />
         )
 
       case 'booking':
         return <BookingDetailModal bookingId={activeModal.bookingId} guestName={activeModal.guestName} />
-
-      case 'property-month': {
-        const monthDate = new Date(parseInt(activeModal.year, 10), parseInt(activeModal.month, 10) - 1)
-        const monthFrom = `${activeModal.year}-${activeModal.month.padStart(2, '0')}-01`
-        const lastDay = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0).getDate()
-        const monthTo = `${activeModal.year}-${activeModal.month.padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
-        return (
-          <PropertyDetailModal propertyId={activeModal.propertyId} propertyName={activeModal.propertyName} from={monthFrom} to={monthTo} />
-        )
-      }
 
       case 'operating-expense-entry':
         return (
@@ -75,8 +64,9 @@ export const ModalManager = () => {
   return (
     <Suspense
       fallback={
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-background rounded-lg p-8">
+        // the same frame the dialog opens in, so a slow connection shows one scrim instead of two colors
+        <div className={cn(dialogStyles.scrim, 'grid place-items-center')}>
+          <div className={cn(dialogStyles.surface, 'px-12')}>
             <LoadingState />
           </div>
         </div>

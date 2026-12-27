@@ -111,7 +111,7 @@ export const OperatingExpenseEntryModal = ({
       const validRows = expenseRows.filter((row) => row.category && row.amount > 0)
 
       if (validRows.length === 0) {
-        addToast('error', 'Please add at least one expense with an amount')
+        addToast('error', 'Add at least one expense with an amount')
         return
       }
 
@@ -128,10 +128,10 @@ export const OperatingExpenseEntryModal = ({
         })),
       })
 
-      addToast('success', 'Operating expenses saved successfully')
+      addToast('success', 'Expenses saved')
       closeModal()
     } catch (error) {
-      addToast('error', 'Failed to save operating expenses')
+      addToast('error', "Your expenses weren't saved. Try again in a moment.")
     } finally {
       setIsSubmitting(false)
     }

@@ -10,6 +10,7 @@ import { useOptionalModal } from '@/contexts/modal'
 import { useOptionalDashboard } from '@/contexts/dashboard'
 import { useEarliestBookingDate, useProperties, useSeasons, useTags } from '@/hooks/use-api'
 import { api } from '@/lib/api'
+import { formatRangeShort } from '@/utils/formatters'
 import { buildPeriodOptions } from '@/utils/period-options'
 import { useIsAdmin } from '@/components/AccountMenu'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -224,12 +225,9 @@ export const CommandPalette = () => {
           return {
             id: `period-${option.id}`,
             label: option.label,
-            hint: isCurrent ? 'Current' : 'Period',
+            hint: isCurrent ? 'Current' : formatRangeShort(range),
             keywords: ['period', 'date range'],
-            // a new period clears any comparison, so re-choosing the current one changes nothing
-            run: () => {
-              if (!isCurrent) dashboard.updateDateRange(range)
-            },
+            run: () => dashboard.updateDateRange(range),
           }
         }),
       })

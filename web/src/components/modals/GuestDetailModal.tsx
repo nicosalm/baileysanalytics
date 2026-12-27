@@ -14,14 +14,13 @@ import { Pagination } from '@/components/Pagination'
 import { StateWrapper } from '@/components/StateWrapper'
 import { StatusBadge } from '@/components/StatusBadge'
 import { tableStyles } from '@/components/tables/table-styles'
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { useModal } from '@/contexts/modal'
 import { useGuestDetail } from '@/hooks/use-api'
 import { CARD_FLAT, CARD_FOOTER, CARD_INSET, CARD_X } from '@/lib/layout'
 import { BAR_SPEC, CHART_INFRA, getChargeColor, METRIC_COLORS } from '@/lib/theme'
 import { cn } from '@/lib/utils'
-import { chartFormatters } from '@/utils/chart-helpers'
+import { formatMoneyTick } from '@/utils/chart-helpers'
 import { formatStay } from '@/utils/formatters'
 
 const MODAL_PAGE_SIZE = 8
@@ -124,7 +123,6 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
             <tr className={tableStyles.headRow}>
               <th className={tableStyles.th}>Property</th>
               <th className={cn(tableStyles.th, 'hidden sm:table-cell')}>Dates</th>
-              <th className={cn(tableStyles.th, 'hidden sm:table-cell')}>Status</th>
               <th className={cn(tableStyles.th, 'text-right')}>Amount</th>
               <th className={cn(tableStyles.th, 'w-10')}>
                 <span className="sr-only">OwnerRez</span>
@@ -158,7 +156,10 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
                           </button>
                         )}
                         <div>
-                          <div className="font-medium">{booking.propertyName}</div>
+                          <div className="flex items-center gap-2 font-medium">
+                            {booking.propertyName}
+                            <StatusBadge status={booking.status} />
+                          </div>
                           <div className="text-xs text-muted-foreground">
                             {booking.nights} {booking.nights === 1 ? 'night' : 'nights'}, {booking.platform}
                           </div>
@@ -170,9 +171,6 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
                     </td>
                     <td className={cn(tableStyles.td, 'hidden whitespace-nowrap sm:table-cell')}>
                       {formatStay(booking.arrival, booking.departure)}
-                    </td>
-                    <td className={cn(tableStyles.td, 'hidden sm:table-cell')}>
-                      <StatusBadge status={booking.status || 'unknown'} />
                     </td>
                     <td className={cn(tableStyles.td, 'text-right font-medium tabular-nums')}>
                       {formatCurrency(booking.totalAmount)}
@@ -188,7 +186,7 @@ const BookingHistoryTable = ({ bookingHistory }: { bookingHistory: GuestDetailBo
                   </tr>
                   {isExpanded && hasCharges && (
                     <tr className="bg-muted/40">
-                      <td colSpan={5} className={cn(CARD_X, 'py-4')}>
+                      <td colSpan={4} className={cn(CARD_X, 'py-4')}>
                         <BookingFeeBreakdown booking={booking} />
                       </td>
                     </tr>
@@ -266,25 +264,12 @@ const FeeAnalysisTab = ({ feeAnalysis, guestName }: { feeAnalysis: FeeAnalysis; 
 interface GuestDetailModalProps {
   guestId: string
   guestName: string
-  performanceData?: {
-    isTopSpender?: boolean
-    isFrequent?: boolean
-    isNew?: boolean
-  }
 }
 
-export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestDetailModalProps) => {
+export const GuestDetailModal = ({ guestId, guestName }: GuestDetailModalProps) => {
   const { closeModal } = useModal()
 
   const { data, isLoading, error } = useGuestDetail(guestId)
-
-  const segmentLabel = performanceData?.isTopSpender
-    ? 'Top spender'
-    : performanceData?.isFrequent
-      ? 'Frequent guest'
-      : performanceData?.isNew
-        ? 'New guest'
-        : null
 
   const guest = data?.guest
   const bookingHistory = data?.bookings || []
@@ -340,10 +325,9 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
       lead={
         data && (
           <>
-            {(segmentLabel || (guest?.tags && guest.tags.length > 0)) && (
+            {guest?.tags && guest.tags.length > 0 && (
               <div className={cn(CARD_X, 'flex flex-wrap items-center gap-1.5 pb-3')}>
-                {segmentLabel && <Badge variant="neutral">{segmentLabel}</Badge>}
-                {guest?.tags && guest.tags.length > 0 && <CollapsibleTags tags={guest.tags} maxVisible={5} size="sm" />}
+                <CollapsibleTags tags={guest.tags} maxVisible={5} size="sm" />
               </div>
             )}
             <StatStrip
@@ -384,7 +368,7 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        errorMessage="Failed to load guest details"
+        errorMessage="This guest didn't load"
         emptyMessage="No guest data available"
         minHeight={400}
       >
@@ -411,7 +395,7 @@ export const GuestDetailModal = ({ guestId, guestName, performanceData }: GuestD
                         <XAxis dataKey="month" tick={{ fill: CHART_INFRA.axis, fontSize: 12 }} axisLine={false} tickLine={false} />
                         <YAxis
                           width={52}
-                          tickFormatter={chartFormatters.currency}
+                          tickFormatter={formatMoneyTick}
                           tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
                           axisLine={false}
                           tickLine={false}

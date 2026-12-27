@@ -8,7 +8,8 @@ import { SmartPeriodSelector } from './SmartPeriodSelector'
 import { useDashboard } from '@/contexts/dashboard'
 import { useTags, useProperties, usePropertyGroups } from '@/hooks/use-api'
 import type { PropertyGroup } from '@/hooks/use-api'
-import { Tag as TagIcon, X, Check, Minus, ChevronDown, Home } from 'lucide-react'
+import { Tag as TagIcon, X, Check, Minus, ChevronDown, Home, SlidersHorizontal } from 'lucide-react'
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { getTagColor } from '@/lib/theme'
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
@@ -130,11 +131,11 @@ const ActiveFilterPills: React.FC<{
           className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs font-medium rounded-md border border-primary/20 bg-primary/5 text-foreground"
         >
           <Dot color={getTagColor(tag)} />
-          {tag.name}
+          {tag.name || 'Unknown'}
           <button
             type="button"
             onClick={() => toggleTag(tag)}
-            aria-label={`Remove ${tag.name} filter`}
+            aria-label={`Remove ${tag.name || 'tag'} filter`}
             className="ml-0.5 p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors cursor-pointer"
           >
             <X className="size-3.5" />
@@ -156,10 +157,9 @@ const ActiveFilterPills: React.FC<{
 const CollapsibleFilterSection: React.FC<{
   label: string
   count?: number
-  defaultOpen?: boolean
   children: React.ReactNode
-}> = ({ label, count, defaultOpen = false, children }) => {
-  const [open, setOpen] = useState(defaultOpen)
+}> = ({ label, count, children }) => {
+  const [open, setOpen] = useState(true)
 
   return (
     <div>
@@ -184,13 +184,13 @@ const CollapsibleFilterSection: React.FC<{
   )
 }
 
-export const MobileFilterControls: React.FC = () => {
-  const { filters, toggleTag, toggleProperty, clearFilters } = useDashboard()
+// properties and tags on phones, where the bar has no room for their menus
+const PhoneFilters = () => {
+  const { filters, toggleTag, toggleProperty } = useDashboard()
 
   const { data: availableTags = [], isLoading: isTagsLoading } = useTags()
   const { data: availableProperties = [], isLoading: isPropertiesLoading } = useProperties()
   const mobileSelectedSet = useMemo(() => new Set(filters.selectedProperties), [filters.selectedProperties])
-  const hasActiveFilters = filters.selectedTags.length > 0 || filters.selectedProperties.length > 0
 
   return (
     <div className="space-y-3">
@@ -234,34 +234,12 @@ export const MobileFilterControls: React.FC = () => {
           </div>
         )}
       </CollapsibleFilterSection>
-
-      {hasActiveFilters && (
-        <div className="pt-2 border-t">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-medium text-muted-foreground">Active</span>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            >
-              Clear all
-            </button>
-          </div>
-          <ActiveFilterPills
-            filters={filters}
-            availableProperties={availableProperties}
-            toggleTag={toggleTag}
-            toggleProperty={toggleProperty}
-            clearFilters={clearFilters}
-          />
-        </div>
-      )}
     </div>
   )
 }
 
 export const FilterBar: React.FC = () => {
-  const { filters, comparisonRange, updateDateRange, toggleTag, toggleProperty, applyGroupSelection, clearFilters } = useDashboard()
+  const { filters, toggleTag, toggleProperty, applyGroupSelection, clearFilters } = useDashboard()
 
   const { data: availableTags = [], isLoading: isTagsLoading } = useTags()
   const { data: availableProperties = [], isLoading: isPropertiesLoading } = useProperties()
@@ -290,6 +268,7 @@ export const FilterBar: React.FC = () => {
   }, [availableGroups, filters.selectedProperties])
 
   const hasGroups = availableGroups.length > 0
+  const hasActiveFilters = filters.selectedTags.length > 0 || filters.selectedProperties.length > 0
 
   // close popovers on scroll to prevent overlap with sticky header
   useEffect(() => {
@@ -307,13 +286,20 @@ export const FilterBar: React.FC = () => {
       <div className={cn(PAGE_COLUMN, 'space-y-2.5 py-2.5 md:py-3')}>
         <div className="flex items-center justify-between gap-4">
           <div className="flex w-full items-center gap-2 md:w-auto md:flex-wrap">
-            {/* properties and tags live in the menu sheet below md */}
-            <SmartPeriodSelector
-              value={filters.dateRange}
-              onChange={updateDateRange}
-              comparisonRange={comparisonRange}
-              className="min-w-0 flex-1 md:flex-none"
-            />
+            <SmartPeriodSelector className="min-w-0 flex-1 md:flex-none" />
+
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="icon" className="relative md:hidden" aria-label="Filter by property or tag">
+                  <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
+                  {hasActiveFilters && <Dot className="absolute right-1.5 top-1.5 bg-primary" />}
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-80 gap-0 overflow-y-auto p-4 pt-12">
+                <SheetTitle className="mb-2 px-2.5 text-base">Filters</SheetTitle>
+                <PhoneFilters />
+              </SheetContent>
+            </Sheet>
 
             <Popover
               open={propertiesOpen}

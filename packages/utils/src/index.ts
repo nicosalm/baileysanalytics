@@ -37,7 +37,7 @@ export const calculateVariance = (values: number[]): number => {
 
 export * from './dates'
 
-export { formatCurrency, formatCompactCurrency } from './currency'
+export { formatCurrency, formatCompactCurrency, formatDollars } from './currency'
 
 export const formatPercentage = (value: number, decimals = 1): string => {
   return `${value.toFixed(decimals)}%`

@@ -1,11 +1,8 @@
 import React from 'react'
-import { Search } from 'lucide-react'
 import { useHeldHeight } from '@/hooks/use-held-height'
 import { CARD_FOOTER } from '@/lib/layout'
-import { LoadingState } from '@/components/LoadingState'
 import { Pagination } from '@/components/Pagination'
 import { EmptyMark } from '@/components/EmptyMark'
-import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { SortButton, ariaSort } from './SortButton'
 import { tableStyles } from './table-styles'
@@ -33,16 +30,15 @@ interface DataTableProps<T> {
   emptyMessage?: string
   // omit to render every row
   pageSize?: number
-  enableSearch?: boolean
+  // keeps the rows where one of these columns contains the text. the search field sits in the card's header
+  search?: string
   searchKeys?: (keyof T)[]
-  rowClassName?: (item: T, index: number) => string
-  showRowNumbers?: boolean
-  loading?: boolean
   // render without the card frame when the table already sits inside a card
   bare?: boolean
 }
 
 const HIDE_ON_PHONE = 'hidden sm:table-cell'
+const NO_KEYS: never[] = []
 
 const compare = (a: unknown, b: unknown) => {
   if (a == null && b == null) return 0
@@ -66,15 +62,11 @@ export function DataTable<T extends Record<string, any>>({
   getRowId,
   emptyMessage = 'No data',
   pageSize,
-  enableSearch = false,
-  searchKeys = [],
-  rowClassName,
-  showRowNumbers = false,
-  loading = false,
+  search = '',
+  searchKeys = NO_KEYS,
   bare = false,
 }: DataTableProps<T>) {
-  const [searchTerm, setSearchTerm] = React.useState('')
-  const [page, setPage] = React.useState(1)
+  const [chosenPage, setPage] = React.useState(1)
   const [internalSort, setInternalSort] = React.useState({ by: sortBy, order: sortOrder })
 
   const activeSort = onSort ? { by: sortBy, order: sortOrder } : internalSort
@@ -85,17 +77,21 @@ export function DataTable<T extends Record<string, any>>({
       const by = activeSort.by
       result = [...data].sort((a, b) => (activeSort.order === 'desc' ? -1 : 1) * compare(a[by], b[by]))
     }
-    if (enableSearch && searchTerm) {
-      const needle = searchTerm.toLowerCase()
-      result = result.filter((item) => {
-        const values = searchKeys.length > 0 ? searchKeys.map((k) => item[k]) : Object.values(item)
-        return values.some((v) => (typeof v === 'string' || typeof v === 'number') && String(v).toLowerCase().includes(needle))
-      })
-    }
+    const needle = search.trim().toLowerCase()
+    if (needle)
+      result = result.filter((item) =>
+        searchKeys.some((key) =>
+          String(item[key] ?? '')
+            .toLowerCase()
+            .includes(needle),
+        ),
+      )
     return result
-  }, [data, onSort, activeSort.by, activeSort.order, enableSearch, searchTerm, searchKeys])
+  }, [data, onSort, activeSort.by, activeSort.order, search, searchKeys])
 
-  const totalPages = pageSize ? Math.ceil(rows.length / pageSize) : 1
+  const totalPages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1
+  // a filter can leave fewer pages than the one that was open
+  const page = Math.min(chosenPage, totalPages)
   const offset = pageSize ? (page - 1) * pageSize : 0
   const visible = pageSize ? rows.slice(offset, offset + pageSize) : rows
 
@@ -112,40 +108,18 @@ export function DataTable<T extends Record<string, any>>({
   const cellValue = (item: T, column: Column<T>, index: number): React.ReactNode =>
     column.render ? column.render(item, index) : (readPath(item, String(column.key)) as React.ReactNode)
 
-  if (loading && data.length === 0) return <LoadingState />
-
   return (
     <div className={bare ? undefined : tableStyles.card}>
-      {enableSearch && (
-        <div className={tableStyles.toolbar}>
-          <div className="relative w-full max-w-xs">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" aria-hidden />
-            <Input
-              type="search"
-              placeholder="Search"
-              aria-label="Search rows"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value)
-                setPage(1)
-              }}
-              className="pl-9 h-9"
-            />
-          </div>
-        </div>
-      )}
-
       {visible.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <EmptyMark className="w-10 h-10 mb-2" />
-          <p className="text-sm">{searchTerm ? `No rows match "${searchTerm}"` : emptyMessage}</p>
+          <p className="text-sm">{search.trim() && data.length > 0 ? `Nothing matches "${search.trim()}"` : emptyMessage}</p>
         </div>
       ) : (
         <div ref={heldRef} className="scroll-cue overflow-x-auto">
           <table className={tableStyles.table}>
             <thead>
               <tr className={tableStyles.headRow}>
-                {showRowNumbers && <th className={tableStyles.th}>#</th>}
                 {columns.map((column) => {
                   const order = activeSort.by === column.key ? activeSort.order : null
                   return (
@@ -156,7 +130,7 @@ export function DataTable<T extends Record<string, any>>({
                       aria-sort={ariaSort(order)}
                     >
                       {column.sortable ? (
-                        <SortButton order={order} onClick={() => handleSort(column)}>
+                        <SortButton order={order} align={column.align} onClick={() => handleSort(column)}>
                           {column.header}
                         </SortButton>
                       ) : (
@@ -179,9 +153,8 @@ export function DataTable<T extends Record<string, any>>({
                     onKeyDown={(e) => {
                       if (onRowClick && e.key === 'Enter') onRowClick(item, index)
                     }}
-                    className={cn(tableStyles.row, onRowClick && tableStyles.rowInteractive, rowClassName?.(item, index))}
+                    className={cn(tableStyles.row, onRowClick && tableStyles.rowInteractive)}
                   >
-                    {showRowNumbers && <td className={tableStyles.index}>{index + 1}</td>}
                     {columns.map((column) => (
                       <td
                         key={String(column.key)}

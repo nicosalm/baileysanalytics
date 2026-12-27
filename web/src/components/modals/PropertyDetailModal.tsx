@@ -21,7 +21,7 @@ import { CARD_FLAT, CARD_INSET } from '@/lib/layout'
 import { METRIC_DEFINITIONS } from '@/lib/metric-definitions'
 import { CHART_INFRA, getPlatformColor, METRIC_COLORS } from '@/lib/theme'
 import { cn } from '@/lib/utils'
-import { chartFormatters } from '@/utils/chart-helpers'
+import { formatMoneyTick } from '@/utils/chart-helpers'
 import { formatStay } from '@/utils/formatters'
 
 const PAGE_SIZE = 8
@@ -63,7 +63,10 @@ const BOOKING_COLUMNS: Column<PropertyBooking>[] = [
     header: 'Guest',
     render: (booking) => (
       <>
-        <span className="block font-medium">{booking.guestName}</span>
+        <span className="flex items-center gap-2 font-medium">
+          {booking.guestName}
+          <StatusBadge status={booking.status} />
+        </span>
         <span className="block text-xs text-muted-foreground sm:hidden">{formatStay(booking.arrival, booking.departure)}</span>
       </>
     ),
@@ -74,7 +77,6 @@ const BOOKING_COLUMNS: Column<PropertyBooking>[] = [
     hideOnPhone: true,
     render: (booking) => <span className="whitespace-nowrap">{formatStay(booking.arrival, booking.departure)}</span>,
   },
-  { key: 'status', header: 'Status', hideOnPhone: true, render: (booking) => <StatusBadge status={booking.status} /> },
   {
     key: 'totalAmount',
     header: 'Amount',
@@ -165,7 +167,7 @@ export const PropertyDetailModal = ({ propertyId, propertyName, from, to }: Prop
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        errorMessage="Failed to load property details"
+        errorMessage="This property didn't load"
         emptyMessage="No property data available"
         minHeight={400}
       >
@@ -215,14 +217,14 @@ export const PropertyDetailModal = ({ propertyId, propertyName, from, to }: Prop
                         <YAxis
                           width={52}
                           domain={measure === 'occupancy' ? [0, 100] : [0, 'auto']}
-                          tickFormatter={measure === 'revenue' ? chartFormatters.currency : (value: number) => `${value}%`}
+                          tickFormatter={measure === 'revenue' ? formatMoneyTick : (value: number) => `${value}%`}
                           tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
                           axisLine={false}
                           tickLine={false}
                         />
                         <Tooltip content={<MonthTooltip />} isAnimationActive={false} />
                         <Line
-                          type="monotone"
+                          type="linear"
                           dataKey={measure}
                           stroke={lineColor}
                           strokeWidth={2}

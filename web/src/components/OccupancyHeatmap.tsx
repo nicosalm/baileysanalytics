@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, AlertCircle } from 'lucide-react'
 import { EmptyMark } from '@/components/EmptyMark'
 import { Button } from '@/components/ui/button'
 import { LoadingState } from '@/components/LoadingState'
-import { useModal } from '@/contexts/modal'
+import { useOpenPeriod } from '@/hooks/use-open-period'
 
 type DailyOccupancy = {
   date: string
@@ -24,7 +24,6 @@ interface OccupancyHeatmapProps {
 export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) => {
   const { data, isLoading: loading, error } = useDailyOccupancy(dateRange.from, dateRange.to, tagIds)
   const [pickedMonth, setPickedMonth] = useState<string | null>(null)
-  const { openModal } = useModal()
 
   const monthsData = useMemo(() => {
     if (!data || !Array.isArray(data)) return []
@@ -78,10 +77,7 @@ export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) =
     return { occupancy: totalAvailable ? Math.round((totalBooked / totalAvailable) * 100) : 0 }
   }, [currentMonthDays])
 
-  const openDay = (date: string) => {
-    const [year, month, day] = date.split('-')
-    openModal({ type: 'period', month, year, day, originalDate: date, granularity: 'daily' })
-  }
+  const openDay = useOpenPeriod('Daily')
 
   const getColor = (rate: number) => {
     if (rate === 0) return 'bg-muted/40 border border-border'
@@ -103,8 +99,8 @@ export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) =
     return (
       <div className="text-center py-8">
         <AlertCircle className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden />
-        <p className="text-sm font-medium text-muted-foreground">Error loading heatmap</p>
-        <p className="text-xs text-muted-foreground/70 mt-1">{error.message}</p>
+        <p className="text-sm font-medium">The calendar didn't load</p>
+        <p className="mt-1 text-sm text-muted-foreground">Try again in a moment.</p>
       </div>
     )
   if (!monthsData.length)

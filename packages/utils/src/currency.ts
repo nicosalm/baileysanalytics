@@ -6,6 +6,9 @@ const cents = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD
 export const formatCurrency = (amount: number): string =>
   (Math.abs(amount) >= 1000 || Number.isInteger(amount) ? whole : cents).format(amount)
 
+// whole dollars at every size, for totals and anything lined up with them. adding 0 drops the sign of -0
+export const formatDollars = (amount: number): string => whole.format(Math.round(amount) + 0)
+
 export const formatCompactCurrency = (amount: number): string => {
   const abs = Math.abs(amount)
   const sign = amount < 0 ? '-' : ''

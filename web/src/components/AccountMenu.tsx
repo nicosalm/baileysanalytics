@@ -116,7 +116,7 @@ export const AccountMenu = () => {
           {isDemo ? (
             <>
               <Eye className="ml-1 text-muted-foreground" aria-hidden />
-              <span className="sr-only sm:not-sr-only">Demo</span>
+              <span className="sr-only sm:not-sr-only md:sr-only lg:not-sr-only">Demo</span>
               <span className="sr-only">menu</span>
             </>
           ) : (

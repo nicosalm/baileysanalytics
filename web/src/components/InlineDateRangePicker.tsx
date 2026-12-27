@@ -190,11 +190,13 @@ export const InlineDateRangePicker: React.FC<InlineDateRangePickerProps> = ({
   const presets = useMemo(() => {
     const today = new Date()
     const range = (from: Date, to: Date): DateRange => ({ from: formatDateISO(from), to: formatDateISO(to) })
+    // today is one of the days
+    const daysBack = (count: number) => subDays(today, count - 1)
     const recent = [
       { label: 'Today', from: today },
-      { label: 'Last 7 days', from: subDays(today, 7) },
-      { label: 'Last 30 days', from: subDays(today, 30) },
-      { label: 'Last 90 days', from: subDays(today, 90) },
+      { label: 'Last 7 days', from: daysBack(7) },
+      { label: 'Last 30 days', from: daysBack(30) },
+      { label: 'Last 90 days', from: daysBack(90) },
       { label: 'Month to date', from: startOfMonth(today) },
       { label: 'Quarter to date', from: startOfQuarter(today) },
     ]

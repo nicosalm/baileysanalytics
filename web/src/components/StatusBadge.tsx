@@ -1,17 +1,13 @@
 import { Badge } from '@/components/ui/badge'
 
-const VARIANTS: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> = {
-  confirmed: 'success',
-  active: 'success',
-  cancelled: 'danger',
-  canceled: 'danger',
-  pending: 'warning',
+const EXCEPTIONS: Record<string, { label: string; variant: 'danger' | 'warning' }> = {
+  canceled: { label: 'Canceled', variant: 'danger' },
+  cancelled: { label: 'Canceled', variant: 'danger' },
+  pending: { label: 'Pending', variant: 'warning' },
 }
 
-export function StatusBadge({ status }: { status: string; size?: 'sm' | 'md' }) {
-  return (
-    <Badge variant={VARIANTS[status] ?? 'neutral'} className="capitalize">
-      {status}
-    </Badge>
-  )
+// an ordinary booking has no badge
+export const StatusBadge = ({ status }: { status?: string | null }) => {
+  const exception = EXCEPTIONS[(status ?? '').toLowerCase()]
+  return exception ? <Badge variant={exception.variant}>{exception.label}</Badge> : null
 }

@@ -1,157 +1,100 @@
-import { parseDate, formatDateISO, subDays, subYears, getMonth, getYear, differenceInDays, eachDayOfInterval } from '@baileys/utils'
+import { differenceInDays, formatDateISO, parseDate, subDays, subYears } from '@baileys/utils'
 import type { DateRange } from '@/types/dashboard'
 import type { Season } from '@/types/season'
+import { formatStay } from './formatters'
+import { isValidDateString } from './validation'
 
-export type ComparisonType = 'lastPeriod' | 'lastYear' | 'custom' | 'none'
+export type ComparisonChoice =
+  | { type: 'none' }
+  | { type: 'previous' }
+  | { type: 'years'; years: number }
+  | { type: 'custom'; range: DateRange }
 
-export interface ComparisonResult {
-  range?: DateRange
-  isValid: boolean
-  message?: string
+export interface Comparison {
+  range: DateRange
+  // what the dates are called inside a sentence: "Peak Season 2025", or "the same dates in 2025"
+  label: string
+  // the chosen dates aren't over, so a rise or a fall says nothing yet
+  isUnfinished: boolean
 }
 
-function filterDateRangeBySeasonMonths(range: DateRange, season: Season): DateRange | null {
-  const startDate = parseDate(range.from)
-  const endDate = parseDate(range.to)
+export const MAX_YEARS_BACK = 3
 
-  const allDays = eachDayOfInterval({ start: startDate, end: endDate })
+const A_YEAR_EARLIER: ComparisonChoice = { type: 'years', years: 1 }
 
-  const seasonDays = allDays.filter((day: Date) => {
-    const month = getMonth(day) + 1
-
-    if (season.startMonth <= season.endMonth) {
-      return month >= season.startMonth && month <= season.endMonth
-    } else {
-      return month >= season.startMonth || month <= season.endMonth
+// the dates a choice stands for. they always run for as many days as the dates they are compared with,
+// unless the owner picked them by hand
+export const getComparedDates = ({ from, to }: DateRange, choice: ComparisonChoice): DateRange | null => {
+  const [start, end] = [parseDate(from), parseDate(to)]
+  switch (choice.type) {
+    case 'none':
+      return null
+    case 'previous': {
+      const lastDay = subDays(start, 1)
+      return { from: formatDateISO(subDays(lastDay, differenceInDays(end, start))), to: formatDateISO(lastDay) }
     }
-  })
-
-  if (seasonDays.length === 0) {
-    return null
-  }
-
-  return {
-    from: formatDateISO(seasonDays[0]),
-    to: formatDateISO(seasonDays[seasonDays.length - 1]),
-  }
-}
-
-export function calculateComparisonRange(
-  filteredDateRange: DateRange,
-  comparisonType: ComparisonType,
-  season?: Season,
-  yearOffset: number = 1,
-): ComparisonResult {
-  if (comparisonType === 'none') {
-    return { isValid: false }
-  }
-
-  const startDate = parseDate(filteredDateRange.from)
-  const endDate = parseDate(filteredDateRange.to)
-  const originalDuration = differenceInDays(endDate, startDate) + 1
-
-  let comparisonRange: DateRange
-
-  if (comparisonType === 'lastPeriod') {
-    const previousEnd = subDays(startDate, 1)
-    const previousStart = subDays(previousEnd, originalDuration - 1)
-
-    comparisonRange = {
-      from: formatDateISO(previousStart),
-      to: formatDateISO(previousEnd),
-    }
-
-    if (season) {
-      const filteredComparison = filterDateRangeBySeasonMonths(comparisonRange, season)
-
-      if (!filteredComparison) {
-        return {
-          isValid: false,
-          message: 'No data in previous period within season months',
-        }
-      }
-
-      const filteredDuration = differenceInDays(parseDate(filteredComparison.to), parseDate(filteredComparison.from)) + 1
-
-      if (filteredDuration < originalDuration * 0.5) {
-        return {
-          isValid: false,
-          message: 'Not enough seasonal data for last period comparison',
-        }
-      }
-
-      comparisonRange = filteredComparison
-    }
-  } else if (comparisonType === 'lastYear') {
-    const previousStart = subYears(startDate, yearOffset)
-    const previousEnd = subYears(endDate, yearOffset)
-
-    comparisonRange = {
-      from: formatDateISO(previousStart),
-      to: formatDateISO(previousEnd),
-    }
-
-    if (season) {
-      const filteredComparison = filterDateRangeBySeasonMonths(comparisonRange, season)
-
-      if (!filteredComparison) {
-        return {
-          isValid: false,
-          message: `No data ${yearOffset} year${yearOffset > 1 ? 's' : ''} ago within season months`,
-        }
-      }
-
-      comparisonRange = filteredComparison
-    }
-  } else {
-    return { isValid: false }
-  }
-
-  return {
-    range: comparisonRange,
-    isValid: true,
+    case 'years':
+      return { from: formatDateISO(subYears(start, choice.years)), to: formatDateISO(subYears(end, choice.years)) }
+    case 'custom':
+      return choice.range
   }
 }
 
-export function getComparisonLabel(
-  comparisonType: ComparisonType,
-  isSeasonActive: boolean,
-  options?: { yearOffset?: number; seasonName?: string; baseYear?: number; customLabel?: string },
-): string {
-  if (comparisonType === 'none') return 'No comparison'
+const twoDigits = (value: number) => String(value).padStart(2, '0')
+const isOn = (date: string, month: number, day: number) => date.slice(5) === `${twoDigits(month)}-${twoDigits(day)}`
 
-  if (comparisonType === 'custom') {
-    return options?.customLabel || 'vs custom range'
-  }
+const isWholeSeason = ({ from, to }: DateRange, season: Season) =>
+  isOn(from, season.startMonth, season.startDay) && isOn(to, season.endMonth, season.endDay)
 
-  if (comparisonType === 'lastPeriod') {
-    return isSeasonActive ? 'vs previous period' : 'vs last period'
-  }
+const isWholeYear = ({ from, to }: DateRange) => isOn(from, 1, 1) && isOn(to, 12, 31) && from.slice(0, 4) === to.slice(0, 4)
 
-  if (comparisonType === 'lastYear') {
-    const offset = options?.yearOffset ?? 1
-    const baseYear = options?.baseYear
-    if (baseYear !== undefined) {
-      const targetYear = baseYear - offset
-      return isSeasonActive && options?.seasonName ? `vs ${options.seasonName} ${targetYear}` : `vs ${targetYear}`
-    }
-    return isSeasonActive ? 'vs Last Season' : 'vs Last Year'
-  }
-
-  return 'No comparison'
+export const nameComparison = (range: DateRange, choice: ComparisonChoice, season?: Season): string => {
+  const compared = getComparedDates(range, choice)
+  if (!compared) return ''
+  if (choice.type === 'previous') return 'the previous period'
+  if (choice.type !== 'years') return formatStay(compared.from, compared.to)
+  const year = compared.from.slice(0, 4)
+  if (season && isWholeSeason(range, season)) return `${season.name} ${year}`
+  if (isWholeYear(range)) return year
+  if (compared.to.startsWith(year)) return `the same dates in ${year}`
+  return `the same dates ${choice.years === 1 ? 'a year' : `${choice.years} years`} earlier`
 }
 
-// what the compared period is called beside a figure, such as "Peak Season 2025"
-export const labelComparison = (type: ComparisonType, from: string, season?: Season, yearOffset: number = 1): string => {
-  if (type === 'none') return ''
-  if (type === 'lastPeriod') return season ? 'Previous period' : 'Last period'
-  const year = getYear(parseDate(from)) - yearOffset
-  return season ? `${season.name} ${year}` : `${year}`
+// the same name where it starts a line: "Same dates in 2025"
+export const startLabel = (label: string) => {
+  const text = label.replace(/^the /, '')
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-// the comparison a dashboard opens with: a year earlier, once there are bookings from then
-export const openingComparison = (range: DateRange, season: Season | undefined, earliestBooking: string | null | undefined) => {
-  const { range: comparison } = calculateComparisonRange(range, 'lastYear', season)
-  if (!comparison || !earliestBooking || earliestBooking > comparison.to) return null
-  return { range: comparison, label: labelComparison('lastYear', range.from, season) }
+interface ComparisonContext {
+  season?: Season
+  earliestBooking?: string | null
+  today: string
+}
+
+// with nothing chosen the dashboards compare with a year earlier, once there are bookings from then
+export const getComparison = (
+  range: DateRange,
+  choice: ComparisonChoice | null,
+  { season, earliestBooking, today }: ComparisonContext,
+): Comparison | null => {
+  const compared = getComparedDates(range, choice ?? A_YEAR_EARLIER)
+  if (!compared) return null
+  if (!choice && (!earliestBooking || earliestBooking > compared.to)) return null
+  return { range: compared, label: nameComparison(range, choice ?? A_YEAR_EARLIER, season), isUnfinished: range.to > today }
+}
+
+// in the URL: "none", "previous", "2y", or the two dates
+export const writeChoice = (choice: ComparisonChoice): string => {
+  if (choice.type === 'years') return `${choice.years}y`
+  return choice.type === 'custom' ? `${choice.range.from}_${choice.range.to}` : choice.type
+}
+
+export const readChoice = (param: string | null): ComparisonChoice | null => {
+  if (!param) return null
+  if (param === 'none' || param === 'previous') return { type: param }
+  const years = Number(/^(\d)y$/.exec(param)?.[1])
+  if (years >= 1 && years <= MAX_YEARS_BACK) return { type: 'years', years }
+  const [from = '', to = ''] = param.split('_')
+  return isValidDateString(from) && isValidDateString(to) && from <= to ? { type: 'custom', range: { from, to } } : null
 }

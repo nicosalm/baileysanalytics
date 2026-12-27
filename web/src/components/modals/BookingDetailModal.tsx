@@ -48,8 +48,8 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
       lead={
         booking && (
           <div className={cn(CARD_X, 'pb-3')}>
-            <div className="mb-5 flex flex-wrap items-center gap-1.5">
-              <StatusBadge status={booking.status ?? 'unknown'} />
+            <div className="mb-5 flex flex-wrap items-center gap-1.5 empty:hidden">
+              <StatusBadge status={booking.status} />
               {tags.length > 0 && <CollapsibleTags tags={tags} maxVisible={6} size="sm" />}
             </div>
             <StayLine arrival={booking.arrival} departure={booking.departure} nights={nights} guests={guests} />
@@ -61,8 +61,8 @@ export const BookingDetailModal = ({ bookingId, guestName }: BookingDetailModalP
         loading={isLoading}
         error={error}
         empty={!data && !isLoading && !error}
-        errorMessage="Failed to load booking details"
-        emptyMessage="This booking could not be loaded"
+        errorMessage="This booking didn't load"
+        emptyMessage="This booking didn't load"
         minHeight={300}
       >
         {booking && (

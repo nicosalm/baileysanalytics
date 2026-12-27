@@ -14,6 +14,12 @@ export type PeriodOption = {
   requiresSeasons?: boolean
 }
 
+// the last so many days, today included
+export const lastDays = (count: number, today = new Date()): DateRange => ({
+  from: formatDateISO(subDays(today, count - 1)),
+  to: formatDateISO(today),
+})
+
 // quick periods shared by the period selector and the command palette; season-aware when a season is active
 export function buildPeriodOptions(activeSeasons: Season[], earliestDate?: string | null): PeriodOption[] {
   const today = new Date()
@@ -33,7 +39,7 @@ export function buildPeriodOptions(activeSeasons: Season[], earliestDate?: strin
         },
         {
           id: 'upcoming-season',
-          label: `${season.name} ${getYear(today)} (upcoming)`,
+          label: `${season.name} ${getYear(today)}`,
           getRange: () => {
             const seasonStart = new Date(getYear(today), season.startMonth - 1, season.startDay)
             const seasonEnd = new Date(getYear(today), season.endMonth - 1, season.endDay)
@@ -48,7 +54,7 @@ export function buildPeriodOptions(activeSeasons: Season[], earliestDate?: strin
       options.push(
         {
           id: 'current-season',
-          label: inSeason ? 'Season to date' : `${season.name} ${getYear(today)} (ended)`,
+          label: inSeason ? 'Season to date' : `${season.name} ${getYear(today)}`,
           getRange: () => getCurrentSeasonDates(season),
         },
         {
@@ -86,18 +92,12 @@ export function buildPeriodOptions(activeSeasons: Season[], earliestDate?: strin
     {
       id: 'last-30',
       label: 'Last 30 days',
-      getRange: () => ({
-        from: formatDateISO(subDays(today, 30)),
-        to: formatDateISO(today),
-      }),
+      getRange: () => lastDays(30),
     },
     {
       id: 'last-7',
       label: 'Last 7 days',
-      getRange: () => ({
-        from: formatDateISO(subDays(today, 7)),
-        to: formatDateISO(today),
-      }),
+      getRange: () => lastDays(7),
     },
     {
       id: 'month-to-date',

@@ -3,7 +3,8 @@ import { useMemo, useState, useCallback, memo } from 'react'
 import { Sankey, Tooltip, ResponsiveContainer } from 'recharts'
 import type { SankeyNodeProps as NodeProps, SankeyLinkProps as LinkProps, SankeyData } from 'recharts'
 import { sumBy } from '@baileys/utils'
-import { formatCompactCurrency, formatCurrency, formatPercentage } from '@/utils/formatters'
+import { FigureTooltip } from '@/components/charts/FigureTooltip'
+import { formatCompactCurrency, formatDollars, formatPercentage } from '@/utils/formatters'
 import { CHART_INFRA, METRIC_COLORS, getPlatformColor } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { EmptyMark } from '@/components/EmptyMark'
@@ -97,8 +98,8 @@ const toSankey = (flows: Flow[], grossRevenue: number): { data: SankeyData; labe
 
 const LABEL_GAP = 8
 const LABEL_SIZE = 12
-// average width of a character at LABEL_SIZE, enough to reserve room before the labels are drawn
-const CHARACTER_WIDTH = 6.6
+// a wide character at LABEL_SIZE, enough to reserve room before the labels are drawn
+const CHARACTER_WIDTH = 7
 
 const labelFor = (name: string, value: number) => `${name} ${formatCompactCurrency(value)}`
 const labelRoom = (labels: string[]) => Math.ceil(Math.max(0, ...labels.map((l) => l.length)) * CHARACTER_WIDTH) + LABEL_GAP
@@ -148,30 +149,16 @@ const SankeyLinkRenderer = memo<LinkProps & { color: string; isActive: boolean }
   },
 )
 
-const FlowTooltip = ({ flow }: { flow: Flow | null }) => {
-  if (!flow) return null
-
-  return (
-    <div className="bg-card p-3 rounded-lg shadow-lg border border-border min-w-[200px]">
-      <p className="font-semibold text-sm mb-2">{flow.title}</p>
-      <div className="space-y-1 text-xs">
-        <div className="flex justify-between gap-4">
-          <span className="text-muted-foreground">{flow.type === 'inflow' ? 'Revenue:' : 'Amount:'}</span>
-          <span
-            className={`font-medium ${flow.type === 'profit' ? 'text-success-fg' : flow.type === 'deduction' ? 'text-warning-fg' : ''}`}
-          >
-            {flow.type === 'deduction' ? '-' : ''}
-            {formatCurrency(flow.value)}
-          </span>
-        </div>
-        <div className="pt-1 mt-1 border-t border-border flex justify-between gap-4">
-          <span className="text-muted-foreground">Share of revenue:</span>
-          <span className="font-medium">{formatPercentage(flow.pctOfGross, 1)}</span>
-        </div>
-      </div>
-    </div>
+const FlowTooltip = ({ flow }: { flow: Flow | null }) =>
+  flow && (
+    <FigureTooltip
+      label={flow.title}
+      figures={[
+        { name: 'Amount', value: formatDollars(flow.type === 'deduction' ? -flow.value : flow.value) },
+        { name: 'Share of revenue', value: formatPercentage(flow.pctOfGross, 1) },
+      ]}
+    />
   )
-}
 
 export const RevenueFlowSankey: React.FC<RevenueFlowSankeyProps> = ({ data }) => {
   const [activeLink, setActiveLink] = useState<number | null>(null)
@@ -204,7 +191,7 @@ export const RevenueFlowSankey: React.FC<RevenueFlowSankeyProps> = ({ data }) =>
     return (
       <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
         <EmptyMark className="w-12 h-12 mb-2" />
-        <p className="text-sm font-medium">No revenue in the selected dates</p>
+        <p className="text-sm font-medium">No revenue in these dates</p>
       </div>
     )
   }
@@ -250,7 +237,7 @@ export const RevenueFlowList: React.FC<RevenueFlowSankeyProps> = ({ data }) => {
             {title && (
               <h3 className="mb-2.5 flex justify-between gap-4 text-sm font-semibold">
                 {title}
-                <span className="tabular-nums">{formatCurrency(total)}</span>
+                <span className="tabular-nums">{formatDollars(total)}</span>
               </h3>
             )}
             <ul className="space-y-2.5">
@@ -258,7 +245,7 @@ export const RevenueFlowList: React.FC<RevenueFlowSankeyProps> = ({ data }) => {
                 <li key={row.title} className={cn('text-sm', !title && 'font-semibold')}>
                   <div className="flex justify-between gap-4">
                     <span className={title ? 'text-muted-foreground' : undefined}>{row.title}</span>
-                    <span className="tabular-nums">{formatCurrency(row.value)}</span>
+                    <span className="tabular-nums">{formatDollars(row.value)}</span>
                   </div>
                   <div className="mt-1.5 h-1.5 rounded-full bg-muted">
                     <div

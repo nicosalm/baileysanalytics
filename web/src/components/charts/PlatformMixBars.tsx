@@ -1,21 +1,20 @@
 import { Dot } from '@/components/Dot'
 import { useMemo, useState } from 'react'
-import { formatCurrency, formatPercentage } from '@/utils/formatters'
+import { formatDollars, formatPercentage } from '@/utils/formatters'
 import { getPlatformColor } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 
-interface PropertyPlatformMix {
+export interface PropertyPlatformMix {
   propertyId: string
   propertyName: string
-  propertyCode?: string | null
   platforms: Array<{ platform: string; bookings: number; revenue: number }>
 }
 
 interface PlatformMixBarsProps {
   data: PropertyPlatformMix[]
-  onPropertyClick?: (propertyId: string, propertyName: string) => void
+  onOpen: (propertyId: string, propertyName: string) => void
 }
 
 type Mode = 'revenue' | 'share'
@@ -26,7 +25,7 @@ const MODE_OPTIONS = [
 ] as const
 
 // one stacked bar per property; every row stacks platforms in the same order so segments line up
-export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps) => {
+export const PlatformMixBars = ({ data, onOpen }: PlatformMixBarsProps) => {
   const [mode, setMode] = useState<Mode>('revenue')
   const [focus, setFocus] = useState<string | null>(null)
 
@@ -66,7 +65,7 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
   }, [data])
 
   if (rows.length === 0) {
-    return <p className="py-12 text-center text-sm text-muted-foreground">No revenue in the selected dates</p>
+    return <p className="py-12 text-center text-sm text-muted-foreground">No revenue in these dates</p>
   }
 
   return (
@@ -95,26 +94,22 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
         <SegmentedControl label="Bar scale" value={mode} onChange={setMode} options={MODE_OPTIONS} />
       </div>
 
-      <div className="space-y-1">
+      <ul className="max-h-[600px] space-y-4 overflow-y-auto">
         {rows.map((row) => (
-          <div
-            key={row.id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-1.5 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_5.5rem]"
-          >
-            <button
-              type="button"
-              onClick={() => onPropertyClick?.(row.id, row.name)}
-              disabled={!onPropertyClick}
-              className="truncate text-left text-sm text-foreground hover:underline underline-offset-2 disabled:no-underline cursor-pointer disabled:cursor-default"
-              title={row.name}
-            >
-              {row.name}
-            </button>
+          <li key={row.id}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-4 text-sm">
+              <button
+                type="button"
+                onClick={() => onOpen(row.id, row.name)}
+                className="min-w-0 cursor-pointer truncate text-left underline-offset-2 hover:underline"
+                title={row.name}
+              >
+                {row.name}
+              </button>
+              <span className="shrink-0 font-medium tabular-nums">{formatDollars(row.total)}</span>
+            </div>
 
-            <div
-              className="order-last col-span-2 flex h-5 gap-[2px] sm:order-none sm:col-span-1"
-              style={{ width: mode === 'revenue' ? `${(row.total / max) * 100}%` : '100%' }}
-            >
+            <div className="flex h-5 gap-[2px]" style={{ width: mode === 'revenue' ? `${(row.total / max) * 100}%` : '100%' }}>
               {row.segments.map((segment) => {
                 const share = (segment.revenue / row.total) * 100
                 return (
@@ -122,7 +117,7 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
                     <TooltipTrigger asChild>
                       <button
                         type="button"
-                        aria-label={`${row.name}, ${segment.platform}: ${formatCurrency(segment.revenue)}, ${formatPercentage(share, 0)}`}
+                        aria-label={`${row.name}, ${segment.platform}: ${formatDollars(segment.revenue)}, ${formatPercentage(share, 0)}`}
                         onMouseEnter={() => setFocus(segment.platform)}
                         onMouseLeave={() => setFocus(null)}
                         className={cn(
@@ -137,7 +132,7 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
                         {segment.platform} at {row.name}
                       </p>
                       <p className="tabular-nums opacity-80">
-                        {formatCurrency(segment.revenue)}, {formatPercentage(share, 0)} of the property, {segment.bookings}{' '}
+                        {formatDollars(segment.revenue)}, {formatPercentage(share, 0)} of the property, {segment.bookings}{' '}
                         {segment.bookings === 1 ? 'booking' : 'bookings'}
                       </p>
                     </TooltipContent>
@@ -145,11 +140,9 @@ export const PlatformMixBars = ({ data, onPropertyClick }: PlatformMixBarsProps)
                 )
               })}
             </div>
-
-            <span className="text-right text-sm font-medium tabular-nums">{formatCurrency(row.total)}</span>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </TooltipProvider>
   )
 }

@@ -28,6 +28,7 @@ import { AppHeader } from '@/components/AppHeader'
 import { Footer } from '@/components/Footer'
 import { LoadingState } from '@/components/LoadingState'
 import { DataTable, type Column } from '@/components/tables/DataTable'
+import { SearchInput } from '@/components/tables/SearchInput'
 import {
   ErrorsWidget,
   FunnelWidget,
@@ -133,6 +134,8 @@ const columns = (now: number): Column<AdminUserRow>[] => [
   },
 ]
 
+const SEARCH_KEYS: (keyof AdminUserRow)[] = ['email', 'company_name']
+
 export const Admin = () => {
   usePageTitle('Admin Dashboard')
   const { state } = useAuth()
@@ -143,6 +146,7 @@ export const Admin = () => {
   const [verified, setVerified] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [filters, setFilters] = useState<AdminFilter[]>([])
+  const [search, setSearch] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
   const [deleteTarget, setDeleteTarget] = useState<AdminUserRow | null>(null)
@@ -331,6 +335,7 @@ export const Admin = () => {
                 Clear all
               </Button>
             )}
+            <SearchInput value={search} onChange={setSearch} label="Search users" className="ml-auto w-full sm:w-52" />
           </div>
 
           <DataTable
@@ -342,8 +347,8 @@ export const Admin = () => {
             onRowClick={(u) => setSelectedId(u.id)}
             sortBy="created_at"
             sortOrder="desc"
-            enableSearch
-            searchKeys={['email', 'company_name']}
+            search={search}
+            searchKeys={SEARCH_KEYS}
             pageSize={25}
             emptyMessage={filters.length ? 'No users match these filters' : 'No users yet'}
           />

@@ -1,21 +1,22 @@
-import { formatCurrency, formatPercentage, sumBy } from '@baileys/utils'
+import { formatDollars, formatPercentage, sumBy } from '@baileys/utils'
 import { Trend } from '@/components/MetricCard'
 import { compareStat } from '@/components/lead/compare'
 import { CARD, CARD_INSET } from '@/lib/layout'
 import { cn } from '@/lib/utils'
 import type { PropertyMetrics } from '@/types/api'
+import type { Comparison } from '@/utils/comparison'
 
 const PLACES = ['Highest revenue', 'Second', 'Third']
 
 interface TopPropertiesProps {
   properties: PropertyMetrics[]
-  previous?: PropertyMetrics[] | null
-  comparisonLabel: string
-  onOpen: (property: PropertyMetrics) => void
+  previous?: PropertyMetrics[]
+  comparison: Comparison | null
+  onOpen: (propertyId: string, propertyName: string) => void
 }
 
 // the properties that earned the most, the first of them on the brand's navy
-export const TopProperties = ({ properties, previous, comparisonLabel, onOpen }: TopPropertiesProps) => {
+export const TopProperties = ({ properties, previous, comparison, onOpen }: TopPropertiesProps) => {
   const total = sumBy(properties, (property) => property.revenue)
   const top = [...properties].sort((a, b) => b.revenue - a.revenue).slice(0, PLACES.length)
 
@@ -26,14 +27,14 @@ export const TopProperties = ({ properties, previous, comparisonLabel, onOpen }:
         const { trend, note } = compareStat({
           value: property.revenue,
           previous: previous?.find(({ propertyId }) => propertyId === property.propertyId)?.revenue,
-          label: comparisonLabel,
-          format: formatCurrency,
+          comparison,
+          format: formatDollars,
         })
         return (
           <li key={property.propertyId}>
             <button
               type="button"
-              onClick={() => onOpen(property)}
+              onClick={() => onOpen(property.propertyId, property.propertyName)}
               className={cn(
                 CARD,
                 CARD_INSET,
@@ -44,7 +45,7 @@ export const TopProperties = ({ properties, previous, comparisonLabel, onOpen }:
               <span className="text-sm text-muted-foreground">{PLACES[i]}</span>
               <span className="mt-1 text-lg font-semibold leading-snug text-balance">{property.propertyName}</span>
               <span className="mt-4 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-3xl font-semibold tracking-tight tabular-nums">{formatCurrency(property.revenue)}</span>
+                <span className="text-3xl font-semibold tracking-tight tabular-nums">{formatDollars(property.revenue)}</span>
                 {trend && <Trend {...trend} />}
               </span>
               <span className="mt-1 text-sm text-muted-foreground">

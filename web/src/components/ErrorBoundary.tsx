@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { AlertTriangle, RefreshCw, Home } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { CARD, CARD_INSET, NOTICE_INSET } from '@/lib/layout'
+import { SUPPORT_EMAIL, TEXT_LINK } from '@/lib/site'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { reportCaughtError } from '@/lib/error-tracking'
@@ -10,8 +11,8 @@ interface Props {
   fallback?: ReactNode
   onError?: (error: Error, errorInfo: ErrorInfo) => void
   resetKeys?: Array<string | number>
-  isolate?: boolean
-  level?: 'page' | 'section' | 'component'
+  // a component tries again by itself after a while
+  level: 'page' | 'section' | 'component'
 }
 
 interface State {
@@ -105,101 +106,50 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   render() {
-    const { hasError, error, errorCount } = this.state
-    const { children, fallback, isolate, level = 'component' } = this.props
+    const { hasError, error, errorInfo } = this.state
+    const { children, fallback, level } = this.props
 
     if (hasError && error) {
-      if (fallback) {
-        return <>{fallback}</>
-      }
+      if (fallback) return fallback
 
       if (level === 'page') {
         return (
-          <div className="min-h-screen flex items-center justify-center bg-background">
-            <div className={cn('w-full max-w-md rounded-lg bg-card shadow-lg', NOTICE_INSET)}>
-              <div className="flex flex-col items-center text-center">
-                <AlertTriangle className="mb-4 size-6 text-danger" aria-hidden />
-                <h1 className="text-xl font-semibold text-foreground mb-2">Something went wrong</h1>
-                <p className="text-muted-foreground mb-6">
-                  We encountered an unexpected error. Please try refreshing the page or going back to the dashboard.
-                </p>
-                {import.meta.env.DEV && (
-                  <details className="w-full mb-6 text-left">
-                    <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Error details</summary>
-                    <pre className="mt-2 text-xs bg-muted p-3 rounded overflow-auto">
-                      {error.toString()}
-                      {this.state.errorInfo?.componentStack}
-                    </pre>
-                  </details>
-                )}
-                <div className="flex gap-3">
-                  <Button variant="secondary" onClick={() => (window.location.href = '/')}>
-                    <Home className="size-4" />
-                    Go to dashboard
-                  </Button>
-                  <Button onClick={() => window.location.reload()}>
-                    <RefreshCw className="size-4" />
-                    Refresh page
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      }
-
-      if (level === 'section') {
-        return (
-          <div className={cn(CARD, CARD_INSET)}>
-            <div className="flex items-start gap-4">
-              <AlertTriangle className="mt-1 size-5 shrink-0 text-warning" aria-hidden />
-              <div className="flex-1">
-                <h2 className="text-lg font-semibold text-foreground mb-1">Unable to load this section</h2>
-                <p className="text-sm text-muted-foreground mb-3">
-                  There was a problem loading this part of the page. You can try refreshing or continue using other sections.
-                </p>
-                {errorCount >= 3 && (
-                  <p className="text-sm text-warning-fg mb-3">
-                    This error has occurred multiple times. Please contact support if it persists.
-                  </p>
-                )}
-                <Button variant="link" onClick={this.resetErrorBoundary} className="text-sm text-primary hover:text-primary/80 px-0">
-                  Try again
+          <div className="flex min-h-screen items-center justify-center bg-background p-4">
+            <div className={cn('w-full max-w-md text-center', CARD, NOTICE_INSET)}>
+              <AlertTriangle className="mx-auto mb-4 size-6 text-muted-foreground" aria-hidden />
+              <h1 className="text-xl font-semibold text-foreground">This page didn't load</h1>
+              <p className="mt-2 text-muted-foreground">
+                Try again in a moment. If it keeps happening, email{' '}
+                <a href={`mailto:${SUPPORT_EMAIL}`} className={TEXT_LINK}>
+                  {SUPPORT_EMAIL}
+                </a>
+                .
+              </p>
+              {import.meta.env.DEV && (
+                <details className="mt-6 text-left">
+                  <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">Error details</summary>
+                  <pre className="mt-2 overflow-auto rounded bg-muted p-3 text-xs">
+                    {error.toString()}
+                    {errorInfo?.componentStack}
+                  </pre>
+                </details>
+              )}
+              <div className="mt-6 flex justify-center gap-3">
+                <Button variant="outline" onClick={() => (window.location.href = '/')}>
+                  Go to the start page
                 </Button>
+                <Button onClick={() => window.location.reload()}>Try again</Button>
               </div>
             </div>
-          </div>
-        )
-      }
-
-      if (isolate) {
-        return (
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-danger-subtle text-danger-fg rounded-md text-sm">
-            <AlertTriangle className="size-4" />
-            <span>Failed to load</span>
-            <Button
-              variant="link"
-              onClick={this.resetErrorBoundary}
-              className="text-sm text-danger-fg px-0 h-auto underline hover:no-underline"
-            >
-              Retry
-            </Button>
           </div>
         )
       }
 
       return (
-        <div className="p-4 bg-danger-subtle border border-danger/30 rounded-lg">
-          <div className="flex items-center gap-2 text-danger-fg">
-            <AlertTriangle className="size-5" />
-            <span className="font-medium">Component error</span>
-          </div>
-          <p className="text-sm text-danger-fg mt-1">This component failed to render properly.</p>
-          <Button
-            variant="link"
-            onClick={this.resetErrorBoundary}
-            className="mt-2 text-sm text-danger-fg hover:text-danger-fg/80 px-0 h-auto underline"
-          >
+        <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-2', CARD, CARD_INSET)}>
+          <AlertTriangle className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="font-medium">This part didn't load.</p>
+          <Button variant="outline" size="sm" onClick={this.resetErrorBoundary}>
             Try again
           </Button>
         </div>
