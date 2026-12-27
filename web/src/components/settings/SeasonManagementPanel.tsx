@@ -208,7 +208,7 @@ export const SeasonManagementPanel: React.FC = () => {
       setIsAddingNew(false)
       mutate()
     } else {
-      addToast('error', result.error || 'Failed to add season')
+      addToast('error', "The season wasn't added. Try again in a moment.")
     }
   }
 
@@ -219,7 +219,7 @@ export const SeasonManagementPanel: React.FC = () => {
       setEditingSeasonId(null)
       mutate()
     } else {
-      addToast('error', result.error || 'Failed to save season')
+      addToast('error', "The season wasn't saved. Try again in a moment.")
     }
   }
 
@@ -231,7 +231,7 @@ export const SeasonManagementPanel: React.FC = () => {
       addToast('success', 'Season deleted')
       mutate()
     } else {
-      addToast('error', result.error || 'Failed to delete season')
+      addToast('error', "The season wasn't deleted. Try again in a moment.")
     }
 
     setDeleteConfirm(null)
@@ -244,7 +244,7 @@ export const SeasonManagementPanel: React.FC = () => {
       for (const other of seasons.filter((s) => s.isActive && s.id !== season.id)) {
         const result = await toggleSeasonActive(other.id, false)
         if (!result.success) {
-          addToast('error', result.error || 'Failed to update season')
+          addToast('error', "The season didn't change. Try again in a moment.")
           return
         }
       }
@@ -254,7 +254,7 @@ export const SeasonManagementPanel: React.FC = () => {
     if (result.success) {
       addToast('success', `${season.name} ${activate ? 'activated' : 'deactivated'}`)
     } else {
-      addToast('error', result.error || 'Failed to update season')
+      addToast('error', "The season didn't change. Try again in a moment.")
     }
     mutate()
   }
@@ -264,7 +264,7 @@ export const SeasonManagementPanel: React.FC = () => {
   }
 
   if (error) {
-    return <SettingsError message={`Failed to load seasons: ${error.message}`} />
+    return <SettingsError message="Your seasons didn't load. Try again in a moment." />
   }
 
   return (

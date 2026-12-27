@@ -186,7 +186,7 @@ export const PropertyGroupManagementPanel: React.FC = () => {
       setIsAddingNew(false)
       mutate()
     } else {
-      addToast('error', result.error || 'Failed to create group')
+      addToast('error', "The group wasn't created. Try again in a moment.")
     }
   }
 
@@ -201,7 +201,7 @@ export const PropertyGroupManagementPanel: React.FC = () => {
       setEditingGroupId(null)
       mutate()
     } else {
-      addToast('error', result.error || 'Failed to save group')
+      addToast('error', "The group wasn't saved. Try again in a moment.")
     }
   }
 
@@ -213,7 +213,7 @@ export const PropertyGroupManagementPanel: React.FC = () => {
       addToast('success', 'Group deleted')
       mutate()
     } else {
-      addToast('error', result.error || 'Failed to delete group')
+      addToast('error', "The group wasn't deleted. Try again in a moment.")
     }
 
     setDeleteConfirm(null)
@@ -224,7 +224,7 @@ export const PropertyGroupManagementPanel: React.FC = () => {
   }
 
   if (error) {
-    return <SettingsError message={`Failed to load property groups: ${error.message}`} />
+    return <SettingsError message="Your property groups didn't load. Try again in a moment." />
   }
 
   return (

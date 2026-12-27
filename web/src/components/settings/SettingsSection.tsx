@@ -8,24 +8,15 @@ interface SettingsSectionProps {
   action?: ReactNode
   // render children edge to edge, for lists that draw their own rows
   flush?: boolean
-  tone?: 'default' | 'danger'
   className?: string
   children?: ReactNode
 }
 
-export const SettingsSection = ({
-  title,
-  description,
-  action,
-  flush = false,
-  tone = 'default',
-  className,
-  children,
-}: SettingsSectionProps) => (
-  <section className={cn(CARD, 'overflow-hidden', tone === 'danger' && 'border-danger/30', className)}>
+export const SettingsSection = ({ title, description, action, flush = false, className, children }: SettingsSectionProps) => (
+  <section className={cn(CARD, 'overflow-hidden', className)}>
     <div className={cn('flex flex-wrap items-start justify-between gap-3', CARD_HEADER)}>
       <div className="min-w-0">
-        <h2 className={cn('text-lg font-semibold', tone === 'danger' ? 'text-danger-fg' : 'text-foreground')}>{title}</h2>
+        <h2 className="text-lg font-semibold text-foreground">{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}

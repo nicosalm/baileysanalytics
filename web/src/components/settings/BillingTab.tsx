@@ -42,12 +42,11 @@ interface BillingHistoryEntry {
   created_at: string
 }
 
-const STATUS_VARIANT: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> = {
-  active: 'success',
-  trialing: 'neutral',
-  past_due: 'danger',
-  unpaid: 'danger',
-  incomplete: 'warning',
+// an active plan and a paid invoice are the ordinary case, so they are plain text
+const PLAN_ALERTS: Record<string, { label: string; variant: 'danger' | 'warning' }> = {
+  past_due: { label: 'Payment overdue', variant: 'danger' },
+  unpaid: { label: 'Unpaid', variant: 'danger' },
+  incomplete: { label: 'Payment not finished', variant: 'warning' },
 }
 
 const PAYMENT_COLUMNS: Column<BillingHistoryEntry>[] = [
@@ -62,11 +61,14 @@ const PAYMENT_COLUMNS: Column<BillingHistoryEntry>[] = [
     key: 'status',
     header: 'Status',
     align: 'right',
-    render: (p) => (
-      <Badge variant={p.status === 'paid' ? 'success' : 'danger'} className="capitalize">
-        {p.status}
-      </Badge>
-    ),
+    render: (p) =>
+      p.status === 'paid' ? (
+        'Paid'
+      ) : (
+        <Badge variant="danger" className="capitalize">
+          {p.status}
+        </Badge>
+      ),
   },
 ]
 
@@ -95,7 +97,7 @@ export const BillingTab = () => {
       setTierStatus(subData?.tierStatus || null)
       setBillingHistory(history)
     } catch {
-      addToast('error', 'Failed to load billing')
+      addToast('error', "Your billing details didn't load. Try again in a moment.")
     } finally {
       setLoading(false)
     }
@@ -105,8 +107,8 @@ export const BillingTab = () => {
     setPortalLoading(true)
     try {
       await billingClient.createPortalSession()
-    } catch (error) {
-      addToast('error', error instanceof Error ? error.message : 'Failed to open the billing portal')
+    } catch {
+      addToast('error', "Stripe didn't open. Try again in a moment.")
     } finally {
       setPortalLoading(false)
     }
@@ -118,7 +120,8 @@ export const BillingTab = () => {
 
   if (isExempt) {
     return (
-      <SettingsSection title="Plan" action={<Badge variant="success">Complimentary</Badge>}>
+      <SettingsSection title="Plan">
+        <SettingsRow label="Plan">Complimentary</SettingsRow>
         <SettingsRow label="Price">No charge</SettingsRow>
         <SettingsRow label="Properties">Unlimited</SettingsRow>
       </SettingsSection>
@@ -139,6 +142,7 @@ export const BillingTab = () => {
   }
 
   const { planName, isLegacy, monthlyDollars, totalCharge, isYearly } = resolvePlanDisplay(subscription)
+  const planAlert = PLAN_ALERTS[subscription.status]
 
   // legacy customers have no tier status, so they get no banner and no cycle toggle
   const upcoming = tierStatus ? describeUpcomingChange(tierStatus) : null
@@ -155,8 +159,8 @@ export const BillingTab = () => {
     setCycleSaving(true)
     try {
       setTierStatus(await billingClient.setBillingCycle(cycle))
-    } catch (error) {
-      addToast('error', error instanceof Error ? error.message : 'Failed to change billing')
+    } catch {
+      addToast('error', "Your billing cycle didn't change. Try again in a moment.")
     } finally {
       setCycleSaving(false)
     }
@@ -198,10 +202,8 @@ export const BillingTab = () => {
       >
         <SettingsRow label="Plan">
           {planName}
-          {isLegacy && <Badge variant="neutral">Early supporter</Badge>}
-          <Badge variant={STATUS_VARIANT[subscription.status] ?? 'neutral'} className="capitalize">
-            {subscription.status.replace('_', ' ')}
-          </Badge>
+          {isLegacy && <span className="font-normal text-muted-foreground">Early supporter price</span>}
+          {planAlert && <Badge variant={planAlert.variant}>{planAlert.label}</Badge>}
         </SettingsRow>
         {totalCharge != null && (
           <SettingsRow label="Price">

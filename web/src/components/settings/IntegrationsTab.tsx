@@ -14,16 +14,27 @@ import { SettingsSection, SettingsRow } from './SettingsSection'
 import { OwnerRezLogo } from '@/components/OwnerRezLogo'
 
 const formatAgo = (hours: number) => {
-  if (hours < 1) return 'under an hour ago'
-  if (hours < 48) return `${Math.round(hours)}h ago`
-  return `${Math.round(hours / 24)}d ago`
+  if (hours < 1) return 'less than an hour ago'
+  if (hours < 48) return `${Math.round(hours)} ${Math.round(hours) === 1 ? 'hour' : 'hours'} ago`
+  return `${Math.round(hours / 24)} days ago`
 }
 
-const webhookBadge = (hours: number | null | undefined) => {
-  if (hours == null) return <Badge variant="neutral">Checking</Badge>
-  if (hours < 24) return <Badge variant="success">Active</Badge>
-  if (hours < 72) return <Badge variant="warning">No updates today</Badge>
-  return <Badge variant="danger">Not working</Badge>
+const QUIET_AFTER_HOURS = 24
+const BROKEN_AFTER_HOURS = 72
+
+// when the last update came in, with a badge only when they seem to have stopped
+const LastUpdate = ({ hours }: { hours: number | null }) => {
+  if (hours === null) return <>No updates yet</>
+  return (
+    <>
+      {hours >= BROKEN_AFTER_HOURS ? (
+        <Badge variant="danger">Not working</Badge>
+      ) : (
+        hours >= QUIET_AFTER_HOURS && <Badge variant="warning">No updates today</Badge>
+      )}
+      Last update {formatAgo(hours)}
+    </>
+  )
 }
 
 export const IntegrationsTab = () => {
@@ -52,10 +63,10 @@ export const IntegrationsTab = () => {
       if (result.success) {
         window.location.href = result.data.authUrl
       } else {
-        addToast('error', result.error || 'Failed to start the connection')
+        addToast('error', "OwnerRez didn't open. Try again in a moment.")
       }
     } catch {
-      addToast('error', 'Failed to start the connection')
+      addToast('error', "OwnerRez didn't open. Try again in a moment.")
     }
   }
 
@@ -68,10 +79,10 @@ export const IntegrationsTab = () => {
         await refreshUser()
         mutate()
       } else {
-        addToast('error', 'Failed to disconnect OwnerRez')
+        addToast('error', "OwnerRez wasn't disconnected. Try again in a moment.")
       }
     } catch {
-      addToast('error', 'Failed to disconnect OwnerRez')
+      addToast('error', "OwnerRez wasn't disconnected. Try again in a moment.")
     } finally {
       setIsDisconnecting(false)
       setDisconnectModalOpen(false)
@@ -84,14 +95,13 @@ export const IntegrationsTab = () => {
       if (result.success) {
         navigate('/dashboard/overview?sync=again')
       } else {
-        addToast('error', 'Failed to start sync')
+        addToast('error', "The sync didn't start. Try again in a moment.")
       }
     } catch {
-      addToast('error', 'Failed to start sync')
+      addToast('error', "The sync didn't start. Try again in a moment.")
     }
   }
 
-  const hours = webhookHealth?.lastWebhookHoursAgo
   const lastSync = syncStatus?.lastBookingSync ?? syncStatus?.lastPropertySync
 
   return (
@@ -101,12 +111,9 @@ export const IntegrationsTab = () => {
         description="Your properties, bookings, guests, and inquiries update automatically from OwnerRez."
         action={
           isConnected ? (
-            <>
-              <Badge variant="success">Connected</Badge>
-              <Button variant="ghost" size="sm" onClick={() => setDisconnectModalOpen(true)} className="text-muted-foreground">
-                Disconnect
-              </Button>
-            </>
+            <Button variant="ghost" size="sm" onClick={() => setDisconnectModalOpen(true)} className="text-muted-foreground">
+              Disconnect
+            </Button>
           ) : (
             <Button onClick={handleConnect}>
               <Link2 className="size-4" />
@@ -117,10 +124,7 @@ export const IntegrationsTab = () => {
       >
         {isConnected && syncStatus && (
           <>
-            <SettingsRow label="Automatic updates">
-              {webhookBadge(hours)}
-              {hours != null && <span className="text-muted-foreground font-normal">last update {formatAgo(hours)}</span>}
-            </SettingsRow>
+            <SettingsRow label="Automatic updates">{webhookHealth && <LastUpdate hours={webhookHealth.lastWebhookHoursAgo} />}</SettingsRow>
             <SettingsRow label="Imported">
               <span className="tabular-nums">
                 {syncStatus.propertyCount.toLocaleString()} properties, {syncStatus.bookingCount.toLocaleString()} bookings,{' '}

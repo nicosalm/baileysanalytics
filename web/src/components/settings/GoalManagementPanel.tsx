@@ -116,7 +116,7 @@ export const GoalManagementPanel: React.FC = () => {
       if (result.success) {
         addToast('success', 'Goals saved')
       } else {
-        addToast('error', result.error || 'Failed to save goals')
+        addToast('error', "Your goals weren't saved. Try again in a moment.")
       }
     } finally {
       setIsSaving(false)
@@ -128,19 +128,21 @@ export const GoalManagementPanel: React.FC = () => {
   }
 
   if (error) {
-    return <SettingsError message={`Failed to load goals: ${error.message}`} />
+    return <SettingsError message="Your goals didn't load. Try again in a moment." />
   }
+
+  const saveButton = (className: string) => (
+    <Button size="sm" onClick={handleSave} loading={isSaving} loadingText="Saving" disabled={!isDirty} className={className}>
+      Save
+    </Button>
+  )
 
   return (
     <SettingsSection
       title="Goals"
       description="The goals you turn on appear on the Overview."
       flush
-      action={
-        <Button size="sm" onClick={handleSave} loading={isSaving} loadingText="Saving" disabled={!isDirty}>
-          Save
-        </Button>
-      }
+      action={saveButton('hidden sm:inline-flex')}
     >
       <div className={`hidden sm:grid ${GRID} ${CARD_X} py-2.5 border-b border-border text-xs font-medium text-muted-foreground`}>
         <span>Metric</span>
@@ -201,6 +203,9 @@ export const GoalManagementPanel: React.FC = () => {
           )
         })}
       </div>
+
+      {/* a phone shows one screen of goals at a time, so the button waits after the last one */}
+      <div className={`border-t border-border py-3 sm:hidden ${CARD_X}`}>{saveButton('w-full')}</div>
     </SettingsSection>
   )
 }

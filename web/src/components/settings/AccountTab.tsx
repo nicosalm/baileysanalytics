@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { Trash2 } from 'lucide-react'
 import { useAuth } from '@/contexts/auth'
 import { useToast } from '@/contexts/toast'
 import { api } from '@/lib/api'
@@ -64,10 +63,10 @@ export const AccountTab = ({ onChangeEmail, onChangePassword }: AccountTabProps)
         setCompanyName(result.data?.company_name ?? null)
         addToast('success', 'Company name saved')
       } else {
-        addToast('error', result.error || 'Failed to save company name')
+        addToast('error', result.error || "Your company name wasn't saved. Try again in a moment.")
       }
     } catch {
-      addToast('error', 'Failed to save company name')
+      addToast('error', "Your company name wasn't saved. Try again in a moment.")
     } finally {
       setCompanyNameSaving(false)
     }
@@ -90,9 +89,9 @@ export const AccountTab = ({ onChangeEmail, onChangePassword }: AccountTabProps)
         window.location.href = '/'
         return
       }
-      addToast('error', result.error || 'Failed to delete account')
+      addToast('error', result.error || "Your account wasn't deleted. Try again in a moment.")
     } catch {
-      addToast('error', 'Failed to delete account')
+      addToast('error', "Your account wasn't deleted. Try again in a moment.")
     }
     setDeleteLoading(false)
   }
@@ -147,10 +146,8 @@ export const AccountTab = ({ onChangeEmail, onChangePassword }: AccountTabProps)
       <SettingsSection
         title="Delete account"
         description={DELETION_SUMMARY}
-        tone="danger"
         action={
-          <Button variant="destructive" size="sm" onClick={() => setDeleteModalOpen(true)}>
-            <Trash2 className="size-4" />
+          <Button variant="outline" size="sm" onClick={() => setDeleteModalOpen(true)} className="text-danger-fg">
             Delete account
           </Button>
         }
