@@ -51,7 +51,7 @@ export const Landing = () => {
     }
     setOpeningDemo(true)
     if (await signInAsDemo()) navigate('/dashboard/overview')
-    else addToast('error', 'Could not open the demo. Please try again.')
+    else addToast('error', "The demo didn't open. Try again in a moment.")
     setOpeningDemo(false)
   }
 

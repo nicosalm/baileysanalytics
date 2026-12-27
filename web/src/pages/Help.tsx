@@ -30,10 +30,4 @@ const SECTIONS: readonly DocsSection[] = [
   },
 ]
 
-export const Help = () => (
-  <DocsLayout
-    title="Help"
-    summary="If something is missing in OwnerRez, such as a guest's phone number, it will be missing here too."
-    sections={SECTIONS}
-  />
-)
+export const Help = () => <DocsLayout title="Help" sections={SECTIONS} />

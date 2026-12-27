@@ -176,13 +176,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // (this happens if email confirmation is disabled in Supabase settings)
       if (data.user && data.session) {
         const processed = await processSession(data.session)
-        return { success: processed, error: processed ? undefined : 'Failed to process session' }
+        return { success: processed, error: processed ? undefined : "Your account was created, but you weren't signed in. Try logging in." }
       }
 
       // edge case: no user returned (shouldn't happen without error)
-      return { success: false, error: 'Failed to create account' }
+      return { success: false, error: "Your account wasn't created. Try again in a moment." }
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to create account'
+      const message = error instanceof Error ? error.message : "Your account wasn't created. Try again in a moment."
       return { success: false, error: message }
     }
   }

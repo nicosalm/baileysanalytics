@@ -101,7 +101,7 @@ export const ResetPassword = () => {
 
       setTimeout(() => navigate('/login'), 2000)
     } catch (err) {
-      setError('Failed to reset password. Please try again.')
+      setError("Your password wasn't changed. Try again in a moment.")
     } finally {
       setLoading(false)
     }

@@ -27,6 +27,10 @@ const RETIRED_TERMS: [RegExp, string][] = [
   [/\(est\.\)/, '(estimate)'],
   [/\bAvg\b/, 'Average'],
   [/[Rr]e-sync/, 'Sync all data'],
+  [/\bP&L\b/, 'Profit and loss'],
+  [/\bsuccessful(ly)?\b/i, 'what happened, as in "Expenses saved"'],
+  [/Something went wrong|unexpected error|Component error/i, 'what did not load'],
+  [/\bFailed to\b/, 'what did not happen, as in "The season wasn\'t saved"'],
   [/[a-z] · [a-zA-Z]/, 'a comma or a full sentence'],
   [/—(?=[^'"`]*[a-z])/, 'a comma or a full sentence'],
 ]
@@ -35,7 +39,8 @@ const RETIRED_TERMS: [RegExp, string][] = [
 const visibleText = (source: string) => {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '')
   return code.split('\n').map((line) => {
-    const strings = line.match(/'[^']*'|"[^"]*"|`[^`]*`/g)?.filter((s) => /\s|^.[A-Z]/.test(s) && !/console|^['"`][./@]/.test(s)) ?? []
+    if (/console\.|new \w*Error\(/.test(line)) return ''
+    const strings = line.match(/'[^']*'|"[^"]*"|`[^`]*`/g)?.filter((s) => /\s|^.[A-Z]/.test(s) && !/^['"`][./@]/.test(s)) ?? []
     const isProse = !/[;={]|=>|^\s*(import|export|const|type)\b/.test(line)
     return [...strings, ...(line.match(/>[^<>{}]+</g) ?? []), ...(isProse ? [line] : [])].join('\n')
   })

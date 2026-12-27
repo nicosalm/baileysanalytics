@@ -145,12 +145,12 @@ const SECTIONS: readonly DocsSection[] = [
         <h3>Your dashboard is empty</h3>
         <p>
           Check your connection status in <SettingsLink tab="integrations">Integrations</SettingsLink>. If disconnected, reconnect and allow
-          the initial sync to complete.
+          the first import to finish.
         </p>
         <h3>A guest's contact details are missing</h3>
         <p>
           Guest contacts (email, phone) are synced as part of the standard guest sync. If a guest's contact info is missing, either they
-          haven't provided it in OwnerRez, or their record predates your initial sync. Use "Sync all data" in{' '}
+          haven't provided it in OwnerRez, or their record is older than your first import. Use "Sync all data" in{' '}
           <SettingsLink tab="integrations">Integrations</SettingsLink> to refresh.
         </p>
         <h3>Your data looks out of date</h3>

@@ -51,9 +51,7 @@ export function PricingTable() {
                   <span className="text-2xl font-semibold tabular-nums">${getTierMonthlyDollars(tier, yearly)}</span>
                   <span className="text-sm text-muted-foreground"> a month</span>
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  {yearly ? `$${getTierYearlyDollars(tier)} billed yearly` : 'Billed monthly'}
-                </p>
+                <p className="min-h-4 text-xs text-muted-foreground">{yearly && `$${getTierYearlyDollars(tier)} billed yearly`}</p>
               </div>
             </li>
           ))}

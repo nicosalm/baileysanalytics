@@ -45,8 +45,8 @@ export const QUESTION_GROUPS: readonly QuestionGroup[] = [
         answer: (
           <>
             <p>
-              Usually 2 to 5 minutes. We import four years of past bookings and one year of future bookings. You can follow the progress on
-              your dashboard.
+              Usually 2 to 5 minutes. We import four years of past bookings and one year of future bookings. Keep the page open until it
+              finishes.
             </p>
           </>
         ),

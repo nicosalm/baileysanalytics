@@ -43,7 +43,7 @@ export const ForgotPassword = () => {
 
       setSuccess(true)
     } catch (err) {
-      setError('Failed to send reset email. Please try again.')
+      setError("The email wasn't sent. Try again in a moment.")
     } finally {
       setLoading(false)
     }

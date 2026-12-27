@@ -55,7 +55,7 @@ export const Signup = () => {
       // Show confirmation message instead of auto-navigating since email confirmation is required
       setSignupSuccess(true)
     } else {
-      setError(result.error || 'Failed to create account')
+      setError(result.error || "Your account wasn't created. Try again in a moment.")
     }
   }
 

@@ -138,7 +138,7 @@ export const Settings = () => {
         setNewPassword('')
         setConfirmNewPassword('')
       } else {
-        addToast('error', 'Failed to change password')
+        addToast('error', "Your password wasn't changed. Try again in a moment.")
       }
     } finally {
       setIsChangingPassword(false)
@@ -172,10 +172,10 @@ export const Settings = () => {
         setChangeEmailModalOpen(false)
         setNewEmail('')
       } else {
-        addToast('error', 'Failed to update email')
+        addToast('error', "Your email wasn't changed. Try again in a moment.")
       }
     } catch {
-      addToast('error', 'Failed to update email')
+      addToast('error', "Your email wasn't changed. Try again in a moment.")
     } finally {
       setIsChangingEmail(false)
     }

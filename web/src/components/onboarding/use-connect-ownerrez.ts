@@ -23,7 +23,7 @@ export const useConnectOwnerRez = () => {
       window.location.href = result.data.authUrl
       return
     }
-    addToast('error', 'Failed to start the OwnerRez connection')
+    addToast('error', "OwnerRez didn't open. Try again in a moment.")
     setConnecting(false)
   }, [addToast])
 

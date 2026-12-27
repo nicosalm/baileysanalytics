@@ -22,14 +22,13 @@ export const Login = () => {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<'invalid' | 'unconfirmed' | null>(null)
   const [demoLoading, setDemoLoading] = useState(false)
-  const hasShownSuccessToast = useRef(false)
   const hasShownOAuthSuccess = useRef(false)
   const endedDemo = useRef(false)
 
   // check for oauth success message
   useEffect(() => {
     if (searchParams.get('oauth') === 'success' && !hasShownOAuthSuccess.current) {
-      addToast('success', 'OwnerRez connected successfully!')
+      addToast('success', 'OwnerRez connected')
       hasShownOAuthSuccess.current = true
       // If user is authenticated, they just connected OwnerRez, trigger sync
       if (hasAccount(state)) {
@@ -49,28 +48,18 @@ export const Login = () => {
     }
   }, [state, navigate, logout])
 
-  // handle success toast separately
-  useEffect(() => {
-    if (state.status === 'authenticated' && loading && !hasShownSuccessToast.current) {
-      addToast('success', 'Welcome back!')
-      hasShownSuccessToast.current = true
-      setLoading(false)
-    }
-  }, [state.status, loading, addToast])
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
     setError(null)
     setLoading(true)
-    hasShownSuccessToast.current = false
     const result = await login(email, password)
 
     if (!result.success) {
       setLoading(false)
       setError(result.reason)
     }
-    // if success, the useEffect above will handle navigation
+    // on success the effect above opens the dashboard
   }
 
   const handleTryDemo = async () => {
@@ -82,12 +71,12 @@ export const Login = () => {
       navigate('/dashboard/overview', { replace: true })
     } else {
       setDemoLoading(false)
-      addToast('error', 'Failed to start demo. Please try again.')
+      addToast('error', "The demo didn't open. Try again in a moment.")
     }
   }
 
   return (
-    <AuthLayout title="Welcome back">
+    <AuthLayout title="Log in">
       <form onSubmit={handleSubmit} className="space-y-5">
         <EmailField value={email} onChange={(e) => setEmail(e.target.value)} />
         <PasswordInput
@@ -123,9 +112,9 @@ export const Login = () => {
           type="button"
           onClick={handleTryDemo}
           disabled={demoLoading}
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer"
+          className="cursor-pointer text-sm font-medium text-primary underline-offset-4 hover:underline disabled:opacity-50"
         >
-          {demoLoading ? 'Opening the demo' : 'Or try the demo'}
+          {demoLoading ? 'Opening the demo' : 'Try the demo'}
         </button>
       </div>
 

@@ -137,15 +137,13 @@ export const PlanStep = ({ className }: { className?: string }) => {
         We found {propertyLabel} in OwnerRez, which puts you on {tier.name} ({tier.tagline}).
       </p>
 
-      <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-foreground">
             <span className="text-3xl font-semibold tabular-nums">${getTierMonthlyDollars(tier, yearly)}</span>
             <span className="text-sm text-muted-foreground"> /mo</span>
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {yearly ? `$${getTierYearlyDollars(tier)} billed yearly` : 'Billed monthly'}
-          </p>
+          <p className="mt-0.5 min-h-4 text-xs text-muted-foreground">{yearly && `$${getTierYearlyDollars(tier)} billed yearly`}</p>
         </div>
         <SegmentedControl value={cycle} onChange={setCycle} options={BILLING_CYCLES} label="Billing cycle" />
       </div>

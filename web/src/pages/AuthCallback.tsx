@@ -36,16 +36,14 @@ export const AuthCallback = () => {
 
       if (type === 'recovery') {
         setStatus('success')
-        setMessage('Email verified! You can now reset your password.')
+        setMessage('Email confirmed')
         setTimeout(() => navigate('/reset-password', { replace: true }), 1500)
       } else if (type === 'email_change') {
         setStatus('success')
-        setMessage('Email changed successfully!')
+        setMessage('Email changed')
         setTimeout(() => navigate('/settings', { replace: true }), 1500)
       } else {
-        setStatus('success')
-        setMessage('Signed in successfully!')
-        setTimeout(() => navigate('/dashboard/overview', { replace: true }), 1500)
+        navigate('/dashboard/overview', { replace: true })
       }
     },
     [navigate],
@@ -126,7 +124,7 @@ export const AuthCallback = () => {
         })
 
         if (sessionError) {
-          handleError(sessionError.message || 'Failed to establish session')
+          handleError(sessionError.message || "You weren't signed in. Try again in a moment.")
           return
         }
 
@@ -140,8 +138,10 @@ export const AuthCallback = () => {
         const isImpersonation = searchParams.get('impersonate') === '1'
         const wantsInitialSync = searchParams.get('sync') === 'initial'
 
-        setStatus('success')
-        setMessage(isImpersonation ? 'Impersonation session started' : 'Signed in successfully!')
+        if (isImpersonation) {
+          setStatus('success')
+          setMessage('Impersonation session started')
+        }
 
         const target = isImpersonation
           ? `/dashboard/overview${wantsInitialSync ? '?sync=initial' : ''}`
@@ -244,7 +244,7 @@ export const AuthCallback = () => {
           setOwnerRezConnected()
 
           setStatus('success')
-          setMessage('Successfully connected to OwnerRez!')
+          setMessage('OwnerRez connected')
 
           // Navigate after a brief moment to ensure state propagates
           setTimeout(() => navigate('/dashboard/overview?sync=initial', { replace: true }), 500)
@@ -254,7 +254,7 @@ export const AuthCallback = () => {
           if (hasCompleted.current) return
           hasCompleted.current = true
           setStatus('error')
-          setMessage(result.error || 'Failed to connect to OwnerRez')
+          setMessage("OwnerRez didn't connect. Try again from Settings.")
           setTimeout(() => navigate('/settings', { replace: true }), 3000)
         }
       } catch {
@@ -262,7 +262,7 @@ export const AuthCallback = () => {
         if (hasCompleted.current) return
         hasCompleted.current = true
         setStatus('error')
-        setMessage('Failed to complete OwnerRez connection')
+        setMessage("OwnerRez didn't connect. Try again from Settings.")
         setTimeout(() => navigate('/settings', { replace: true }), 3000)
       }
     }
@@ -299,15 +299,14 @@ export const AuthCallback = () => {
 
           {status === 'loading' && (
             <div className="text-center">
-              <LoadingState message="Processing authentication" />
+              <LoadingState message="Signing you in" />
             </div>
           )}
 
           {status === 'success' && (
             <div className="text-center">
               <CheckCircle className="mx-auto mb-4 size-6 text-success" aria-hidden />
-              <h2 className="text-xl font-semibold text-foreground mb-2">Signed in</h2>
-              <p className="text-muted-foreground">{message}</p>
+              <h2 className="text-xl font-semibold text-foreground">{message}</h2>
             </div>
           )}
 
