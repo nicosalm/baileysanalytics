@@ -28,7 +28,7 @@ const SHOTS = [
     id: 'properties',
     tab: 'properties',
     desktop: 'All properties',
-    // the table's trend column needs more room than the other widgets
+    // the table has more columns than the other widgets have room for
     desktopWidth: 940,
     phone: 'Profit by property',
     find: (page, sizeName) =>
@@ -43,7 +43,7 @@ const SHOTS = [
     phone: 'Booking pace',
     find: (page) => page.locator('main section.bg-card').filter({ hasText: 'Booking pace' }).first(),
   },
-  { id: 'guests', tab: 'guests', desktop: 'Guest list', phone: 'Guests by platform' },
+  { id: 'guests', tab: 'guests', desktop: /^Guest list/, phone: 'Guests by platform' },
 ]
 
 const browser = await chromium.launch({ channel: 'chrome' })
