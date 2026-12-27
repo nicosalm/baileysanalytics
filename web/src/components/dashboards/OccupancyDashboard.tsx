@@ -197,7 +197,6 @@ export const OccupancyDashboard = () => {
                     <YAxis
                       tickFormatter={(value: number) => `${Math.round(value)}%`}
                       domain={[0, 100]}
-                      allowDataOverflow
                       tick={{ fill: CHART_INFRA.axis, fontSize: 12 }}
                       axisLine={false}
                       tickLine={false}

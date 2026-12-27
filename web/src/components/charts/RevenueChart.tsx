@@ -16,6 +16,9 @@ export interface RevenuePoint {
   previousProfit?: number
 }
 
+// room for a whole dot on the edge of the plot, also the larger one under the pointer
+const MARGIN = { top: 8, right: 8, bottom: 5, left: 5 }
+
 interface RevenueChartProps {
   title: string
   data: RevenuePoint[]
@@ -65,6 +68,7 @@ export const RevenueChart = ({ title, data, profitLabel, earlierLabel, goal, hei
           <ResponsiveContainer width="100%" height="100%">
             <LineChart
               data={rows}
+              margin={MARGIN}
               onClick={(event) => {
                 const row = clickedRow(rows, event)
                 if (row) onPeriodClick(row.month)
