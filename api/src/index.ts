@@ -285,13 +285,12 @@ app.get('/api/dashboard-batch', authMiddleware, subscriptionMiddleware, async (c
 			break;
 		}
 
-		// not date-filtered: a future booking cancelled this week must still be discoverable
 		case 'guests-cancelled':
-			data = await getCancelledBookingsData(supabase, tenantId, undefined, undefined, properties);
+			data = await getCancelledBookingsData(supabase, tenantId, from, to, tags, properties);
 			break;
 
 		case 'guests-inquiries':
-			data = await getInquiriesData(supabase, tenantId, from, to);
+			data = await getInquiriesData(supabase, tenantId, from, to, properties);
 			break;
 
 		default:

@@ -23,7 +23,13 @@ export interface InquiriesData {
 	totalCount: number;
 }
 
-export async function getInquiriesData(supabase: SupabaseClient, tenantId: string, from?: string, to?: string): Promise<InquiriesData> {
+export async function getInquiriesData(
+	supabase: SupabaseClient,
+	tenantId: string,
+	from?: string,
+	to?: string,
+	filterPropertyIds: string[] = [],
+): Promise<InquiriesData> {
 	// inquiries.property_id is an ownerrez numeric id, not a uuid fk
 	// we need to join through properties.ownerrez_id to get the property name
 	const { data: properties } = await supabase.from('properties').select('id, name, ownerrez_id').eq('tenant_id', tenantId);
@@ -46,6 +52,14 @@ export async function getInquiriesData(supabase: SupabaseClient, tenantId: strin
 
 	if (from && to) {
 		query = query.gte('created_at', `${from}T00:00:00Z`).lte('created_at', `${to}T23:59:59Z`);
+	}
+
+	if (filterPropertyIds.length > 0) {
+		const chosen = new Set(filterPropertyIds);
+		query = query.in(
+			'property_id',
+			[...propertyByOrId].filter(([, { id }]) => chosen.has(id)).map(([ownerrezId]) => ownerrezId),
+		);
 	}
 
 	const { data: inquiries, error } = await query;

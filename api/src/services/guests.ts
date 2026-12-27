@@ -22,41 +22,50 @@ export interface CancelledBooking {
 export interface CancelledBookingsData {
 	bookings: CancelledBooking[];
 	totalCount: number;
+	// every booking for these dates and filters, canceled or not
+	bookingCount: number;
 }
+
+const CANCELED_LIST_LIMIT = 200;
 
 export async function getCancelledBookingsData(
 	supabase: SupabaseClient,
 	tenantId: string,
-	from?: string,
-	to?: string,
-	filterPropertyIds?: string[],
+	from: string,
+	to: string,
+	tagIds: string[] = [],
+	filterPropertyIds: string[] = [],
 ): Promise<CancelledBookingsData> {
-	let query = supabase
-		.from('bookings')
-		.select(
+	const taggedBookingIds = tagIds.length > 0 ? await getBookingIdsForTags(supabase, tenantId, tagIds) : null;
+	if (tagIds.length > 0 && !taggedBookingIds) return { bookings: [], totalCount: 0, bookingCount: 0 };
+
+	// stays with a night in the dates, the rule every other count follows
+	const selectStays = (columns: string, options?: { count: 'exact'; head: true }) => {
+		let query = supabase.from('bookings').select(columns, options).eq('tenant_id', tenantId).lte('arrival', to).gt('departure', from);
+		if (filterPropertyIds.length > 0) query = query.in('property_id', filterPropertyIds);
+		if (taggedBookingIds) query = query.in('id', taggedBookingIds);
+		return query;
+	};
+
+	const [{ data: bookings, error }, { count: canceledCount }, { count: keptCount }] = await Promise.all([
+		selectStays(
 			'id, guest_name, ownerrez_guest_id, arrival, departure, total_amount, platform, property_id, canceled_utc, booked_utc, properties!inner(name), guests(email, phone)',
 		)
-		.eq('tenant_id', tenantId)
-		.eq('status', 'canceled')
-		.order('canceled_utc', { ascending: false, nullsFirst: false })
-		.limit(200);
-
-	if (from && to) {
-		query = query.lte('arrival', to).gte('departure', from);
-	}
-
-	if (filterPropertyIds && filterPropertyIds.length > 0) {
-		query = query.in('property_id', filterPropertyIds);
-	}
-
-	const { data: bookings, error } = await query;
+			.eq('status', 'canceled')
+			.order('canceled_utc', { ascending: false, nullsFirst: false })
+			.limit(CANCELED_LIST_LIMIT),
+		selectStays('id', { count: 'exact', head: true }).eq('status', 'canceled'),
+		selectStays('id', { count: 'exact', head: true }).neq('status', 'canceled'),
+	]);
 
 	if (error || !bookings) {
-		return { bookings: [], totalCount: 0 };
+		return { bookings: [], totalCount: 0, bookingCount: 0 };
 	}
 
+	const totalCount = canceledCount ?? bookings.length;
+
 	return {
-		bookings: bookings.map((b: Record<string, unknown>) => ({
+		bookings: (bookings as unknown as Record<string, unknown>[]).map((b) => ({
 			id: b.id as string,
 			guestName: b.guest_name as string,
 			guestEmail: ((b.guests as Record<string, unknown>)?.email as string) || undefined,
@@ -71,7 +80,8 @@ export async function getCancelledBookingsData(
 			canceledUtc: b.canceled_utc as string | null,
 			bookedUtc: b.booked_utc as string | null,
 		})),
-		totalCount: bookings.length,
+		totalCount,
+		bookingCount: totalCount + (keptCount ?? 0),
 	};
 }
 
@@ -188,7 +198,7 @@ export async function getGuestsData(
 			.neq('status', 'canceled')
 			.order('id');
 		if (hasPropertyFilter) q = q.in('property_id', filterPropertyIds!);
-		if (hasDateFilter) q = q.lte('arrival', to!).gte('departure', from!);
+		if (hasDateFilter) q = q.lte('arrival', to!).gt('departure', from!);
 		if (filteredBookingIds) q = q.in('id', filteredBookingIds);
 		return q;
 	});

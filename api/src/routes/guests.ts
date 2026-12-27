@@ -48,7 +48,7 @@ guests.get('/recurring-search', cache({ ttl: 1800 }), async (c) => {
 			.eq('tenant_id', tenantId)
 			.neq('status', 'canceled')
 			.lte('arrival', rangeTo)
-			.gte('departure', rangeFrom)
+			.gt('departure', rangeFrom)
 			.order('arrival', { ascending: true });
 
 		results.push({
@@ -57,6 +57,7 @@ guests.get('/recurring-search', cache({ ttl: 1800 }), async (c) => {
 			to: rangeTo,
 			bookings: (bookings || []).map((b: any) => ({
 				id: b.id,
+				guestId: b.ownerrez_guest_id ? `or_${b.ownerrez_guest_id}` : `name_${(b.guest_name || '').toLowerCase().trim()}`,
 				guestName: b.guest_name,
 				guestEmail: b.guests?.email || undefined,
 				arrival: b.arrival,
