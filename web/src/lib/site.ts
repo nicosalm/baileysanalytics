@@ -15,7 +15,6 @@ export const SITE_SPLIT = 'grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]
 export const SITE_HEADING = 'text-3xl font-semibold tracking-tight text-foreground md:text-4xl'
 
 export const SUPPORT_EMAIL = 'support@baileysanalytics.com'
-export const STATUS_URL = 'https://status.baileysanalytics.com'
 export const OWNERREZ_LISTING_URL = 'https://www.ownerrez.com/integrations'
 
 export const TEXT_LINK = 'font-medium text-foreground underline underline-offset-4 decoration-foreground/40 hover:decoration-foreground'
@@ -47,7 +46,6 @@ export const FOOTER_GROUPS: readonly { label: string; links: readonly SiteLink[]
       { label: 'Help', to: '/help' },
       { label: 'Data guide', to: '/docs/ownerrez-data' },
       { label: 'Email support', to: `mailto:${SUPPORT_EMAIL}` },
-      { label: 'System status', to: STATUS_URL },
     ],
   },
   {
