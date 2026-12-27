@@ -12,56 +12,6 @@ export interface Tag {
   color?: string
 }
 
-export interface ComparisonData<T> {
-  current: T
-  previous: T | null
-}
-
-export interface PlatformData {
-  platform: string
-  revenue: number
-  bookings: number
-  percentage?: number
-}
-
-export interface TrendData {
-  month: string
-  revenue: number
-  bookings?: number
-  occupancy?: number
-  rate?: number
-  bookedNights?: number
-  availableNights?: number
-}
-
-// Financial Dashboard Types
-export interface FinancialMetrics {
-  revenue: number
-  expenses: number
-  netIncome: number
-  netMargin: number
-  grossRevenue?: number
-  fees?: number
-  taxes?: number
-}
-
-export interface FinancialTrendData extends TrendData {
-  expenses?: number
-  netIncome?: number
-  grossRevenue?: number
-  fees?: number
-  taxes?: number
-}
-
-export interface FinancialData {
-  metrics: FinancialMetrics
-  platforms: PlatformData[]
-  monthlyTrend: FinancialTrendData[]
-  weeklyRevenue?: TrendData[]
-  byMonth: FinancialTrendData[]
-  previousPeriod?: FinancialMetrics
-}
-
 // Tax Data Types
 export interface TaxSummary {
   totalTax: number
@@ -89,13 +39,6 @@ export interface TaxData {
     revenue: number
   }>
   previousPeriod?: TaxSummary
-}
-
-// Occupancy Dashboard Types
-export interface OccupancyMetrics {
-  overall: number
-  bookedNights: number
-  availableNights: number
 }
 
 export interface OccupancyByProperty {
