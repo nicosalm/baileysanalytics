@@ -17,6 +17,7 @@ interface PropertyTableProps {
   properties: PropertyMetrics[]
   previous?: PropertyMetrics[]
   profitability: PropertyProfitability[]
+  hasExpenses: boolean
   // the change since the dates compared with. left out while the chosen dates aren't over
   hasChange: boolean
   onOpen: (propertyId: string, propertyName: string) => void
@@ -54,6 +55,9 @@ const sumCounts = (rows: Counts[]): Counts => ({
   availableNights: sumBy(rows, (row) => row.availableNights),
 })
 
+const describeResult = (amount: number, hasExpenses: boolean) =>
+  hasExpenses ? `${formatDollars(Math.abs(amount))} ${amount < 0 ? 'loss' : 'profit'}` : `${formatDollars(amount)} net revenue`
+
 const Cell = ({ children, note }: { children: ReactNode; note?: ReactNode }) => (
   <td className={cn(tableStyles.td, 'whitespace-nowrap text-right tabular-nums')}>
     <span className="block font-medium">{children}</span>
@@ -61,7 +65,7 @@ const Cell = ({ children, note }: { children: ReactNode; note?: ReactNode }) => 
   </td>
 )
 
-export const PropertyTable = ({ properties, previous, profitability, hasChange, onOpen }: PropertyTableProps) => {
+export const PropertyTable = ({ properties, previous, profitability, hasExpenses, hasChange, onOpen }: PropertyTableProps) => {
   const [sort, setSort] = useState<{ field: SortField; order: SortOrder }>({ field: 'revenue', order: 'desc' })
   const [chosenPage, setPage] = useState(1)
   const hasProfit = profitability.length > 0
@@ -127,7 +131,7 @@ export const PropertyTable = ({ properties, previous, profitability, hasChange, 
         <Cell note={before && `vs ${formatDollars(before.revenue)}`}>{formatDollars(row.revenue)}</Cell>
         {hasChange && <Cell>{difference === null ? '–' : <Trend value={difference} isPositive={difference > 0} />}</Cell>}
         {hasProfit && (
-          <Cell note={`${formatDollars(Math.abs(profit))} ${profit < 0 ? 'loss' : 'profit'}`}>
+          <Cell note={describeResult(profit, hasExpenses)}>
             <span className={profit < 0 ? 'text-danger-fg' : undefined}>{formatPercentage(margin(row), 1)}</span>
           </Cell>
         )}

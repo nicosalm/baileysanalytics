@@ -262,10 +262,13 @@ async function fetchDailyOccupancy(
 	from: string,
 	to: string,
 	tagIds: string[] = [],
+	filterPropertyIds: string[] = [],
 ): Promise<DailyOccupancy[]> {
 	const hasTagFilter = tagIds.length > 0;
 
-	const { data: properties } = await supabase.from('properties').select('id').eq('tenant_id', tenantId).eq('active', true);
+	let propertiesQuery = supabase.from('properties').select('id').eq('tenant_id', tenantId).eq('active', true);
+	if (filterPropertyIds.length > 0) propertiesQuery = propertiesQuery.in('id', filterPropertyIds);
+	const { data: properties } = await propertiesQuery;
 
 	if (!properties || properties.length === 0) {
 		return [];
@@ -345,6 +348,7 @@ export async function getDailyOccupancyData(
 	from: string,
 	to: string,
 	tagIds: string[] = [],
+	filterPropertyIds: string[] = [],
 ): Promise<DailyOccupancy[]> {
-	return fetchDailyOccupancy(supabase, tenantId, from, to, tagIds);
+	return fetchDailyOccupancy(supabase, tenantId, from, to, tagIds, filterPropertyIds);
 }

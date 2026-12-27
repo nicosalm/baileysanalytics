@@ -19,10 +19,11 @@ type DailyOccupancy = {
 interface OccupancyHeatmapProps {
   dateRange: { from: string; to: string }
   tagIds: string[]
+  propertyIds: string[]
 }
 
-export const OccupancyHeatmap = ({ dateRange, tagIds }: OccupancyHeatmapProps) => {
-  const { data, isLoading: loading, error } = useDailyOccupancy(dateRange.from, dateRange.to, tagIds)
+export const OccupancyHeatmap = ({ dateRange, tagIds, propertyIds }: OccupancyHeatmapProps) => {
+  const { data, isLoading: loading, error } = useDailyOccupancy(dateRange.from, dateRange.to, tagIds, propertyIds)
   const [pickedMonth, setPickedMonth] = useState<string | null>(null)
 
   const monthsData = useMemo(() => {

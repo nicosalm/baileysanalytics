@@ -27,6 +27,9 @@ import type { TooltipContentProps } from 'recharts'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 
 const CHART_HEIGHT = 420
+const PROPERTY_ROW_HEIGHT = 36
+// a longer list is cut through a row, which shows that it goes on
+const PROPERTY_LIST_HEIGHT = 11.5 * PROPERTY_ROW_HEIGHT
 
 const granularityOf = (rows: OccupancyTrendData[] = []) => detectGranularity(rows.map(({ month }) => month))
 const formatRate = (rate: number) => formatPercentage(rate * 100, 1)
@@ -80,11 +83,7 @@ export const OccupancyDashboard = () => {
   const hasEarlierLine = chartData.some(({ previousRate }) => previousRate !== undefined)
 
   const sortedProperties = useMemo(
-    () =>
-      (currentData?.byProperty || [])
-        .slice()
-        .sort((a: OccupancyByProperty, b: OccupancyByProperty) => b.rate - a.rate)
-        .slice(0, 10),
+    () => [...(currentData?.byProperty ?? [])].sort((a: OccupancyByProperty, b: OccupancyByProperty) => b.rate - a.rate),
     [currentData?.byProperty],
   )
 
@@ -233,7 +232,7 @@ export const OccupancyDashboard = () => {
           <div className={cn(CARD, CARD_INSET, 'flex min-h-0 flex-col')}>
             <h2 className="mb-4 text-lg font-semibold">Occupancy by property</h2>
             {sortedProperties.length > 0 ? (
-              <ul className="-mx-2 overflow-y-auto lg:max-h-[432px]">
+              <ul className="-mx-2 overflow-y-auto" style={{ maxHeight: PROPERTY_LIST_HEIGHT }}>
                 {sortedProperties.map((property: OccupancyByProperty) => {
                   const occupancyPercent = property.rate * 100
                   const prevProperty = prevByPropertyMap.get(property.propertyId)
@@ -299,7 +298,7 @@ export const OccupancyDashboard = () => {
         </div>
         {calendarView === 'calendar' ? (
           <div className={cn(CARD_X, 'pb-4 sm:pb-6')}>
-            <OccupancyHeatmap dateRange={filters.dateRange} tagIds={filters.selectedTags.map((t) => t.id)} />
+            <OccupancyHeatmap dateRange={filters.dateRange} tagIds={tagIds} propertyIds={propertyIds} />
           </div>
         ) : (
           <OccupancyListView

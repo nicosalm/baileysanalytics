@@ -134,6 +134,7 @@ export const PeriodDetailModal = ({ month, year, day, granularity }: PeriodDetai
     dateRangeStart,
     dateRangeEnd,
     filters.selectedTags.map((t) => t.id),
+    filters.selectedProperties,
   )
 
   // expenses are entered by month, so a day or a week shows net revenue, like the chart it was opened from

@@ -19,6 +19,7 @@ export interface PropertyProfitability {
 
 interface ProfitabilityChartProps {
   data: PropertyProfitability[]
+  hasExpenses: boolean
   onOpen: (propertyId: string, propertyName: string) => void
 }
 
@@ -32,7 +33,11 @@ const NAME_WIDTH = 170
 
 const marginOf = ({ netRevenue, grossRevenue }: PropertyProfitability) => (grossRevenue > 0 ? (netRevenue / grossRevenue) * 100 : 0)
 
-const ProfitTooltip = ({ active, payload }: Partial<TooltipContentProps<number, string>>) => {
+interface ProfitTooltipProps extends Partial<TooltipContentProps<number, string>> {
+  hasExpenses: boolean
+}
+
+const ProfitTooltip = ({ active, payload, hasExpenses }: ProfitTooltipProps) => {
   if (!active || !payload?.length) return null
   const row = payload[0].payload as Row
   const cost = (name: string, value: number) => (value > 0 ? [{ name, value: formatDollars(-value) }] : [])
@@ -46,7 +51,7 @@ const ProfitTooltip = ({ active, payload }: Partial<TooltipContentProps<number, 
         ...cost('Operating expenses', row.operatingExpenses),
       ]}
       total={{
-        name: `${row.operatingExpenses > 0 ? 'Operating profit' : 'Net revenue'}, ${formatPercentage(marginOf(row), 0)}`,
+        name: `${hasExpenses ? 'Operating profit' : 'Net revenue'}, ${formatPercentage(marginOf(row), 0)}`,
         value: formatDollars(row.netRevenue),
         isNegative: row.netRevenue < 0,
       }}
@@ -55,7 +60,7 @@ const ProfitTooltip = ({ active, payload }: Partial<TooltipContentProps<number, 
 }
 
 // what each property kept beside what it cost
-export const ProfitabilityChart = ({ data, onOpen }: ProfitabilityChartProps) => {
+export const ProfitabilityChart = ({ data, hasExpenses, onOpen }: ProfitabilityChartProps) => {
   const rows: Row[] = data.map((property) => ({
     ...property,
     costs: property.platformFees + property.taxes + property.operatingExpenses,
@@ -102,7 +107,11 @@ export const ProfitabilityChart = ({ data, onOpen }: ProfitabilityChartProps) =>
                 axisLine={false}
                 tickLine={false}
               />
-              <Tooltip content={<ProfitTooltip />} cursor={{ fill: 'var(--muted)', opacity: 0.5 }} isAnimationActive={false} />
+              <Tooltip
+                content={<ProfitTooltip hasExpenses={hasExpenses} />}
+                cursor={{ fill: 'var(--muted)', opacity: 0.5 }}
+                isAnimationActive={false}
+              />
               <Bar dataKey="netRevenue" radius={BAR_SPEC.radiusRight} maxBarSize={BAR_SPEC.maxBarSize} isAnimationActive={false}>
                 {rows.map(({ propertyId, netRevenue }) => (
                   <Cell key={propertyId} fill={netRevenue >= 0 ? profitColor : lossColor} />
@@ -122,8 +131,8 @@ export const ProfitabilityChart = ({ data, onOpen }: ProfitabilityChartProps) =>
       <ChartLegend
         className="mt-3"
         items={[
-          { label: 'Profit', color: profitColor, shape: 'square' },
-          { label: 'Fees, taxes and expenses', color: CHART_INFRA.comparison, shape: 'square' },
+          { label: hasExpenses ? 'Profit' : 'Net revenue', color: profitColor, shape: 'square' },
+          { label: hasExpenses ? 'Fees, taxes and expenses' : 'Fees and taxes', color: CHART_INFRA.comparison, shape: 'square' },
         ]}
       />
     </>

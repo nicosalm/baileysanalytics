@@ -54,6 +54,8 @@ export const PropertiesDashboard = () => {
   if (properties.every(({ bookings }) => bookings === 0)) return <NoBookings />
 
   const previous = comparison ? previousProperties : undefined
+  // as on Overview, there is no profit to speak of before expenses are entered
+  const hasExpenses = profitability.some(({ operatingExpenses }) => operatingExpenses > 0)
   const openProperty = (propertyId: string, propertyName: string) => openModal({ type: 'property', propertyId, propertyName })
 
   return (
@@ -63,12 +65,17 @@ export const PropertiesDashboard = () => {
         properties={properties}
         previous={previous}
         profitability={profitability}
+        hasExpenses={hasExpenses}
         hasChange={!!comparison && !comparison.isUnfinished}
         onOpen={openProperty}
       />
       <div className={CARD_SPLIT}>
-        <ChartWrapper title="Profit by property" height="auto" noData={profitability.length === 0}>
-          <ProfitabilityChart data={profitability} onOpen={openProperty} />
+        <ChartWrapper
+          title={hasExpenses ? 'Profit by property' : 'Net revenue by property'}
+          height="auto"
+          noData={profitability.length === 0}
+        >
+          <ProfitabilityChart data={profitability} hasExpenses={hasExpenses} onOpen={openProperty} />
         </ChartWrapper>
         <ChartWrapper title="Revenue by platform" height="auto" noData={platformMix.length === 0}>
           <PlatformMixBars data={platformMix} onOpen={openProperty} />

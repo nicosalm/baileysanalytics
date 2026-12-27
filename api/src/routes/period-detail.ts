@@ -25,6 +25,7 @@ periodDetail.get('/', async (c) => {
 	const from = c.req.query('from');
 	const to = c.req.query('to');
 	const tags = c.req.query('tags')?.split(',').filter(Boolean);
+	const chosenProperties = c.req.query('properties')?.split(',').filter(Boolean) ?? [];
 
 	if (!from || !to) {
 		return c.json({ error: 'from and to date parameters are required' }, 400);
@@ -35,7 +36,9 @@ periodDetail.get('/', async (c) => {
 
 	try {
 		// Fetch active properties first so we can filter bookings to match occupancy service
-		const propertiesData = await supabase.from('properties').select('id, name').eq('tenant_id', tenantId).eq('active', true);
+		let propertiesQuery = supabase.from('properties').select('id, name').eq('tenant_id', tenantId).eq('active', true);
+		if (chosenProperties.length > 0) propertiesQuery = propertiesQuery.in('id', chosenProperties);
+		const propertiesData = await propertiesQuery;
 
 		if (propertiesData.error) throw propertiesData.error;
 		const properties = propertiesData.data || [];

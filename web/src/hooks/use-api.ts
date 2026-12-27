@@ -353,11 +353,17 @@ export function useBookingDetail(bookingId?: string) {
   })
 }
 
-export function usePropertyDetail(propertyId?: string, from?: string, to?: string, tagIds?: string[]) {
+const viewParams = (from?: string, to?: string, tagIds: string[] = [], propertyIds: string[] = []) => {
   const params = new URLSearchParams()
   if (from) params.append('from', from)
   if (to) params.append('to', to)
-  if (tagIds && tagIds.length > 0) params.append('tags', tagIds.join(','))
+  if (tagIds.length > 0) params.append('tags', tagIds.join(','))
+  if (propertyIds.length > 0) params.append('properties', propertyIds.join(','))
+  return params
+}
+
+export function usePropertyDetail(propertyId?: string, from?: string, to?: string, tagIds?: string[]) {
+  const params = viewParams(from, to, tagIds)
 
   const cacheKey = propertyId ? `/property/${propertyId}/detail?${params.toString()}` : null
 
@@ -387,15 +393,11 @@ export function useGuestDetail(guestId?: string) {
   })
 }
 
-export function usePeriodDetail(from?: string, to?: string, tagIds?: string[]) {
-  const params = new URLSearchParams()
-
-  if (from) params.append('from', from)
-  if (to) params.append('to', to)
-  if (tagIds && tagIds.length > 0) params.append('tags', tagIds.join(','))
+export function usePeriodDetail(from?: string, to?: string, tagIds?: string[], propertyIds?: string[]) {
+  const params = viewParams(from, to, tagIds, propertyIds)
 
   return useSWR<PeriodDetailResponse>(
-    from && to ? [`/period-detail`, from, to, tagIds] : null,
+    from && to ? [`/period-detail`, from, to, tagIds, propertyIds] : null,
     async () => {
       const url = `/period-detail?${params}`
       const result = await api.request<PeriodDetailResponse>(url)
@@ -409,14 +411,11 @@ export function usePeriodDetail(from?: string, to?: string, tagIds?: string[]) {
   )
 }
 
-export function useDailyOccupancy(from?: string, to?: string, tagIds?: string[]) {
-  const params = new URLSearchParams()
-  if (from) params.append('from', from)
-  if (to) params.append('to', to)
-  if (tagIds && tagIds.length > 0) params.append('tags', tagIds.join(','))
+export function useDailyOccupancy(from?: string, to?: string, tagIds?: string[], propertyIds?: string[]) {
+  const params = viewParams(from, to, tagIds, propertyIds)
 
   return useSWR<DailyOccupancyEntry[]>(
-    from && to ? [`/occupancy/daily`, from, to, tagIds] : null,
+    from && to ? [`/occupancy/daily`, from, to, tagIds, propertyIds] : null,
     async () => {
       const result = await api.request<DailyOccupancyEntry[]>(`/occupancy/daily?${params}`)
       if (!result.success) throw new Error(result.error)
