@@ -43,7 +43,8 @@ function throwIfFailed(...results: WriteResult[]) {
 	if (messages.length > 0) throw new Error(messages.join('; '));
 }
 
-// resolve tag names to IDs (creating if needed), then batch-insert junction rows
+// resolve tag names to IDs (creating if needed), then batch-insert junction rows.
+// returns whether the entity's tags changed
 async function replaceEntityTags(
 	supabase: any,
 	tenantId: string,
@@ -51,11 +52,12 @@ async function replaceEntityTags(
 	entityColumn: string,
 	entityId: string,
 	tags: any[],
-) {
+): Promise<boolean> {
 	const tagNames = tags.map((t: any) => (typeof t === 'string' ? t : t.name || t));
-	if (tagNames.length === 0) return;
+	if (tagNames.length === 0) return false;
 
-	const results: WriteResult[] = [await supabase.from(junctionTable).delete().eq(entityColumn, entityId)];
+	const removed = await supabase.from(junctionTable).delete().eq(entityColumn, entityId).select('tag_id');
+	const results: WriteResult[] = [removed];
 
 	// batch lookup all existing tags in one query
 	const { data: existingTags } = await supabase.from('tags').select('id, name').eq('tenant_id', tenantId).in('name', tagNames);
@@ -85,6 +87,18 @@ async function replaceEntityTags(
 	}
 
 	throwIfFailed(...results);
+
+	const before = new Set((removed.data || []).map((row: any) => row.tag_id));
+	return before.size !== new Set(tagIds).size || tagIds.some((id) => !before.has(id));
+}
+
+// ownerrez resends a property or guest when anything about it changes, including fields we don't
+// store. compares two reads of the same row, ignoring the timestamps that move on every write
+function storedRowChanged(before: any, after: any): boolean {
+	if (!before || !after) return true;
+	const comparable = (row: any) =>
+		JSON.stringify({ ...row, updated_at: null, ...(row.data ? { data: { ...row.data, updated_utc: null } } : {}) });
+	return comparable(before) !== comparable(after);
 }
 
 const webhookPayloadSchema = z.object({
@@ -253,12 +267,13 @@ webhooks.post('/ownerrez', async (c) => {
 		try {
 			switch (payload.action) {
 				case 'entity_create':
-				case 'entity_update':
-					await handleEntityChange(supabase, tenant.id, payload, c.env);
-					if (payload.entity_type && DASHBOARD_ENTITIES.has(payload.entity_type)) {
+				case 'entity_update': {
+					const changed = await handleEntityChange(supabase, tenant.id, payload, c.env);
+					if (changed && payload.entity_type && DASHBOARD_ENTITIES.has(payload.entity_type)) {
 						await invalidateBookingViews(c.env.CACHE, tenant.id);
 					}
 					break;
+				}
 
 				case 'entity_delete':
 					await handleEntityDelete(supabase, tenant.id, payload);
@@ -288,16 +303,18 @@ webhooks.post('/ownerrez', async (c) => {
 	return c.json({ status: 'success' });
 });
 
-async function handleEntityChange(supabase: any, tenantId: string, payload: WebhookPayload, env: Env) {
+// returns false only when the stored data is certain to be unchanged, so cached dashboards can stay
+async function handleEntityChange(supabase: any, tenantId: string, payload: WebhookPayload, env: Env): Promise<boolean> {
 	if (!payload.entity_type || !payload.entity_id || !payload.entity) {
-		return;
+		return true;
 	}
 
+	let changed = true;
 	let failure: string | null = null;
 	try {
 		switch (payload.entity_type) {
 			case 'property':
-				await handlePropertyUpdate(supabase, tenantId, payload.entity);
+				changed = await handlePropertyUpdate(supabase, tenantId, payload.entity);
 				break;
 
 			case 'booking':
@@ -305,7 +322,7 @@ async function handleEntityChange(supabase: any, tenantId: string, payload: Webh
 				break;
 
 			case 'guest':
-				await handleGuestUpdate(supabase, tenantId, payload.entity);
+				changed = await handleGuestUpdate(supabase, tenantId, payload.entity);
 				break;
 
 			case 'inquiry':
@@ -330,9 +347,18 @@ async function handleEntityChange(supabase: any, tenantId: string, payload: Webh
 		})
 		.eq('tenant_id', tenantId)
 		.eq('event_id', String(payload.id));
+
+	return changed;
 }
 
-async function handlePropertyUpdate(supabase: any, tenantId: string, property: any) {
+async function handlePropertyUpdate(supabase: any, tenantId: string, property: any): Promise<boolean> {
+	const { data: storedProperty } = await supabase
+		.from('properties')
+		.select('*')
+		.eq('tenant_id', tenantId)
+		.eq('ownerrez_id', property.id)
+		.maybeSingle();
+
 	const { data: upsertedProperty, error } = await supabase
 		.from('properties')
 		.upsert(
@@ -363,8 +389,9 @@ async function handlePropertyUpdate(supabase: any, tenantId: string, property: a
 
 	throwIfFailed({ error });
 
+	let tagsChanged = false;
 	if (property.tags && Array.isArray(property.tags) && upsertedProperty) {
-		await replaceEntityTags(supabase, tenantId, 'property_tags', 'property_id', upsertedProperty.id, property.tags);
+		tagsChanged = await replaceEntityTags(supabase, tenantId, 'property_tags', 'property_id', upsertedProperty.id, property.tags);
 	}
 
 	await supabase.from('sync_status').upsert(
@@ -377,6 +404,8 @@ async function handlePropertyUpdate(supabase: any, tenantId: string, property: a
 		},
 		{ onConflict: 'tenant_id,sync_type' },
 	);
+
+	return tagsChanged || storedRowChanged(storedProperty, upsertedProperty);
 }
 
 async function handleBookingUpdate(supabase: any, tenantId: string, booking: any, env?: Env) {
@@ -547,12 +576,19 @@ async function handleBookingUpdate(supabase: any, tenantId: string, booking: any
 	);
 }
 
-async function handleGuestUpdate(supabase: any, tenantId: string, guest: any) {
+async function handleGuestUpdate(supabase: any, tenantId: string, guest: any): Promise<boolean> {
 	const fullName = `${guest.first_name || ''} ${guest.last_name || ''}`.trim();
 
 	const email = guest.email_addresses?.find((e: any) => e.is_default)?.address || guest.email_addresses?.[0]?.address;
 
 	const phone = guest.phones?.find((p: any) => p.is_default)?.number || guest.phones?.[0]?.number;
+
+	const { data: storedGuest } = await supabase
+		.from('guests')
+		.select('*')
+		.eq('tenant_id', tenantId)
+		.eq('ownerrez_guest_id', String(guest.id))
+		.maybeSingle();
 
 	// guest contact info lives only in the guests table — no booking back-fill needed
 	const { data: upsertedGuest, error } = await supabase
@@ -575,9 +611,12 @@ async function handleGuestUpdate(supabase: any, tenantId: string, guest: any) {
 		.single();
 	throwIfFailed({ error });
 
+	let tagsChanged = false;
 	if (guest.tags && Array.isArray(guest.tags) && upsertedGuest) {
-		await replaceEntityTags(supabase, tenantId, 'guest_tags', 'guest_id', upsertedGuest.id, guest.tags);
+		tagsChanged = await replaceEntityTags(supabase, tenantId, 'guest_tags', 'guest_id', upsertedGuest.id, guest.tags);
 	}
+
+	return tagsChanged || storedRowChanged(storedGuest, upsertedGuest);
 }
 
 async function handleInquiryUpdate(supabase: any, tenantId: string, inquiry: any) {

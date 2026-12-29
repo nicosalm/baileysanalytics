@@ -10,7 +10,9 @@ if (!(crypto.subtle as any).timingSafeEqual) {
 
 let tables: Record<string, Record<string, any>[]>;
 let failing: string[];
+const clearDashboards = vi.fn(async () => {});
 
+vi.mock('../utils/cache', () => ({ invalidateBookingViews: clearDashboards }));
 vi.mock('../services/supabase', () => ({
 	createSupabaseClient: () => memorySupabase(tables, (table, mode) => failing.includes(`${mode} ${table}`)),
 }));
@@ -51,6 +53,7 @@ async function deliver(entityType: string, entity: Record<string, unknown>, acti
 
 beforeEach(() => {
 	failing = [];
+	clearDashboards.mockClear();
 	tables = {
 		tenants: [{ id: 't1', ownerrez_user_id: 42, subscription_exempt: true, first_subscription_at: null }],
 		properties: [{ id: 'row-p7', tenant_id: 't1', ownerrez_id: 7, name: 'Carraig Nua' }],
@@ -144,5 +147,50 @@ describe('saving an OwnerRez webhook', () => {
 		expect(tables.bookings[0]).toMatchObject({ arrival: '2027-01-02', total_amount: 600 });
 		expect(tables.booking_charges).toMatchObject([{ booking_id: 'row-b900', type: 'rent', amount: 600 }]);
 		expect(tables.webhook_events[0].processed).toBe(false);
+	});
+});
+
+describe('cached dashboards when a webhook arrives', () => {
+	const SENT_BEFORE = { ...GUEST, updated_utc: '2026-12-01T00:00:00Z' };
+
+	beforeEach(async () => {
+		await deliver('property', PROPERTY);
+		await deliver('guest', SENT_BEFORE);
+		clearDashboards.mockClear();
+	});
+
+	it('stay when a property is sent again with nothing we store changed', async () => {
+		await deliver('property', { ...PROPERTY, thumbnail_url: 'new.jpg' });
+		expect(clearDashboards).not.toHaveBeenCalled();
+		expect(tables.webhook_events.at(-1)).toMatchObject({ processed: true });
+	});
+
+	it('stay when a guest is sent again with only its timestamp changed', async () => {
+		await deliver('guest', { ...SENT_BEFORE, updated_utc: '2026-12-02T00:00:00Z' });
+		expect(clearDashboards).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['a property is renamed', 'property', { ...PROPERTY, name: 'Carraig Mor' }],
+		['a property is new', 'property', { ...PROPERTY, id: 8 }],
+		['a property gains a tag', 'property', { ...PROPERTY, tags: ['Lakefront', 'Returning'] }],
+		['a property swaps a tag', 'property', { ...PROPERTY, tags: ['Returning'] }],
+		['a guest is renamed', 'guest', { ...SENT_BEFORE, last_name: 'Ray' }],
+		['a guest is new', 'guest', { ...SENT_BEFORE, id: 6 }],
+		['any booking update arrives', 'booking', BOOKING],
+	])('are cleared when %s', async (_label, entityType, entity) => {
+		await deliver(entityType, entity);
+		expect(clearDashboards).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		['the property fails to save', 'property', PROPERTY, 'upsert properties'],
+		['its stored copy cannot be read', 'property', PROPERTY, 'select properties'],
+		['its tags fail to save', 'property', PROPERTY, 'insert property_tags'],
+		['the guest fails to save', 'guest', SENT_BEFORE, 'upsert guests'],
+	])('are cleared when %s, since what changed is unknown', async (_label, entityType, entity, failure) => {
+		failing = [failure];
+		await deliver(entityType, entity);
+		expect(clearDashboards).toHaveBeenCalledTimes(1);
 	});
 });
