@@ -34,6 +34,15 @@ import { mapToBlockRow } from '../utils/blocks';
 import { invalidateBookingViews } from '../utils/cache';
 import type { AppEnv } from '../types';
 
+type WriteResult = { error: { message: string } | null };
+
+// supabase-js returns errors instead of throwing them. a throw marks the event as failed, so call
+// this only after every write that should still happen has been made
+function throwIfFailed(...results: WriteResult[]) {
+	const messages = results.flatMap(({ error }) => (error ? [error.message] : []));
+	if (messages.length > 0) throw new Error(messages.join('; '));
+}
+
 // resolve tag names to IDs (creating if needed), then batch-insert junction rows
 async function replaceEntityTags(
 	supabase: any,
@@ -46,7 +55,7 @@ async function replaceEntityTags(
 	const tagNames = tags.map((t: any) => (typeof t === 'string' ? t : t.name || t));
 	if (tagNames.length === 0) return;
 
-	await supabase.from(junctionTable).delete().eq(entityColumn, entityId);
+	const results: WriteResult[] = [await supabase.from(junctionTable).delete().eq(entityColumn, entityId)];
 
 	// batch lookup all existing tags in one query
 	const { data: existingTags } = await supabase.from('tags').select('id, name').eq('tenant_id', tenantId).in('name', tagNames);
@@ -64,18 +73,18 @@ async function replaceEntityTags(
 				color: typeof original === 'object' ? original.color || null : null,
 			};
 		});
-		const { data: newTags } = await supabase.from('tags').upsert(tagInserts, { onConflict: 'tenant_id,name' }).select('id, name');
-
-		if (newTags) {
-			for (const t of newTags) tagIdMap.set(t.name, t.id);
-		}
+		const created = await supabase.from('tags').upsert(tagInserts, { onConflict: 'tenant_id,name' }).select('id, name');
+		results.push(created);
+		for (const t of created.data || []) tagIdMap.set(t.name, t.id);
 	}
 
 	// batch insert junction rows
 	const tagIds = tagNames.map((n: string) => tagIdMap.get(n)).filter((id): id is string => !!id);
 	if (tagIds.length > 0) {
-		await supabase.from(junctionTable).insert(tagIds.map((tagId) => ({ [entityColumn]: entityId, tag_id: tagId })));
+		results.push(await supabase.from(junctionTable).insert(tagIds.map((tagId) => ({ [entityColumn]: entityId, tag_id: tagId }))));
 	}
+
+	throwIfFailed(...results);
 }
 
 const webhookPayloadSchema = z.object({
@@ -185,7 +194,18 @@ webhooks.post('/ownerrez', async (c) => {
 
 	const supabase = createSupabaseClient(c.env);
 
-	const { data: tenant } = await supabase.from('tenants').select('id').eq('ownerrez_user_id', payload.user_id).single();
+	const { data: tenant, error: tenantError } = await supabase
+		.from('tenants')
+		.select('id')
+		.eq('ownerrez_user_id', payload.user_id)
+		.maybeSingle();
+
+	// nothing is stored yet, so an error status is the only way to keep the event: ownerrez retries
+	// for about 4 hours. it pauses an app only when half of 100 or more deliveries in an hour fail
+	if (tenantError) {
+		console.error('[Webhook] tenant lookup failed:', tenantError);
+		return c.json({ error: 'Temporarily unavailable' }, 503);
+	}
 
 	if (!tenant) {
 		console.warn(`[Webhook] No tenant found for OwnerRez user ID: ${payload.user_id} — returning 200 to prevent subscription deactivation`);
@@ -273,7 +293,7 @@ async function handleEntityChange(supabase: any, tenantId: string, payload: Webh
 		return;
 	}
 
-	let success = false;
+	let failure: string | null = null;
 	try {
 		switch (payload.entity_type) {
 			case 'property':
@@ -296,17 +316,17 @@ async function handleEntityChange(supabase: any, tenantId: string, payload: Webh
 				await handleQuoteUpdate(supabase, tenantId, payload.entity);
 				break;
 		}
-		success = true;
 	} catch (err) {
 		console.error(`[Webhook] handler failed for ${payload.entity_type}:`, err);
+		failure = err instanceof Error ? err.message : 'Unknown error';
 	}
 
 	await supabase
 		.from('webhook_events')
 		.update({
-			processed: success,
+			processed: failure === null,
 			processed_at: new Date().toISOString(),
-			...(!success ? { processing_error: 'Handler failed, will retry on next webhook' } : {}),
+			...(failure !== null ? { processing_error: failure } : {}),
 		})
 		.eq('tenant_id', tenantId)
 		.eq('event_id', String(payload.id));
@@ -341,10 +361,7 @@ async function handlePropertyUpdate(supabase: any, tenantId: string, property: a
 		.select()
 		.single();
 
-	if (error) {
-		console.error('Failed to update property via webhook:', error);
-		return;
-	}
+	throwIfFailed({ error });
 
 	if (property.tags && Array.isArray(property.tags) && upsertedProperty) {
 		await replaceEntityTags(supabase, tenantId, 'property_tags', 'property_id', upsertedProperty.id, property.tags);
@@ -366,46 +383,34 @@ async function handleBookingUpdate(supabase: any, tenantId: string, booking: any
 	const normalizedStatus = normalizeBookingStatus(booking.status);
 
 	if (booking.is_block || booking.type === 'block') {
-		const { data: existingBlock } = await supabase
-			.from('blocks')
-			.select('id')
-			.eq('ownerrez_block_id', booking.id)
-			.eq('tenant_id', tenantId)
-			.single();
-
 		if (normalizedStatus === 'canceled' || booking.canceled_utc) {
-			if (existingBlock) {
-				await supabase.from('blocks').delete().eq('id', existingBlock.id);
-			}
+			throwIfFailed(await supabase.from('blocks').delete().eq('ownerrez_block_id', booking.id).eq('tenant_id', tenantId));
 			return;
 		}
 
 		// existence check so we don't create orphan blocks for properties we haven't synced yet
-		const { data: blockProperty } = await supabase
+		const { data: blockProperty, error: propertyError } = await supabase
 			.from('properties')
 			.select('id')
 			.eq('tenant_id', tenantId)
 			.eq('ownerrez_id', booking.property_id)
-			.single();
+			.maybeSingle();
+		throwIfFailed({ error: propertyError });
 
 		if (!blockProperty) {
 			console.error(`Property not found for OwnerRez ID ${booking.property_id} (block)`);
 			return;
 		}
 
-		const { error: blockUpsertError } = await supabase
-			.from('blocks')
-			.upsert(mapToBlockRow(booking, tenantId), { onConflict: 'ownerrez_block_id,tenant_id' });
-		if (blockUpsertError) {
-			console.error('Failed to upsert block:', blockUpsertError);
-		}
+		throwIfFailed(await supabase.from('blocks').upsert(mapToBlockRow(booking, tenantId), { onConflict: 'ownerrez_block_id,tenant_id' }));
 	} else {
-		const { data: property } = await supabase
+		const { data: property, error: propertyError } = await supabase
 			.from('properties')
 			.select('id')
 			.eq('tenant_id', tenantId)
 			.eq('ownerrez_id', booking.property_id)
-			.single();
+			.maybeSingle();
+		throwIfFailed({ error: propertyError });
 
 		if (!property) {
 			console.error(`Property not found for OwnerRez ID ${booking.property_id}`);
@@ -418,6 +423,7 @@ async function handleBookingUpdate(supabase: any, tenantId: string, booking: any
 
 		// guest contact info lives in the guests table — no need to denormalize
 		// if the webhook includes guest data, upsert the guest record
+		const results: WriteResult[] = [];
 		if (booking.guest?.id) {
 			const guestEmail =
 				booking.guest?.email_addresses?.find((e: any) => e.is_default)?.address ||
@@ -426,18 +432,20 @@ async function handleBookingUpdate(supabase: any, tenantId: string, booking: any
 			const guestPhone =
 				booking.guest?.phones?.find((p: any) => p.is_default)?.number || booking.guest?.phones?.[0]?.number || booking.guest?.phone;
 
-			await supabase.from('guests').upsert(
-				{
-					ownerrez_guest_id: booking.guest.id.toString(),
-					tenant_id: tenantId,
-					first_name: booking.guest.first_name,
-					last_name: booking.guest.last_name,
-					full_name: guestName,
-					email: guestEmail || undefined,
-					phone: guestPhone || undefined,
-					updated_at: new Date().toISOString(),
-				},
-				{ onConflict: 'tenant_id,ownerrez_guest_id' },
+			results.push(
+				await supabase.from('guests').upsert(
+					{
+						ownerrez_guest_id: booking.guest.id.toString(),
+						tenant_id: tenantId,
+						first_name: booking.guest.first_name,
+						last_name: booking.guest.last_name,
+						full_name: guestName,
+						email: guestEmail || undefined,
+						phone: guestPhone || undefined,
+						updated_at: new Date().toISOString(),
+					},
+					{ onConflict: 'tenant_id,ownerrez_guest_id' },
+				),
 			);
 		}
 
@@ -478,9 +486,31 @@ async function handleBookingUpdate(supabase: any, tenantId: string, booking: any
 			.select()
 			.single();
 
-		if (error) {
-			console.error('Failed to update booking via webhook:', error);
-			return;
+		throwIfFailed({ error });
+
+		// process charges directly from webhook payload (no extra API call needed)
+		if (booking.charges && Array.isArray(booking.charges) && upsertedBooking) {
+			const charges = booking.charges.map((charge: any, index: number) => ({
+				booking_id: upsertedBooking.id,
+				type: charge.type,
+				amount: charge.amount,
+				description: charge.description,
+				is_taxable: charge.is_taxable ?? false,
+				position: index,
+			}));
+
+			if (charges.length > 0) {
+				results.push(
+					await supabase.from('booking_charges').upsert(charges, {
+						onConflict: 'booking_id,position',
+						ignoreDuplicates: false,
+					}),
+				);
+			}
+			// remove any stale charges beyond the current count
+			results.push(
+				await supabase.from('booking_charges').delete().eq('booking_id', upsertedBooking.id).gte('position', booking.charges.length),
+			);
 		}
 
 		if (upsertedBooking) {
@@ -502,26 +532,7 @@ async function handleBookingUpdate(supabase: any, tenantId: string, booking: any
 			}
 		}
 
-		// process charges directly from webhook payload (no extra API call needed)
-		if (booking.charges && Array.isArray(booking.charges) && upsertedBooking) {
-			const charges = booking.charges.map((charge: any, index: number) => ({
-				booking_id: upsertedBooking.id,
-				type: charge.type,
-				amount: charge.amount,
-				description: charge.description,
-				is_taxable: charge.is_taxable ?? false,
-				position: index,
-			}));
-
-			if (charges.length > 0) {
-				await supabase.from('booking_charges').upsert(charges, {
-					onConflict: 'booking_id,position',
-					ignoreDuplicates: false,
-				});
-			}
-			// remove any stale charges beyond the current count
-			await supabase.from('booking_charges').delete().eq('booking_id', upsertedBooking.id).gte('position', booking.charges.length);
-		}
+		throwIfFailed(...results);
 	}
 
 	await supabase.from('sync_status').upsert(
@@ -544,7 +555,7 @@ async function handleGuestUpdate(supabase: any, tenantId: string, guest: any) {
 	const phone = guest.phones?.find((p: any) => p.is_default)?.number || guest.phones?.[0]?.number;
 
 	// guest contact info lives only in the guests table — no booking back-fill needed
-	const { data: upsertedGuest } = await supabase
+	const { data: upsertedGuest, error } = await supabase
 		.from('guests')
 		.upsert(
 			{
@@ -562,6 +573,7 @@ async function handleGuestUpdate(supabase: any, tenantId: string, guest: any) {
 		)
 		.select()
 		.single();
+	throwIfFailed({ error });
 
 	if (guest.tags && Array.isArray(guest.tags) && upsertedGuest) {
 		await replaceEntityTags(supabase, tenantId, 'guest_tags', 'guest_id', upsertedGuest.id, guest.tags);
@@ -576,40 +588,44 @@ async function handleInquiryUpdate(supabase: any, tenantId: string, inquiry: any
 	const guestEmail =
 		guest?.email_addresses?.find((e: any) => e.is_default)?.address ?? guest?.email_addresses?.[0]?.address ?? guest?.email ?? null;
 
-	await supabase.from('inquiries').upsert(
-		{
-			ownerrez_inquiry_id: inquiry.id,
-			tenant_id: tenantId,
-			property_id: inquiry.property_id ?? null,
-			guest_name: guestName,
-			guest_email: guestEmail,
-			arrival: inquiry.arrival ?? null,
-			departure: inquiry.departure ?? null,
-			status: inquiry.type ?? null,
-			data: inquiry,
-			created_at: inquiry.created_utc ?? inquiry.received_utc ?? new Date().toISOString(),
-			updated_at: new Date().toISOString(),
-		},
-		{ onConflict: 'ownerrez_inquiry_id,tenant_id' },
+	throwIfFailed(
+		await supabase.from('inquiries').upsert(
+			{
+				ownerrez_inquiry_id: inquiry.id,
+				tenant_id: tenantId,
+				property_id: inquiry.property_id ?? null,
+				guest_name: guestName,
+				guest_email: guestEmail,
+				arrival: inquiry.arrival ?? null,
+				departure: inquiry.departure ?? null,
+				status: inquiry.type ?? null,
+				data: inquiry,
+				created_at: inquiry.created_utc ?? inquiry.received_utc ?? new Date().toISOString(),
+				updated_at: new Date().toISOString(),
+			},
+			{ onConflict: 'ownerrez_inquiry_id,tenant_id' },
+		),
 	);
 }
 
 async function handleQuoteUpdate(supabase: any, tenantId: string, quote: any) {
-	await supabase.from('quotes').upsert(
-		{
-			ownerrez_quote_id: quote.id,
-			tenant_id: tenantId,
-			property_id: quote.property_id,
-			guest_name: quote.guest_name,
-			guest_email: quote.guest_email,
-			arrival: quote.arrival,
-			departure: quote.departure,
-			total_amount: quote.total_amount,
-			status: quote.status,
-			data: quote,
-			updated_at: new Date().toISOString(),
-		},
-		{ onConflict: 'ownerrez_quote_id,tenant_id' },
+	throwIfFailed(
+		await supabase.from('quotes').upsert(
+			{
+				ownerrez_quote_id: quote.id,
+				tenant_id: tenantId,
+				property_id: quote.property_id,
+				guest_name: quote.guest_name,
+				guest_email: quote.guest_email,
+				arrival: quote.arrival,
+				departure: quote.departure,
+				total_amount: quote.total_amount,
+				status: quote.status,
+				data: quote,
+				updated_at: new Date().toISOString(),
+			},
+			{ onConflict: 'ownerrez_quote_id,tenant_id' },
+		),
 	);
 }
 
@@ -618,31 +634,35 @@ async function handleEntityDelete(supabase: any, tenantId: string, payload: Webh
 		return;
 	}
 
+	const id = payload.entity_id;
 	switch (payload.entity_type) {
 		case 'booking':
-			await supabase.from('bookings').delete().eq('ownerrez_booking_id', payload.entity_id).eq('tenant_id', tenantId);
-
-			await supabase.from('blocks').delete().eq('ownerrez_block_id', payload.entity_id).eq('tenant_id', tenantId);
+			throwIfFailed(
+				await supabase.from('bookings').delete().eq('ownerrez_booking_id', id).eq('tenant_id', tenantId),
+				await supabase.from('blocks').delete().eq('ownerrez_block_id', id).eq('tenant_id', tenantId),
+			);
 			break;
 
 		case 'property':
-			await supabase
-				.from('properties')
-				.update({ active: false, deleted_at: new Date().toISOString() })
-				.eq('ownerrez_id', payload.entity_id)
-				.eq('tenant_id', tenantId);
+			throwIfFailed(
+				await supabase
+					.from('properties')
+					.update({ active: false, deleted_at: new Date().toISOString() })
+					.eq('ownerrez_id', id)
+					.eq('tenant_id', tenantId),
+			);
 			break;
 
 		case 'guest':
-			await supabase.from('guests').delete().eq('ownerrez_guest_id', payload.entity_id?.toString()).eq('tenant_id', tenantId);
+			throwIfFailed(await supabase.from('guests').delete().eq('ownerrez_guest_id', id.toString()).eq('tenant_id', tenantId));
 			break;
 
 		case 'inquiry':
-			await supabase.from('inquiries').delete().eq('ownerrez_inquiry_id', payload.entity_id).eq('tenant_id', tenantId);
+			throwIfFailed(await supabase.from('inquiries').delete().eq('ownerrez_inquiry_id', id).eq('tenant_id', tenantId));
 			break;
 
 		case 'quote':
-			await supabase.from('quotes').delete().eq('ownerrez_quote_id', payload.entity_id).eq('tenant_id', tenantId);
+			throwIfFailed(await supabase.from('quotes').delete().eq('ownerrez_quote_id', id).eq('tenant_id', tenantId));
 			break;
 	}
 
@@ -654,15 +674,16 @@ async function handleEntityDelete(supabase: any, tenantId: string, payload: Webh
 }
 
 async function handleAuthRevoked(supabase: any, tenantId: string) {
-	await supabase.from('oauth_tokens').delete().eq('tenant_id', tenantId).eq('provider', 'ownerrez');
-
-	await supabase
-		.from('tenants')
-		.update({
-			ownerrez_connected: false,
-			ownerrez_disconnected_at: new Date().toISOString(),
-		})
-		.eq('id', tenantId);
+	throwIfFailed(
+		await supabase.from('oauth_tokens').delete().eq('tenant_id', tenantId).eq('provider', 'ownerrez'),
+		await supabase
+			.from('tenants')
+			.update({
+				ownerrez_connected: false,
+				ownerrez_disconnected_at: new Date().toISOString(),
+			})
+			.eq('id', tenantId),
+	);
 }
 
 // called every minute by the settings page (useWebhookHealth), so it sends nothing else
