@@ -3,6 +3,7 @@ import { createSupabaseClient } from './services/supabase';
 import { reconcileRenewals } from './services/tier-reconciliation';
 import { purgePendingDeletions } from './services/account-deletion';
 import { purgeStaleDemoUsers } from './services/demo-users';
+import { purgeOldWebhookEvents } from './services/webhook-events';
 
 // Cloudflare Workers cron entrypoint, wired in wrangler.toml under [triggers] to run hourly.
 // It reconciles upcoming renewals with the property count and is the only thing that changes
@@ -12,11 +13,17 @@ export async function scheduled(event: ScheduledEvent, env: Env, ctx: ExecutionC
 	// finishes account deletions whose inline purge ran out of time or hit a lock
 	ctx.waitUntil(purgePendingDeletions(createSupabaseClient(env), 60_000));
 	ctx.waitUntil(runDemoUserCleanup(env, event.cron));
+	ctx.waitUntil(runWebhookEventCleanup(env, event.cron));
 }
 
 async function runDemoUserCleanup(env: Env, cronExpression: string): Promise<void> {
 	const deleted = await purgeStaleDemoUsers(createSupabaseClient(env), 60_000);
 	if (deleted > 0) console.log(`[cron ${cronExpression}] purgeStaleDemoUsers deleted=${deleted}`);
+}
+
+async function runWebhookEventCleanup(env: Env, cronExpression: string): Promise<void> {
+	const deleted = await purgeOldWebhookEvents(createSupabaseClient(env));
+	if (deleted > 0) console.log(`[cron ${cronExpression}] purgeOldWebhookEvents deleted=${deleted}`);
 }
 
 async function runRenewalReconciliation(env: Env, cronExpression: string): Promise<void> {

@@ -2010,6 +2010,7 @@ export type Database = {
       cleanup_expired_oauth_states: { Args: never; Returns: undefined }
       current_tenant_id: { Args: never; Returns: string }
       delete_tenant_data: { Args: { p_tenant_id: string }; Returns: undefined }
+      purge_old_webhook_events: { Args: { p_batch?: number; p_before: string }; Returns: number }
       purge_tenant_data: {
         Args: { p_batch?: number; p_tenant_id: string }
         Returns: boolean
