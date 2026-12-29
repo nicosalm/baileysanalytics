@@ -1,0 +1,69 @@
+name: Back up database
+
+on:
+  schedule:
+    # the quietest hour for webhooks, and off the hour, when GitHub is most likely to delay jobs
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: database-backup
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BUCKET: baileysanalytics-backups
+      COPY: ${{ github.workspace }}/copy.tar.age
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check settings
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          for v in BACKUP_DATABASE_URL BACKUP_AGE_RECIPIENT R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::$v is not set. See supabase/backup/README.md."
+              exit 1
+            fi
+          done
+
+      # the version in ubuntu's packages is too old for the backup key
+      - name: Install age
+        env:
+          AGE_VERSION: v1.4.0
+          AGE_SHA256: 63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd
+        run: |
+          archive="$RUNNER_TEMP/age.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/FiloSottile/age/releases/download/$AGE_VERSION/age-$AGE_VERSION-linux-amd64.tar.gz"
+          echo "$AGE_SHA256  $archive" | sha256sum --check
+          sudo tar -xzf "$archive" -C /usr/local/bin --strip-components=1 age/age
+
+      - name: Export and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: supabase/backup/create.sh "$COPY"
+
+      # named by weekday, so each copy replaces last week's and there are never more than seven.
+      # an expiry rule would also do that, but would delete the last good copies if this job stopped
+      - name: Upload
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+        run: |
+          weekday="$(date -u +%A)"
+          aws s3 cp "$COPY" "s3://$BUCKET/${weekday,,}.tar.age" --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com" --only-show-errors
