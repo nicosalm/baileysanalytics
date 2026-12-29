@@ -45,7 +45,7 @@ export const IntegrationsTab = () => {
   const [isDisconnecting, setIsDisconnecting] = useState(false)
 
   const { data: syncStatus, isLoading, mutate } = useSyncStatus()
-  const { data: webhookHealth } = useWebhookHealth()
+  const { data: webhookHealth, error: webhookHealthError } = useWebhookHealth()
 
   if (state.status === 'loading' || isLoading) {
     return <LoadingState />
@@ -124,7 +124,9 @@ export const IntegrationsTab = () => {
       >
         {isConnected && syncStatus && (
           <>
-            <SettingsRow label="Automatic updates">{webhookHealth && <LastUpdate hours={webhookHealth.lastWebhookHoursAgo} />}</SettingsRow>
+            <SettingsRow label="Automatic updates">
+              {webhookHealth ? <LastUpdate hours={webhookHealth.lastWebhookHoursAgo} /> : webhookHealthError && "This didn't load"}
+            </SettingsRow>
             <SettingsRow label="Imported">
               <span className="tabular-nums">
                 {syncStatus.propertyCount.toLocaleString()} properties, {syncStatus.bookingCount.toLocaleString()} bookings,{' '}

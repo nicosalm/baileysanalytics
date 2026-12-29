@@ -173,9 +173,6 @@ export interface DailyOccupancyEntry {
 
 export interface WebhookHealthResponse {
   lastWebhookHoursAgo: number | null
-  lastWebhookTime: string | null
-  status: string
-  nextRetry: string | null
 }
 
 export interface SyncStatusResponse {

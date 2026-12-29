@@ -26,7 +26,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { createSupabaseClient } from '../services/supabase';
 import { authMiddleware } from '../middleware/auth';
-import { normalizeBookingStatus, estimateGuestListingSiteFee } from '../constants';
+import { normalizeBookingStatus, estimateGuestListingSiteFee, MS_PER_HOUR } from '../constants';
 import { OwnerRezService } from '../services/ownerrez';
 import { getValidOwnerRezToken } from '../services/ownerrez-token';
 import { isUnpaidProspect } from '../services/billable-properties';
@@ -193,9 +193,8 @@ webhooks.post('/ownerrez', async (c) => {
 	}
 
 	// insert the event record with idempotency: if the same (tenant_id, event_id)
-	// already exists, treat this as a replay and return success without
-	// re-processing. this protects against duplicate delivery from ownerrez
-	// and from an attacker replaying captured webhook payloads.
+	// already exists, ownerrez has delivered it twice, so return success
+	// without processing it again.
 	const { error: insertError } = await supabase.from('webhook_events').insert({
 		tenant_id: tenant.id,
 		event_id: String(payload.id),
@@ -666,42 +665,27 @@ async function handleAuthRevoked(supabase: any, tenantId: string) {
 		.eq('id', tenantId);
 }
 
-// webhook health — called by useWebhookHealth hook (IntegrationsTab)
+// called every minute by the settings page (useWebhookHealth), so it sends nothing else
 webhooks.get('/health', authMiddleware, async (c) => {
-	const supabase = createSupabaseClient(c.env);
 	const tenantId = c.get('tenantId');
-
 	if (!tenantId) {
 		return c.json({ error: 'Tenant not found' }, 404);
 	}
 
-	const oneDayAgo = new Date();
-	oneDayAgo.setDate(oneDayAgo.getDate() - 1);
-
-	const { data: recentWebhooks, count } = await supabase
+	const { data: lastWebhook, error } = await createSupabaseClient(c.env)
 		.from('webhook_events')
-		.select('*', { count: 'exact' })
-		.eq('tenant_id', tenantId)
-		.gte('created_at', oneDayAgo.toISOString())
-		.order('created_at', { ascending: false })
-		.limit(10);
-
-	const { data: lastWebhook } = await supabase
-		.from('webhook_events')
-		.select('*')
+		.select('created_at')
 		.eq('tenant_id', tenantId)
 		.order('created_at', { ascending: false })
 		.limit(1)
-		.single();
-
-	const hoursSinceLastWebhook = lastWebhook ? (Date.now() - new Date(lastWebhook.created_at).getTime()) / (1000 * 60 * 60) : 999;
+		.maybeSingle();
+	if (error) {
+		console.error('Failed to load webhook health:', error);
+		return c.json({ error: 'Failed to load webhook health' }, 500);
+	}
 
 	return c.json({
-		healthy: hoursSinceLastWebhook < 24,
-		lastWebhookHoursAgo: hoursSinceLastWebhook,
-		webhooksLast24Hours: count || 0,
-		lastWebhookEvent: lastWebhook,
-		recentEvents: recentWebhooks || [],
+		lastWebhookHoursAgo: lastWebhook ? (Date.now() - Date.parse(lastWebhook.created_at)) / MS_PER_HOUR : null,
 	});
 });
 
